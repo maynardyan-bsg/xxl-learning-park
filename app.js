@@ -1,0 +1,797 @@
+/* =========================================================
+   小小学习乐园 · app.js
+   原创儿童互动学习应用 · 本地存储，无需登录服务器
+   ========================================================= */
+
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+
+/* ================= 朗读 ================= */
+let voices = [];
+function loadVoices(){ if ('speechSynthesis' in window) voices = speechSynthesis.getVoices() || []; }
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function speak(text, lang){
+  if (!('speechSynthesis' in window) || !text) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang || 'zh-CN';
+    u.rate = 0.82;
+    const key = (lang || 'zh-CN').slice(0,2).toLowerCase();
+    const v = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(key));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch(e){}
+}
+
+/* ================= 账号系统 ================= */
+const PROFILES = [
+  { id:'shuyao', name:'舒窈', avatar:'🦊' },
+  { id:'shuyi',  name:'舒祎', avatar:'🐼' }
+];
+let P = null;            // 当前账号
+let stars = {};          // {gameId: 星星数}
+let stats = {};          // {gameId: {a:尝试, c:正确}}
+let startDate = null;    // 该账号开始学习的时间
+
+function lsKey(suffix){ return 'xxl4-' + P.id + '-' + suffix; }
+function loadProfile(pid){
+  P = PROFILES.find(p => p.id === pid) || PROFILES[0];
+  try { stars = JSON.parse(localStorage.getItem(lsKey('stars')) || '{}') || {}; } catch(e){ stars = {}; }
+  try { stats = JSON.parse(localStorage.getItem(lsKey('stats')) || '{}') || {}; } catch(e){ stats = {}; }
+  let sd = null;
+  try { sd = localStorage.getItem(lsKey('start')); } catch(e){}
+  if (!sd){
+    sd = String(Date.now());
+    try { localStorage.setItem(lsKey('start'), sd); } catch(e){}
+  }
+  startDate = Number(sd);
+  try { localStorage.setItem('xxl4-active', P.id); } catch(e){}
+}
+function saveStars(){ try { localStorage.setItem(lsKey('stars'), JSON.stringify(stars)); } catch(e){} }
+function saveStats(){ try { localStorage.setItem(lsKey('stats'), JSON.stringify(stats)); } catch(e){} }
+function profileTotalStars(p){
+  try {
+    const s = JSON.parse(localStorage.getItem('xxl4-' + p.id + '-stars') || '{}') || {};
+    return Object.values(s).reduce((a,b)=>a+b, 0);
+  } catch(e){ return 0; }
+}
+function gameStars(gid){ return stars[gid] || 0; }
+function totalStars(){ return Object.values(stars).reduce((a,b)=>a+b, 0); }
+function subjectStars(sid){ return GAMES[sid].reduce((a,g)=>a+gameStars(g.id), 0); }
+function updateHUD(){
+  $('#starCount').textContent = totalStars();
+  const chip = $('#profileChip');
+  if (chip && P) chip.innerHTML = '<span class="avatar">'+P.avatar+'</span>'+P.name;
+}
+function addStar(gid){
+  stars[gid] = (stars[gid] || 0) + 1;
+  saveStars(); updateHUD();
+  const c = $('#confetti');
+  for (let i = 0; i < 12; i++){
+    const s = document.createElement('span');
+    s.className = 'confetti-star';
+    s.textContent = Math.random() < .5 ? '⭐' : '🎉';
+    s.style.left = (8 + Math.random()*84) + 'vw';
+    s.style.animationDelay = (Math.random()*0.3) + 's';
+    c.appendChild(s);
+    setTimeout(() => s.remove(), 1400);
+  }
+}
+function track(gid, ok){
+  const s = stats[gid] || { a:0, c:0 };
+  s.a++; if (ok) s.c++;
+  stats[gid] = s; saveStats();
+}
+function resetAll(){
+  if (!confirm('确定清空「' + P.name + '」的所有星星和练习记录吗？')) return;
+  stars = {}; stats = {}; saveStars(); saveStats();
+  updateHUD();
+  const active = document.querySelector('.screen.active');
+  if (active){
+    const id = active.id;
+    if (id === 'scr-home') renderHome();
+    if (id === 'scr-subject') renderSubject(CUR.subject);
+    if (id === 'scr-report') renderReport();
+  }
+  toast('已清空');
+}
+let toastTimer = null;
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ================= 页面切换 ================= */
+const CUR = { subject:'chinese', game:'py' };
+let nextTimer = null;
+
+function showScreen(name){
+  $$('.screen').forEach(s => s.classList.remove('active'));
+  $('#scr-' + name).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+/* ================= 工具 ================= */
+function pick(arr, n, exclude){
+  const pool = arr.filter(x => !exclude || !exclude.includes(x));
+  const res = [];
+  while (res.length < n && pool.length){
+    const i = Math.floor(Math.random()*pool.length);
+    res.push(pool.splice(i,1)[0]);
+  }
+  return res;
+}
+function shuffle(a){
+  const r = a.slice();
+  for (let i = r.length-1; i > 0; i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [r[i], r[j]] = [r[j], r[i]];
+  }
+  return r;
+}
+
+/* ================= 题库 ================= */
+const CHAR_BANK = [
+  {e:'🐴', c:'马', py:'mǎ'}, {e:'🐮', c:'牛', py:'niú'}, {e:'⛰️', c:'山', py:'shān'},
+  {e:'💧', c:'水', py:'shuǐ'}, {e:'🔥', c:'火', py:'huǒ'}, {e:'🌙', c:'月', py:'yuè'},
+  {e:'☀️', c:'日', py:'rì'}, {e:'🌳', c:'木', py:'mù'}, {e:'🍚', c:'米', py:'mǐ'},
+  {e:'🚗', c:'车', py:'chē'}, {e:'🐦', c:'鸟', py:'niǎo'}, {e:'🐟', c:'鱼', py:'yú'},
+  {e:'🌸', c:'花', py:'huā'}, {e:'🚪', c:'门', py:'mén'}, {e:'✋', c:'手', py:'shǒu'},
+  {e:'👄', c:'口', py:'kǒu'}, {e:'👁️', c:'目', py:'mù'}, {e:'👂', c:'耳', py:'ěr'},
+  {e:'🐢', c:'龟', py:'guī'}, {e:'⛈️', c:'雨', py:'yǔ'}
+];
+const SENT_BANK = [
+  {s:'小鸟在___飞。', o:['天上','水里','地下'], a:0},
+  {s:'鱼儿在___游。', o:['水里','树上','天上'], a:0},
+  {s:'兔子爱吃___。', o:['萝卜','骨头','小草'], a:0},
+  {s:'下雨天要带___。', o:['雨伞','泳圈','墨镜'], a:0},
+  {s:'我们用___听声音。', o:['耳朵','眼睛','鼻子'], a:0},
+  {s:'冬天很___，要穿棉袄。', o:['冷','热','暖和'], a:0},
+  {s:'苹果是___的。', o:['红色','蓝色','黑色'], a:0},
+  {s:'妈妈在___做饭。', o:['厨房','卧室','厕所'], a:0},
+  {s:'太阳出来了，天气很___。', o:['晴朗','下雨','刮风'], a:0},
+  {s:'小明用___写字。', o:['铅笔','杯子','枕头'], a:0},
+  {s:'小狗爱啃___。', o:['骨头','白菜','西瓜'], a:0},
+  {s:'晚上天上有___和星星。', o:['月亮','太阳','白云'], a:0}
+];
+const MEASURE_BANK = [
+  {e:'🐮', n:'牛', m:'头'}, {e:'🐟', n:'鱼', m:'条'}, {e:'🐦', n:'鸟', m:'只'},
+  {e:'🌸', n:'花', m:'朵'}, {e:'📖', n:'书', m:'本'}, {e:'🚗', n:'车', m:'辆'},
+  {e:'🥛', n:'牛奶', m:'杯'}, {e:'👕', n:'衣服', m:'件'}, {e:'🐴', n:'马', m:'匹'},
+  {e:'🌳', n:'树', m:'棵'}, {e:'☂️', n:'雨伞', m:'把'}, {e:'🏠', n:'房子', m:'座'}
+];
+const ANTONYM_BANK = [
+  {a:'大', b:'小'}, {a:'多', b:'少'}, {a:'上', b:'下'}, {a:'长', b:'短'},
+  {a:'高', b:'矮'}, {a:'来', b:'去'}, {a:'开', b:'关'}, {a:'黑', b:'白'},
+  {a:'快', b:'慢'}, {a:'前', b:'后'}, {a:'左', b:'右'}, {a:'哭', b:'笑'}
+];
+const PATTERN_BANK = [
+  {seq:[2,4,6], a:8}, {seq:[1,3,5], a:7}, {seq:[5,10,15], a:20},
+  {seq:[1,2,3], a:4}, {seq:[3,6,9], a:12}, {seq:[4,8,12], a:16},
+  {seq:[10,20], a:30}, {seq:[6,7,8], a:9}
+];
+const CLOCK_EMOJI = {1:'🕐',2:'🕑',3:'🕒',4:'🕓',5:'🕔',6:'🕕',7:'🕖',8:'🕗',9:'🕘',10:'🕙',11:'🕚',12:'🕛'};
+const LETTER_BANK = [
+  {L:'A', w:'apple', e:'🍎'}, {L:'B', w:'banana', e:'🍌'}, {L:'C', w:'cat', e:'🐱'},
+  {L:'D', w:'dog', e:'🐶'}, {L:'E', w:'elephant', e:'🐘'}, {L:'F', w:'fish', e:'🐟'},
+  {L:'G', w:'grapes', e:'🍇'}, {L:'H', w:'hat', e:'🎩'}, {L:'I', w:'ice cream', e:'🍦'},
+  {L:'K', w:'kite', e:'🪁'}, {L:'L', w:'lion', e:'🦁'}, {L:'M', w:'moon', e:'🌙'},
+  {L:'N', w:'nose', e:'👃'}, {L:'O', w:'orange', e:'🍊'}, {L:'P', w:'panda', e:'🐼'},
+  {L:'Q', w:'queen', e:'👑'}, {L:'R', w:'rabbit', e:'🐰'}, {L:'S', w:'sun', e:'☀️'},
+  {L:'T', w:'tree', e:'🌳'}
+];
+const CASE_PAIRS = ['Aa','Bb','Cc','Dd','Ee','Ff','Gg','Hh','Ii','Jj','Kk','Ll','Mm','Nn','Oo','Pp','Qq','Rr','Ss','Tt'];
+const NUMWORD_BANK = [
+  {w:'one', n:1}, {w:'two', n:2}, {w:'three', n:3}, {w:'four', n:4}, {w:'five', n:5},
+  {w:'six', n:6}, {w:'seven', n:7}, {w:'eight', n:8}, {w:'nine', n:9}, {w:'ten', n:10}
+];
+const LISTEN_BANK = [
+  {w:'apple', e:'🍎'}, {w:'cat', e:'🐱'}, {w:'dog', e:'🐶'}, {w:'fish', e:'🐟'},
+  {w:'bird', e:'🐦'}, {w:'car', e:'🚗'}, {w:'ball', e:'⚽'}, {w:'book', e:'📖'},
+  {w:'sun', e:'☀️'}, {w:'moon', e:'🌙'}, {w:'star', e:'⭐'}, {w:'duck', e:'🦆'},
+  {w:'frog', e:'🐸'}, {w:'milk', e:'🥛'}, {w:'egg', e:'🥚'}, {w:'banana', e:'🍌'}
+];
+const SORT_BANK = [
+  {e:'🐱', n:'小猫', live:true}, {e:'🐶', n:'小狗', live:true}, {e:'🐟', n:'小鱼', live:true},
+  {e:'🌳', n:'大树', live:true}, {e:'🌸', n:'花朵', live:true}, {e:'🐦', n:'小鸟', live:true},
+  {e:'🦋', n:'蝴蝶', live:true}, {e:'🐢', n:'乌龟', live:true},
+  {e:'🚗', n:'汽车', live:false}, {e:'⚽', n:'皮球', live:false}, {e:'📖', n:'图书', live:false},
+  {e:'🪑', n:'椅子', live:false}, {e:'🥄', n:'勺子', live:false}, {e:'🪨', n:'石头', live:false},
+  {e:'🤖', n:'机器人', live:false}, {e:'✏️', n:'铅笔', live:false}
+];
+const WEATHER_BANK = [
+  {w:'☀️', n:'晴天', outfit:'🩳 👕 🧢', say:'好热呀，穿短袖戴帽子'},
+  {w:'🌧️', n:'雨天', outfit:'🧥 ☂️ 👢', say:'下雨了，穿雨靴带雨伞'},
+  {w:'❄️', n:'雪天', outfit:'🧥 🧣 🧤', say:'好冷呀，穿上棉袄围围巾'},
+  {w:'💨', n:'大风', outfit:'🧥 👖 🎩', say:'起风了，穿上外套戴帽子'}
+];
+const SENSES_BANK = [
+  {q:'闻一闻花香，用什么？', a:'鼻子', e:'👃'},
+  {q:'看一看图画，用什么？', a:'眼睛', e:'👁️'},
+  {q:'听一听儿歌，用什么？', a:'耳朵', e:'👂'},
+  {q:'尝一尝糖果，用什么？', a:'舌头', e:'👅'},
+  {q:'摸一摸小猫，用什么？', a:'小手', e:'✋'}
+];
+const HOME_BANK = [
+  {e:'🐟', n:'小鱼', h:'水里', he:'🌊'},
+  {e:'🐦', n:'小鸟', h:'树上', he:'🌳'},
+  {e:'🐒', n:'猴子', h:'树上', he:'🌳'},
+  {e:'🐝', n:'蜜蜂', h:'蜂巢', he:'🍯'},
+  {e:'🐶', n:'小狗', h:'狗窝', he:'🏠'},
+  {e:'🦆', n:'鸭子', h:'水里', he:'🌊'}
+];
+/* AI 口语场景 */
+const SPEAK_SCENES = [
+  {id:'greet', name:'打招呼', icon:'👋', sub:'Hello! How are you?', qs:[
+    {bot:'Hello! I am Foxy. How are you today?', hints:['I am fine!','I am happy!','I am good!'], keys:['fine','good','happy','great'], ok:'That is wonderful!'},
+    {bot:'Nice to meet you! What is your name?', hints:['My name is Mimi.','I am Mimi.'], keys:['my name','i am'], ok:'What a lovely name!'},
+    {bot:'Do you like ice cream?', hints:['Yes, I do!','No, I do not.'], keys:['yes','no'], ok:'Yum! Me too!'},
+    {bot:'OK! See you later! Bye bye!', hints:['Goodbye!','Bye bye!','See you!'], keys:['bye','goodbye','see you'], ok:'Bye bye! You did great!'}
+  ]},
+  {id:'color', name:'认颜色', icon:'🎨', sub:'red yellow blue', qs:[
+    {bot:'Look! What color is the apple?', show:'🍎', hints:['It is red.','Red!'], keys:['red'], ok:'Yes! The apple is red!'},
+    {bot:'What color is the banana?', show:'🍌', hints:['It is yellow.','Yellow!'], keys:['yellow'], ok:'Right! A yellow banana!'},
+    {bot:'What color is the sky?', show:'🌤️', hints:['It is blue.','Blue!'], keys:['blue'], ok:'Yes! The sky is blue!'},
+    {bot:'What color is the grass?', show:'🌱', hints:['It is green.','Green!'], keys:['green'], ok:'Great! Green grass!'}
+  ]},
+  {id:'animals', name:'小动物', icon:'🐾', sub:'cat dog fish', qs:[
+    {bot:'What is this? It says meow meow.', show:'🐱', hints:['It is a cat.','A cat!'], keys:['cat'], ok:'Yes! A cute cat!'},
+    {bot:'What is this? It says woof woof.', show:'🐶', hints:['It is a dog.','A dog!'], keys:['dog'], ok:'Yes! A big dog!'},
+    {bot:'What is this? It can swim in water.', show:'🐟', hints:['It is a fish.','A fish!'], keys:['fish'], ok:'Right! A little fish!'},
+    {bot:'What is this? It has long ears.', show:'🐰', hints:['It is a rabbit.','A rabbit!'], keys:['rabbit','bunny'], ok:'Yes! A hopping rabbit!'}
+  ]},
+  {id:'numbers', name:'数一数', icon:'🔢', sub:'one two three', qs:[
+    {bot:'How many apples? Count them!', show:'🍎🍎🍎', hints:['Three!','It is three.'], keys:['three','3'], ok:'Yes! Three apples!'},
+    {bot:'How many stars?', show:'⭐⭐', hints:['Two!','It is two.'], keys:['two','2'], ok:'Right! Two stars!'},
+    {bot:'How many ducks?', show:'🦆🦆🦆🦆', hints:['Four!','It is four.'], keys:['four','4'], ok:'Yes! Four ducks!'},
+    {bot:'How many balloons?', show:'🎈🎈🎈🎈🎈', hints:['Five!','It is five.'], keys:['five','5'], ok:'Great! Five balloons!'}
+  ]}
+];
+
+/* ================= 游戏定义 ================= */
+const GAMES = {
+  chinese: [
+    {id:'py', name:'拼音配对', icon:'🀄', sub:'看字选拼音', gen(){
+      const t = CHAR_BANK[Math.floor(Math.random()*CHAR_BANK.length)];
+      const wrong = pick(CHAR_BANK, 3, [t]).map(x => x.py);
+      return { prompt:'它的拼音是哪个？', speech:'它的拼音是哪个？',
+        display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:58px;font-weight:800;">'+t.c+'</div>',
+        options:shuffle([{label:t.py, ok:true}, ...wrong.map(p=>({label:p, ok:false}))]) };
+    }},
+    {id:'char', name:'认一认', icon:'🔤', sub:'看图选汉字', gen(){
+      const t = CHAR_BANK[Math.floor(Math.random()*CHAR_BANK.length)];
+      const wrong = pick(CHAR_BANK, 3, [t]).map(x => x.c);
+      return { prompt:'这个字是哪个？', speech:t.py+'，这个字是哪个？',
+        display:'<div class="big-emoji">'+t.e+'</div><div class="pinyin">'+t.py+'</div>',
+        options:shuffle([{label:t.c, ok:true}, ...wrong.map(p=>({label:p, ok:false}))]) };
+    }},
+    {id:'sent', name:'读句子', icon:'📖', sub:'选词填空', gen(){
+      const t = SENT_BANK[Math.floor(Math.random()*SENT_BANK.length)];
+      const sent = t.s.replace('___','<span style="color:#d0483e;border-bottom:4px dotted #d0483e;padding:0 8px;">？</span>');
+      return { prompt:'读一读，选词填空', speech:'读一读这句话，选一个词填进去',
+        display:'<div style="font-size:27px;font-weight:700;line-height:1.8;">'+sent+'</div>',
+        options:shuffle(t.o.map((w,i)=>({label:w, ok:i===t.a}))), optSpeech:x=>x.label };
+    }},
+    {id:'measure', name:'量词配对', icon:'🐄', sub:'一头牛、一条鱼', gen(){
+      const t = MEASURE_BANK[Math.floor(Math.random()*MEASURE_BANK.length)];
+      const wrong = pick(MEASURE_BANK, 2, [t]).map(x => x.m);
+      return { prompt:'一（ ）'+t.n+'，选量词', speech:'一'+t.m+t.n+'，应该选哪个量词？',
+        display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:32px;font-weight:800;">一 <span style="color:#d0483e;border-bottom:4px dotted #d0483e;padding:0 14px;">？</span> '+t.n+'</div>',
+        options:shuffle([{label:t.m, ok:true}, ...wrong.map(m=>({label:m, ok:false}))]), optSpeech:x=>x.label };
+    }},
+    {id:'antonym', name:'反义词', icon:'🔄', sub:'大↔小 多↔少', gen(){
+      const t = ANTONYM_BANK[Math.floor(Math.random()*ANTONYM_BANK.length)];
+      const dir = Math.random() < .5;
+      const ask = dir ? t.a : t.b, ans = dir ? t.b : t.a;
+      const wrong = pick(ANTONYM_BANK.flatMap(p=>[p.a,p.b]), 2, [ask, ans]);
+      return { prompt:'“'+ask+'”的反义词是？', speech:ask+'的反义词是哪个？',
+        display:'<div style="font-size:54px;font-weight:800;">'+ask+'</div>',
+        options:shuffle([{label:ans, ok:true}, ...wrong.map(w=>({label:w, ok:false}))]), optSpeech:x=>x.label };
+    }}
+  ],
+  math: [
+    {id:'count', name:'数一数', icon:'🔢', sub:'点数 1–10', gen(){
+      const n = 1 + Math.floor(Math.random()*9);
+      const f = ['🍎','🍌','🍓','🍊','🍇'][Math.floor(Math.random()*5)];
+      const set = new Set([n]);
+      while (set.size < 3){
+        const v = Math.max(1, Math.min(10, n + (Math.random()<.5?1:-1)*(1+Math.floor(Math.random()*2))));
+        set.add(v);
+      }
+      return { prompt:'数一数，有几个？', speech:'数一数，有几个？',
+        display:'<div class="emoji-row">'+f.repeat(n)+'</div>',
+        options:shuffle([...set].map(v=>({label:String(v), ok:v===n}))) };
+    }},
+    {id:'add10', name:'10以内加法', icon:'➕', sub:'看图计算', gen(){
+      const a = 1 + Math.floor(Math.random()*5);
+      const b = 1 + Math.floor(Math.random()*Math.min(5, 10-a));
+      const e1 = ['🍎','🐥','⭐','🎈','🍋'][Math.floor(Math.random()*5)];
+      const e2 = ['🔵','🍪','🌟','🧸','🌸'][Math.floor(Math.random()*5)];
+      const opts = []; for (let v=0; v<=10; v++) opts.push({label:String(v), ok:v===a+b});
+      return { prompt:a+' + '+b+' = ?', speech:a+'加'+b+'等于几？',
+        display:'<div class="emoji-row">'+e1.repeat(a)+'</div><div style="font-size:26px;font-weight:800;margin:4px 0;">+</div><div class="emoji-row">'+e2.repeat(b)+'</div>',
+        options:opts, keypad:true };
+    }},
+    {id:'add20', name:'20以内加法', icon:'➕➕', sub:'凑十法衔接', gen(){
+      const a = 6 + Math.floor(Math.random()*4);
+      const b = 2 + Math.floor(Math.random()*Math.min(9, 18-a));
+      const e1 = ['🍎','🐥','⭐','🎈','🍋','🍓'][Math.floor(Math.random()*6)];
+      const e2 = ['🔵','🍪','🌟','🧸','🌸','🦋'][Math.floor(Math.random()*6)];
+      const opts = []; for (let v=0; v<=20; v++) opts.push({label:String(v), ok:v===a+b});
+      return { prompt:a+' + '+b+' = ?', speech:a+'加'+b+'等于几？',
+        display:'<div class="emoji-row" style="font-size:30px;">'+e1.repeat(a)+'</div><div style="font-size:26px;font-weight:800;margin:4px 0;">+</div><div class="emoji-row" style="font-size:30px;">'+e2.repeat(b)+'</div>',
+        options:opts, keypad:true };
+    }},
+    {id:'sub20', name:'20以内减法', icon:'➖', sub:'退位减法衔接', gen(){
+      const a = 11 + Math.floor(Math.random()*8);
+      const b = 2 + Math.floor(Math.random()*Math.min(9, a-2));
+      const e = ['🍎','🐥','⭐','🎈','🍋'][Math.floor(Math.random()*5)];
+      const opts = []; for (let v=0; v<=20; v++) opts.push({label:String(v), ok:v===a-b});
+      return { prompt:a+' − '+b+' = ?', speech:a+'减'+b+'等于几？',
+        display:'<div class="emoji-row" style="font-size:30px;">'+e.repeat(a)+'</div><div style="font-size:14px;color:#a09070;margin-top:8px;">拿走 '+b+' 个，还剩几个？</div>',
+        options:opts, keypad:true };
+    }},
+    {id:'compare', name:'比大小', icon:'⚖️', sub:'＞ ＜ ＝', gen(){
+      let a = 1 + Math.floor(Math.random()*20), b;
+      if (Math.random() < .25){ b = a; }
+      else { do { b = 1 + Math.floor(Math.random()*20); } while (b === a); }
+      return { prompt:'哪个数大？', speech:a+'和'+b+'，哪个数大？',
+        display:'<div style="display:flex;justify-content:center;gap:24px;font-size:48px;font-weight:800;"><span style="color:#2e7dd1;">'+a+'</span><span style="color:#ccc;">vs</span><span style="color:#e8890c;">'+b+'</span></div>',
+        options:shuffle([{label:String(a), ok:a>b, name:'左边的数大'},{label:String(b), ok:b>a, name:'右边的数大'},{label:'一样大', ok:a===b, name:'一样大'}]),
+        optSpeech:x=>x.name };
+    }},
+    {id:'pattern', name:'找规律', icon:'🧩', sub:'数字排队', gen(){
+      const t = PATTERN_BANK[Math.floor(Math.random()*PATTERN_BANK.length)];
+      const set = new Set([t.a]);
+      while (set.size < 3) set.add(Math.max(1, t.a + (Math.random()<.5?1:-1)*(1+Math.floor(Math.random()*2))));
+      return { prompt:'找规律，下一个是几？', speech:'找一找规律，下一个数字是几？',
+        display:'<div style="font-size:36px;font-weight:800;letter-spacing:6px;">'+t.seq.join('　')+'　<span style="color:#d0483e;">？</span></div>',
+        options:shuffle([...set].map(v=>({label:String(v), ok:v===t.a}))) };
+    }},
+    {id:'clock', name:'认识钟表', icon:'🕐', sub:'整点认知', gen(){
+      const h = 1 + Math.floor(Math.random()*12);
+      const set = new Set([h]);
+      while (set.size < 3) set.add(1 + Math.floor(Math.random()*12));
+      return { prompt:'钟表上是几点？', speech:'看一看，钟表上是几点？',
+        display:'<div class="big-emoji">'+CLOCK_EMOJI[h]+'</div>',
+        options:shuffle([...set].map(v=>({label:v+' 点', ok:v===h}))) };
+    }}
+  ],
+  english: [
+    {id:'letter', name:'字母屋', icon:'🔠', sub:'字母开头单词', gen(){
+      const t = LETTER_BANK[Math.floor(Math.random()*LETTER_BANK.length)];
+      const wrong = pick(LETTER_BANK, 3, [t]);
+      return { prompt:'哪个单词以 '+t.L+' 开头？', speech:'Which word starts with '+t.L+'?', speechLang:'en-US',
+        display:'<div style="font-size:72px;font-weight:800;color:#2ea44f;">'+t.L+t.L.toLowerCase()+'</div>',
+        options:shuffle([{label:t.w, emoji:t.e, ok:true}, ...wrong.map(x=>({label:x.w, emoji:x.e, ok:false}))]),
+        optSpeech:x=>x.label+', '+x.label.charAt(0), optSpeechLang:'en-US' };
+    }},
+    {id:'listen', name:'听音选图', icon:'👂', sub:'听单词选图片', gen(){
+      const t = LISTEN_BANK[Math.floor(Math.random()*LISTEN_BANK.length)];
+      const wrong = pick(LISTEN_BANK, 3, [t]);
+      return { prompt:'听一听，是什么？', autoSpeech:t.w, autoSpeechLang:'en-US',
+        display:'<div class="speak-btn" style="width:72px;height:72px;font-size:34px;margin:0 auto 12px;" onclick="speak(\''+t.w+'\',\'en-US\')">🔊</div>',
+        options:shuffle([{label:'', emoji:t.e, ok:true, name:t.w}, ...wrong.map(x=>({label:'', emoji:x.e, ok:false, name:x.w}))]),
+        showWordAfter:true, optSpeech:x=>x.name, optSpeechLang:'en-US' };
+    }},
+    {id:'case', name:'大小写配对', icon:'🔤', sub:'A↔a 找朋友', gen(){
+      const pair = CASE_PAIRS[Math.floor(Math.random()*CASE_PAIRS.length)];
+      const upper = pair[0], lower = pair[1];
+      const askUpper = Math.random() < .5;
+      const ask = askUpper ? lower : upper, ans = askUpper ? upper : lower;
+      const wrong = pick(CASE_PAIRS.filter(p => p !== pair), 2).map(p => askUpper ? p[0] : p[1]);
+      return { prompt: askUpper ? '小写 '+lower+' 的大写是？' : '大写 '+upper+' 的小写是？',
+        speech: askUpper ? '大写的 '+upper+' 怎么写？' : '小写的 '+lower+' 怎么写？', speechLang:'en-US',
+        display:'<div style="font-size:72px;font-weight:800;color:#2ea44f;">'+ask+'</div>',
+        options:shuffle([{label:ans, ok:true}, ...wrong.map(w=>({label:w, ok:false}))]),
+        optSpeech:x=>x.label, optSpeechLang:'en-US' };
+    }},
+    {id:'number', name:'数字英文', icon:'🔢', sub:'one two three', gen(){
+      const t = NUMWORD_BANK[Math.floor(Math.random()*NUMWORD_BANK.length)];
+      if (Math.random() < .5){
+        const wrong = pick(NUMWORD_BANK, 2, [t]).map(x => x.n);
+        return { prompt:'“'+t.w+'” 是数字几？', autoSpeech:t.w, autoSpeechLang:'en-US',
+          display:'<div style="font-size:38px;font-weight:800;color:#2ea44f;">'+t.w+'</div>',
+          options:shuffle([{label:String(t.n), ok:true}, ...wrong.map(n=>({label:String(n), ok:false}))]) };
+      } else {
+        const wrong = pick(NUMWORD_BANK, 2, [t]).map(x => x.w);
+        return { prompt:t.n+' 用英语怎么说？', speech:t.n+'用英语怎么说？',
+          display:'<div style="font-size:58px;font-weight:800;color:#2e7dd1;">'+t.n+'</div>',
+          options:shuffle([{label:t.w, ok:true}, ...wrong.map(w=>({label:w, ok:false}))]),
+          optSpeech:x=>x.label, optSpeechLang:'en-US' };
+      }
+    }},
+    {id:'speak', name:'AI 口语伙伴', icon:'🗣️', sub:'和 Foxy 对话', speak:true}
+  ],
+  science: [
+    {id:'sort', name:'分一分', icon:'🌱', sub:'生物与非生物', gen(){
+      const t = SORT_BANK[Math.floor(Math.random()*SORT_BANK.length)];
+      return { prompt:'它是生物还是非生物？', speech:t.n+'，它是生物还是非生物？',
+        display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:23px;font-weight:700;">'+t.n+'</div>',
+        options:[{label:'生物（活的）', emoji:'🌱', ok:t.live, name:'生物'},{label:'非生物', emoji:'🪨', ok:!t.live, name:'非生物'}],
+        optSpeech:x=>x.name };
+    }},
+    {id:'weather', name:'天气穿衣', icon:'🌦️', sub:'看天穿衣服', gen(){
+      const t = WEATHER_BANK[Math.floor(Math.random()*WEATHER_BANK.length)];
+      const wrong = pick(WEATHER_BANK.filter(x=>x!==t), 2).map(x=>x.outfit);
+      return { prompt:'今天是'+t.n+'，该穿什么？', speech:'今天是'+t.n+'，'+t.say+'，该穿什么？',
+        display:'<div class="big-emoji">'+t.w+'</div>',
+        options:shuffle([{label:t.outfit, ok:true, name:'这套正合适'}, ...wrong.map(p=>({label:p, ok:false, name:'再想想哦'}))]),
+        optSpeech:x=>x.name };
+    }},
+    {id:'senses', name:'五感小侦探', icon:'👃', sub:'眼耳鼻舌手', gen(){
+      const t = SENSES_BANK[Math.floor(Math.random()*SENSES_BANK.length)];
+      const wrong = pick(SENSES_BANK, 2, [t]).map(x => ({label:x.a, ok:false, emoji:x.e}));
+      return { prompt:t.q, speech:t.q,
+        display:'<div style="font-size:24px;font-weight:700;color:#8a4fd1;">🤔 想一想，用哪个感官？</div>',
+        options:shuffle([{label:t.a, ok:true, emoji:t.e}, ...wrong]), optSpeech:x=>x.label };
+    }},
+    {id:'home', name:'动物的家', icon:'🏠', sub:'住在哪里', gen(){
+      const t = HOME_BANK[Math.floor(Math.random()*HOME_BANK.length)];
+      const wrong = pick(HOME_BANK.filter(x=>x.h!==t.h), 2).map(x => ({label:x.h, ok:false, emoji:x.he}));
+      return { prompt:t.n+'住在哪里？', speech:t.n+'住在哪里？',
+        display:'<div class="big-emoji">'+t.e+'</div>',
+        options:shuffle([{label:t.h, ok:true, emoji:t.he}, ...wrong]), optSpeech:x=>x.label };
+    }}
+  ]
+};
+
+const SUBJECT_META = [
+  {id:'chinese', name:'语文', icon:'📖', cls:'c-chinese', desc:'拼音 · 识字 · 句子'},
+  {id:'math', name:'数学', icon:'🔢', cls:'c-math', desc:'20以内 · 规律 · 钟表'},
+  {id:'english', name:'英语', icon:'🔤', cls:'c-english', desc:'字母 · 听力 · 口语'},
+  {id:'science', name:'科学', icon:'🔬', cls:'c-science', desc:'五感 · 生物 · 天气'}
+];
+
+/* ================= 关卡 ================= */
+function isUnlocked(sid, idx){
+  if (idx === 0) return true;
+  return gameStars(GAMES[sid][idx-1].id) >= 5;
+}
+function levelOf(gid){
+  const s = gameStars(gid);
+  return s >= 25 ? 5 : Math.floor(s / 5) + 1;
+}
+function levelDots(gid){
+  const done = Math.min(5, Math.floor(gameStars(gid)/5));
+  let html = '<div class="level-dots">';
+  for (let i=0;i<5;i++) html += '<span class="'+(i<done?'on':'')+'"></span>';
+  return html + '</div>';
+}
+
+/* ================= 账号选择页 ================= */
+function renderProfiles(){
+  const grid = $('#pickerGrid');
+  grid.innerHTML = PROFILES.map(p =>
+    '<button class="picker-card" onclick="selectProfile(\''+p.id+'\')">'
+    + '<span class="p-avatar">'+p.avatar+'</span>'
+    + '<span class="p-name">'+p.name+'</span>'
+    + '<span class="p-stars">⭐ 已收集 '+profileTotalStars(p)+' 颗星</span>'
+    + '<span class="p-go">开始学习 →</span></button>'
+  ).join('');
+}
+function selectProfile(pid){
+  loadProfile(pid);
+  renderHome();
+  showScreen('home');
+}
+
+/* ================= 首页 ================= */
+function todaysGames(){
+  const all = [];
+  SUBJECT_META.forEach(m => GAMES[m.id].forEach(g => all.push({sid:m.id, g:g})));
+  const day = Math.max(0, Math.floor((Date.now() - startDate) / 86400000));
+  const i1 = day % all.length;
+  let i2 = (day * 7 + 3) % all.length;
+  if (i2 === i1) i2 = (i2 + 1) % all.length;
+  return [all[i1], all[i2]];
+}
+function renderHome(){
+  $('#helloName').textContent = P.name;
+  const recs = todaysGames();
+  $('#recRow').innerHTML = recs.map(r =>
+    '<button class="rec-card" onclick="openGame(\''+r.sid+'\',\''+r.g.id+'\')">'
+    + '<span class="r-icon">'+r.g.icon+'</span>'
+    + '<span><span class="r-name">'+r.g.name+'</span>'
+    + '<span class="r-sub">'+SUBJECT_META.find(m=>m.id===r.sid).name+' · '+r.g.sub+'</span></span></button>'
+  ).join('');
+  $('#subjectGrid').innerHTML = SUBJECT_META.map(m => {
+    const n = GAMES[m.id].length;
+    return '<button class="subject-card '+m.cls+'" onclick="openSubject(\''+m.id+'\')">'
+      + '<span class="icon">'+m.icon+'</span>'
+      + '<span class="name">'+m.name+'</span>'
+      + '<span class="meta">'+m.desc+' · '+n+' 个关卡</span>'
+      + '<span class="meta">⭐ '+subjectStars(m.id)+' 颗星</span>'
+      + '<span class="go">进入 →</span></button>';
+  }).join('');
+  updateHUD();
+}
+function openGame(sid, gid){
+  const g = GAMES[sid].find(x => x.id === gid);
+  if (g && g.speak){ openSpeak(); return; }
+  startGame(sid, gid);
+}
+function openSubject(sid){
+  CUR.subject = sid;
+  renderSubject(sid);
+  showScreen('subject');
+}
+function renderSubject(sid){
+  const m = SUBJECT_META.find(x => x.id === sid);
+  $('#subjectTitle').textContent = m.icon + ' ' + m.name;
+  $('#gameGrid').innerHTML = GAMES[sid].map((g, i) => {
+    const unlocked = isUnlocked(sid, i);
+    const inner = '<span class="g-icon">'+g.icon+'</span>'
+      + '<span class="g-name">'+g.name+'</span>'
+      + '<span class="g-sub">'+g.sub+'</span>'
+      + levelDots(g.id)
+      + '<span class="g-stars">⭐ '+gameStars(g.id)+' · 第'+levelOf(g.id)+'关</span>';
+    if (!unlocked){
+      const prev = GAMES[sid][i-1];
+      return '<button class="game-card locked" onclick="toast(\'先在《'+prev.name+'》收集 5 颗星星就能解锁啦\')">'
+        + '<span class="lock-badge">🔒</span>' + inner + '</button>';
+    }
+    return '<button class="game-card" onclick="openGame(\''+sid+'\',\''+g.id+'\')">' + inner + '</button>';
+  }).join('');
+  updateHUD();
+}
+function startGame(sid, gid){
+  CUR.subject = sid; CUR.game = gid;
+  if (nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
+  const g = GAMES[sid].find(x => x.id === gid);
+  $('#gameTitle').textContent = g.icon + ' ' + g.name;
+  updateHUD();
+  showScreen('game');
+  renderQuestion();
+}
+
+/* ================= 出题引擎 ================= */
+let currentQ = null;
+function renderQuestion(){
+  if (nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
+  const g = GAMES[CUR.subject].find(x => x.id === CUR.game);
+  const q = g.gen();
+  currentQ = q;
+  const box = $('#q-box');
+  let html = '<div class="prompt">'
+    + (q.speech ? '<button class="speak-btn" id="sp-btn">🔊</button>' : '')
+    + '<span>'+q.prompt+'</span></div>';
+  html += '<div class="display">'+q.display+'</div>';
+  if (q.keypad){
+    html += '<div class="keypad'+(q.options.length > 15 ? ' wide' : '')+'">'
+      + q.options.map((o,i)=>'<button class="opt" data-i="'+i+'">'+o.label+'</button>').join('')
+      + '</div>';
+  } else {
+    html += '<div class="options">'
+      + q.options.map((o,i)=>'<button class="opt" data-i="'+i+'">'
+        + (o.emoji ? '<span class="opt-emoji">'+o.emoji+'</span>' : '')
+        + (o.label || '&nbsp;') + '</button>').join('')
+      + '</div>';
+  }
+  box.innerHTML = html;
+  const sp = $('#sp-btn');
+  if (sp) sp.onclick = () => speak(q.speech, q.speechLang);
+  if (q.autoSpeech) setTimeout(() => speak(q.autoSpeech, q.autoSpeechLang), 350);
+  box.querySelectorAll('.opt').forEach(btn => {
+    btn.onclick = () => {
+      const o = q.options[+btn.dataset.i];
+      track(CUR.game, !!o.ok);
+      if (o.ok){
+        btn.classList.add('correct');
+        box.querySelectorAll('.opt').forEach(b => b.disabled = true);
+        showFeedback(true); addStar(CUR.game);
+        if (q.optSpeech) speak(q.optSpeech(o), q.optSpeechLang || q.speechLang || 'zh-CN');
+        if (q.showWordAfter){
+          const d = document.createElement('div');
+          d.style.cssText = 'font-size:26px;font-weight:800;color:#2ea44f;margin-top:12px;';
+          d.textContent = o.name || '';
+          box.appendChild(d);
+        }
+        nextTimer = setTimeout(renderQuestion, 1400);
+      } else {
+        btn.classList.add('wrong'); btn.disabled = true;
+        showFeedback(false);
+        const card = $('#gameCard');
+        card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+      }
+    };
+  });
+}
+function showFeedback(ok){
+  const fb = $('#feedback');
+  fb.className = 'feedback ' + (ok ? 'good' : 'bad');
+  const good = ['太棒了！','真聪明！','答对啦！','You did it!','好厉害！'];
+  fb.innerHTML = ok
+    ? '<span class="fb-emoji">🎉</span>' + good[Math.floor(Math.random()*good.length)]
+    : '<span class="fb-emoji">🤔</span>再想一想！';
+  requestAnimationFrame(() => fb.classList.add('show'));
+  setTimeout(() => fb.classList.remove('show'), ok ? 900 : 700);
+}
+
+/* ================= 12 周课表 ================= */
+const WEEKS = [
+  ['拼音：单韵母+声母', '10以内加减复习', '字母 A–H', '五感小侦探'],
+  ['拼音：声母+两拼', '11–20与数的分解', '字母 I–Q', '生物与非生物'],
+  ['拼音：整体认读', '20以内加法（不进位）', '字母 R–Z', '种豆观察'],
+  ['易混字复习', '凑十法', '颜色主题', '植物生长'],
+  ['量词与反义词', '20以内加法综合', '动物主题', '动物的家'],
+  ['短句阅读 ①', '20以内减法', '数字与身体', '动物保护色'],
+  ['短句阅读 ②', '破十法', 'This is…', '天气与四季'],
+  ['绘本共读 ①', '加减混合', 'I like…', '水的三态'],
+  ['绘本共读 ②', '空间方位', '儿歌童谣 ①', '沉与浮'],
+  ['看图说话 ①', '规律推理', '儿歌童谣 ②', '影子游戏'],
+  ['看图说话 ②+书写', '认识钟表', '英语绘本', '身体小秘密'],
+  ['综合展示', '综合闯关', '综合展示', '小小科学家发布会']
+];
+function renderPlan(){
+  const weekNum = Math.min(12, Math.floor((Date.now() - startDate) / (7*86400000)) + 1);
+  $('#planWeek').textContent = weekNum;
+  $('#planBody').innerHTML = WEEKS.map((w, i) =>
+    '<tr class="'+(i+1===weekNum?'now':'')+'"><td>第 '+(i+1)+' 周</td>'
+    + '<td>📖 '+w[0]+'</td><td>🔢 '+w[1]+'</td><td>🔤 '+w[2]+'</td><td>🔬 '+w[3]+'</td></tr>'
+  ).join('');
+}
+
+/* ================= 家长报告 ================= */
+function renderReport(){
+  let ta = 0, tc = 0;
+  const weak = [];
+  let html = '';
+  SUBJECT_META.forEach(m => {
+    html += '<h3 style="margin:18px 0 8px;">'+m.icon+' '+m.name+'</h3>'
+      + '<div class="tbl-wrap"><table class="tbl"><tr><th>关卡</th><th>⭐</th><th>做题</th><th>正确率</th></tr>';
+    GAMES[m.id].forEach(g => {
+      const s = stats[g.id] || {a:0, c:0};
+      ta += s.a; tc += s.c;
+      const rate = s.a ? Math.round(s.c / s.a * 100) : null;
+      if (s.a >= 5 && rate < 70) weak.push({name:g.name, rate:rate});
+      html += '<tr><td>'+g.icon+' '+g.name+'</td>'
+        + '<td>⭐ '+gameStars(g.id)+'</td>'
+        + '<td>'+s.a+'</td>'
+        + '<td class="'+(rate===null?'':(rate>=80?'ok':(rate<70?'low':'')))+'">'
+        + (rate===null ? '—' : rate+'%') + '</td></tr>';
+    });
+    html += '</table></div>';
+  });
+  $('#reportBody').innerHTML = html;
+  $('#repStars').textContent = totalStars();
+  $('#repAnswered').textContent = ta;
+  $('#repRate').textContent = ta ? Math.round(tc/ta*100)+'%' : '—';
+  $('#repWeak').textContent = weak.length
+    ? '建议多练：' + weak.map(w => '《'+w.name+'》('+w.rate+'%)').join('、')
+    : '暂无明显薄弱点，继续保持！';
+}
+
+/* ================= AI 口语伙伴 ================= */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+const SP = { scene:null, qi:0 };
+
+function openSpeak(){
+  renderSpeakHome();
+  showScreen('speak');
+}
+function renderSpeakHome(){
+  $('#speakHome').style.display = 'block';
+  $('#speakPlay').style.display = 'none';
+  $('#sceneGrid').innerHTML = SPEAK_SCENES.map(s =>
+    '<button class="scene-card" onclick="startScene(\''+s.id+'\')">'
+    + '<span class="s-icon">'+s.icon+'</span>'
+    + '<span class="s-name">'+s.name+'</span>'
+    + '<span class="s-sub">'+s.sub+'</span></button>'
+  ).join('');
+  updateHUD();
+}
+function startScene(id){
+  SP.scene = SPEAK_SCENES.find(s => s.id === id);
+  SP.qi = 0;
+  $('#speakHome').style.display = 'none';
+  $('#speakPlay').style.display = 'block';
+  renderSpeakQ();
+}
+function renderSpeakQ(){
+  const scene = SP.scene, q = scene.qs[SP.qi];
+  $('#speakSceneName').textContent = scene.icon + ' ' + scene.name;
+  $('#botBubble').textContent = q.bot;
+  $('#botBubble').classList.add('en');
+  $('#speakDisplay').textContent = q.show || '';
+  $('#micStatus').textContent = SR ? '点 🎤 说出你的答案，或点下面的提示卡跟读' : '你的浏览器不支持语音识别，请点提示卡跟读';
+  $('#micBtn').style.display = SR ? '' : 'none';
+  $('#hintCards').innerHTML = q.hints.map((h,i) =>
+    '<button class="hint-card" onclick="useHint('+i+')">'+h+'</button>').join('');
+  $('#speakProgress').innerHTML = scene.qs.map((x,i) =>
+    '<span class="'+(i<SP.qi?'on':'')+'"></span>').join('');
+  speak(q.bot, 'en-US');
+}
+function useHint(i){
+  const q = SP.scene.qs[SP.qi];
+  const text = q.hints[i];
+  speak(text, 'en-US');
+  setTimeout(() => speakInput(text, true), 300);
+}
+function speakInput(text, fromHint){
+  if (!SP.scene) return;
+  const q = SP.scene.qs[SP.qi];
+  const t = (text || '').toLowerCase();
+  const ok = q.keys.some(k => t.includes(k));
+  track('speak', ok);
+  if (ok){
+    $('#micStatus').textContent = '🎉 ' + (fromHint ? '说得真好！' : '我听到啦，说得很棒！');
+    $('#botBubble').textContent = q.ok;
+    speak(q.ok, 'en-US');
+    addStar('speak');
+    setTimeout(() => {
+      SP.qi++;
+      if (SP.qi >= SP.scene.qs.length){
+        addStar('speak'); addStar('speak'); addStar('speak');
+        $('#botBubble').textContent = 'You finished! Great job! 🎉';
+        speak('You finished! Great job!', 'en-US');
+        $('#speakDisplay').textContent = '🏆';
+        $('#hintCards').innerHTML = '';
+        $('#speakProgress').innerHTML = SP.scene.qs.map(() => '<span class="on"></span>').join('');
+        setTimeout(() => { renderSpeakHome(); }, 3000);
+      } else {
+        renderSpeakQ();
+      }
+    }, 1600);
+  } else {
+    $('#micStatus').textContent = '没听清哦～跟着下面的卡片说一次试试';
+  }
+}
+function toggleMic(){
+  if (!SR) return;
+  if (listening && rec){ try { rec.stop(); } catch(e){} return; }
+  try {
+    speechSynthesis.cancel();
+    rec = new SR();
+    rec.lang = 'en-US';
+    rec.interimResults = false;
+    rec.maxAlternatives = 3;
+    rec.onstart = () => {
+      listening = true;
+      $('#micBtn').classList.add('listening');
+      $('#micStatus').textContent = '🎤 正在听…请大声说';
+    };
+    rec.onresult = (e) => {
+      const alt = [...e.results[0]].map(a => a.transcript).join(' | ');
+      speakInput(alt, false);
+    };
+    rec.onerror = () => {
+      listening = false;
+      $('#micBtn').classList.remove('listening');
+      $('#micStatus').textContent = '没有听到声音，再试一次或点提示卡';
+    };
+    rec.onend = () => {
+      listening = false;
+      $('#micBtn').classList.remove('listening');
+    };
+    rec.start();
+  } catch(e){
+    $('#micStatus').textContent = '无法使用麦克风，请点提示卡跟读';
+  }
+}
+
+/* ================= 初始化 ================= */
+function boot(){
+  let active = null;
+  try { active = localStorage.getItem('xxl4-active'); } catch(e){}
+  renderProfiles();
+  if (active && PROFILES.some(p => p.id === active)){
+    loadProfile(active);
+    renderHome();
+    showScreen('home');
+  } else {
+    showScreen('profiles');
+  }
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')){
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  }
+}
+$('#profileChip').onclick = () => { renderProfiles(); showScreen('profiles'); };
+$('#gameBack').onclick = () => { renderSubject(CUR.subject); showScreen('subject'); };
+$('#micBtn').onclick = toggleMic;
+document.addEventListener('DOMContentLoaded', boot);

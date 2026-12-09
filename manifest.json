@@ -1,0 +1,13 @@
+{
+  "name": "小小学习乐园",
+  "short_name": "学习乐园",
+  "description": "6岁全科启蒙 · 语文/数学/英语/科学 互动闯关",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#ffe9b3",
+  "theme_color": "#ffb070",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
