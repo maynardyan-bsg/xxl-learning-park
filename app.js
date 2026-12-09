@@ -26,8 +26,8 @@ function speak(text, lang){
 
 /* ================= 账号系统 ================= */
 const PROFILES = [
-  { id:'shuyao', name:'舒窈', avatar:'🦊' },
-  { id:'shuyi',  name:'舒祎', avatar:'🐼' }
+  { id:'shuyao', name:'舒窈', avatar:'🦊', img:'avatar-shuyao.svg' },
+  { id:'shuyi',  name:'舒祎', avatar:'🐼', img:'avatar-shuyi.svg' }
 ];
 let P = null;            // 当前账号
 let stars = {};          // {gameId: 星星数}
@@ -62,7 +62,7 @@ function subjectStars(sid){ return GAMES[sid].reduce((a,g)=>a+gameStars(g.id), 0
 function updateHUD(){
   $('#starCount').textContent = totalStars();
   const chip = $('#profileChip');
-  if (chip && P) chip.innerHTML = '<span class="avatar">'+P.avatar+'</span>'+P.name;
+  if (chip && P) chip.innerHTML = '<img class="chip-avatar" src="'+P.img+'" alt="">'+P.name;
 }
 function addStar(gid){
   stars[gid] = (stars[gid] || 0) + 1;
@@ -468,7 +468,7 @@ function renderProfiles(){
   const grid = $('#pickerGrid');
   grid.innerHTML = PROFILES.map(p =>
     '<button class="picker-card" onclick="selectProfile(\''+p.id+'\')">'
-    + '<span class="p-avatar">'+p.avatar+'</span>'
+    + '<span class="p-avatar"><img src="'+p.img+'" alt=""></span>'
     + '<span class="p-name">'+p.name+'</span>'
     + '<span class="p-stars">⭐ 已收集 '+profileTotalStars(p)+' 颗星</span>'
     + '<span class="p-go">开始学习 →</span></button>'

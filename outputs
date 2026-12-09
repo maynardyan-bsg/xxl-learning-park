@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="小小学习乐园">
+<meta name="theme-color" content="#ffb070">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>小小学习乐园 · 6岁全科启蒙</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="logo"><span class="mascot">🦊</span>小小学习乐园 <span class="badge">湖南一年级衔接</span></div>
+  <div class="hud">
+    <button class="profile-chip" id="profileChip"><span class="avatar">🦊</span>舒窈</button>
+    <div class="stars">⭐ <span id="starCount">0</span></div>
+  </div>
+</header>
+
+<!-- ================= 账号选择 ================= -->
+<section class="screen" id="scr-profiles">
+  <div class="profile-picker">
+    <h1>我是谁呀？🤔</h1>
+    <p>点自己的名字，开始今天的学习吧！</p>
+    <div class="picker-grid" id="pickerGrid"></div>
+  </div>
+</section>
+
+<!-- ================= 首页 ================= -->
+<section class="screen" id="scr-home">
+  <div class="hero">
+    <h1>你好，<span id="helloName"></span>！</h1>
+    <p>今天也要开开心心地学习哦 ⭐</p>
+  </div>
+  <div class="section-title">🎯 今日推荐</div>
+  <div class="rec-row" id="recRow"></div>
+  <div class="section-title">📚 选择学科</div>
+  <div class="subject-grid" id="subjectGrid"></div>
+  <div class="quick-links">
+    <button class="quick-link" onclick="renderPlan();showScreen('plan')"><span class="q-icon">📅</span>12周课表</button>
+    <button class="quick-link" onclick="renderReport();showScreen('report')"><span class="q-icon">📊</span>家长报告</button>
+    <button class="quick-link" onclick="openSpeak()"><span class="q-icon">🗣️</span>AI口语伙伴</button>
+  </div>
+</section>
+
+<!-- ================= 学科页 ================= -->
+<section class="screen" id="scr-subject">
+  <div class="topbar">
+    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
+    <span class="page-title" id="subjectTitle"></span>
+  </div>
+  <div class="game-grid" id="gameGrid"></div>
+</section>
+
+<!-- ================= 游戏页 ================= -->
+<section class="screen" id="scr-game">
+  <div class="game-hud">
+    <button class="back-btn" id="gameBack">← 返回</button>
+    <span class="game-title" id="gameTitle"></span>
+    <span class="game-stars">⭐ <span id="gameStarCount">0</span></span>
+  </div>
+  <div class="card" id="gameCard">
+    <div id="q-box"></div>
+  </div>
+</section>
+
+<!-- ================= 12周课表 ================= -->
+<section class="screen" id="scr-plan">
+  <div class="topbar">
+    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
+    <span class="page-title">📅 12周课表</span>
+  </div>
+  <div class="card" style="text-align:left; padding:18px;">
+    <p style="font-size:14px;color:#7a6a50;margin-bottom:6px;">
+      当前是第 <b id="planWeek" style="color:#e8890c;">1</b> 周（从第一次学习开始算）。
+      每周围绕下面的重点，到对应学科里玩关卡就行。
+    </p>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <tr><th>周次</th><th>📖 语文</th><th>🔢 数学</th><th>🔤 英语</th><th>🔬 科学</th></tr>
+        <tbody id="planBody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 家长报告 ================= -->
+<section class="screen" id="scr-report">
+  <div class="topbar">
+    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
+    <span class="page-title">📊 家长报告</span>
+  </div>
+  <div class="report-summary">
+    <div class="stat-box"><div class="num" id="repStars">0</div><div class="lbl">累计星星</div></div>
+    <div class="stat-box"><div class="num" id="repAnswered">0</div><div class="lbl">做题总数</div></div>
+    <div class="stat-box"><div class="num" id="repRate">—</div><div class="lbl">总正确率</div></div>
+  </div>
+  <div class="card" style="text-align:left;padding:16px;margin-bottom:14px;">
+    <div style="font-size:14px;color:#7a6a50;" id="repWeak"></div>
+  </div>
+  <div id="reportBody"></div>
+  <p style="font-size:12px;color:#a09070;margin-top:14px;">
+    数据保存在本机浏览器里，换设备或清除浏览器数据会丢失。正确率低于 70% 的关卡会标红提示多练。
+  </p>
+</section>
+
+<!-- ================= AI 口语 ================= -->
+<section class="screen" id="scr-speak">
+  <div class="topbar">
+    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
+    <span class="page-title">🗣️ AI 口语伙伴</span>
+  </div>
+
+  <div id="speakHome">
+    <div class="card" style="text-align:left;margin-bottom:14px;">
+      <div class="bot-row">
+        <span class="bot-avatar">🦊</span>
+        <div class="bot-bubble en">Hi! I am Foxy! Let's talk! 你好呀，我是小狐狸 Foxy，选一个话题和我聊天吧！</div>
+      </div>
+    </div>
+    <div class="scene-grid" id="sceneGrid"></div>
+    <p style="font-size:12px;color:#a09070;margin-top:14px;">
+      点 🎤 说话（需要允许麦克风），说错了也没关系，可以点提示卡跟着读。每个话题完成奖励 ⭐。
+    </p>
+  </div>
+
+  <div id="speakPlay" style="display:none;">
+    <div class="chat-area">
+      <div style="font-size:15px;font-weight:800;color:#7a6a50;margin-bottom:10px;" id="speakSceneName"></div>
+      <div class="bot-row">
+        <span class="bot-avatar">🦊</span>
+        <div class="bot-bubble en" id="botBubble"></div>
+      </div>
+      <div class="speak-display" id="speakDisplay"></div>
+      <div class="mic-area">
+        <button class="mic-btn" id="micBtn">🎤</button>
+        <div class="mic-status" id="micStatus"></div>
+      </div>
+      <div class="hint-cards" id="hintCards"></div>
+      <div class="speak-progress" id="speakProgress"></div>
+    </div>
+  </div>
+</section>
+
+<div class="feedback" id="feedback"></div>
+<div class="toast" id="toast"></div>
+<div id="confetti"></div>
+
+<footer>
+  <b>家长须知：</b>本应用为原创互动课件，仅借鉴"动画互动 + 闯关 + 即时反馈"的教学设计思路，未使用任何商业机构版权内容。
+  内容对照湖南省一年级常用教材（语文统编版、数学湘教版、英语湘少版、科学湘科版）知识点设计，供幼小衔接使用。
+  建议每天使用 10–15 分钟。<span class="reset-link" onclick="resetAll()">清空当前账号记录</span>
+</footer>
+
+<script src="app.js"></script><script>setTimeout(()=>{},0)</script>
+</body>
+</html>

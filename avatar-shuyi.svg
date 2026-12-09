@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- 舒祎：粉色长发小公主（原创形象） -->
+  <circle cx="100" cy="100" r="98" fill="#ffe4ef"/>
+  <circle cx="100" cy="100" r="98" fill="none" stroke="#f7c2d8" stroke-width="4"/>
+  <!-- 头发（粉色长发） -->
+  <path d="M46 96 C40 48 74 30 100 30 C126 30 160 48 154 96 C158 128 150 150 138 158 C142 128 138 108 132 96 C128 118 122 130 118 136 L118 96 C104 100 96 100 82 96 L82 136 C78 130 72 118 68 96 C62 108 58 128 62 158 C50 150 42 128 46 96 Z" fill="#f7a8c6"/>
+  <!-- 侧边麻花辫 -->
+  <circle cx="146" cy="118" r="12" fill="#f7a8c6"/>
+  <circle cx="150" cy="140" r="11" fill="#f7a8c6"/>
+  <circle cx="148" cy="160" r="10" fill="#f7a8c6"/>
+  <!-- 脸 -->
+  <ellipse cx="100" cy="104" rx="40" ry="38" fill="#fff1e8"/>
+  <!-- 刘海 -->
+  <path d="M60 92 C58 62 78 46 100 46 C122 46 142 62 140 92 C132 76 118 70 100 72 C82 70 68 76 60 92 Z" fill="#f7a8c6"/>
+  <!-- 眼睛 -->
+  <circle cx="84" cy="104" r="6.5" fill="#4a3a5a"/>
+  <circle cx="116" cy="104" r="6.5" fill="#4a3a5a"/>
+  <circle cx="86.5" cy="101.5" r="2.2" fill="#fff"/>
+  <circle cx="118.5" cy="101.5" r="2.2" fill="#fff"/>
+  <!-- 腮红 -->
+  <ellipse cx="70" cy="118" rx="7" ry="4.5" fill="#ffb3c8" opacity=".9"/>
+  <ellipse cx="130" cy="118" rx="7" ry="4.5" fill="#ffb3c8" opacity=".9"/>
+  <!-- 微笑 -->
+  <path d="M92 124 Q100 132 108 124" fill="none" stroke="#d8798f" stroke-width="3" stroke-linecap="round"/>
+  <!-- 小皇冠 -->
+  <path d="M78 44 L84 28 L92 40 L100 24 L108 40 L116 28 L122 44 Z" fill="#ffd76e" stroke="#e8b93e" stroke-width="2"/>
+  <circle cx="100" cy="36" r="3" fill="#ff9fc0"/>
+  <circle cx="84" cy="38" r="2.4" fill="#9fd8ff"/>
+  <circle cx="116" cy="38" r="2.4" fill="#9fd8ff"/>
+  <!-- 项链 -->
+  <path d="M84 140 Q100 152 116 140" fill="none" stroke="#ffd76e" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="100" cy="149" r="4" fill="#ff9fc0"/>
+</svg>

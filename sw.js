@@ -1,6 +1,6 @@
 /* 简单离线缓存：缓存优先，后台更新 */
-const CACHE = 'xxl-v4';
-const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'icon-180.png', 'icon-512.png'];
+const CACHE = 'xxl-v5';
+const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'icon-180.png', 'icon-512.png', 'avatar-shuyao.svg', 'avatar-shuyi.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

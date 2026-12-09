@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- 舒窈：蓝色垂耳小狗（原创形象） -->
+  <circle cx="100" cy="100" r="98" fill="#dff0ff"/>
+  <circle cx="100" cy="100" r="98" fill="none" stroke="#bfe0fa" stroke-width="4"/>
+  <!-- 长耳朵 -->
+  <path d="M38 62 C18 78 14 140 34 158 C48 170 62 158 58 138 C54 116 52 84 56 66 Z" fill="#c9e8ff"/>
+  <path d="M162 62 C182 78 186 140 166 158 C152 170 138 158 142 138 C146 116 148 84 144 66 Z" fill="#c9e8ff"/>
+  <path d="M44 76 C32 92 32 132 42 146" fill="none" stroke="#eef8ff" stroke-width="8" stroke-linecap="round"/>
+  <path d="M156 76 C168 92 168 132 158 146" fill="none" stroke="#eef8ff" stroke-width="8" stroke-linecap="round"/>
+  <!-- 头 -->
+  <ellipse cx="100" cy="104" rx="52" ry="48" fill="#ffffff" stroke="#bfe0fa" stroke-width="3"/>
+  <!-- 额头蓝斑 -->
+  <path d="M100 60 C112 60 122 68 122 78 C122 86 112 90 100 90 C88 90 78 86 78 78 C78 68 88 60 100 60 Z" fill="#cfeaff"/>
+  <!-- 眼睛 -->
+  <circle cx="80" cy="104" r="7" fill="#2b3a4a"/>
+  <circle cx="120" cy="104" r="7" fill="#2b3a4a"/>
+  <circle cx="82.5" cy="101.5" r="2.4" fill="#fff"/>
+  <circle cx="122.5" cy="101.5" r="2.4" fill="#fff"/>
+  <!-- 腮红 -->
+  <ellipse cx="66" cy="122" rx="8" ry="5" fill="#ffc9d6" opacity=".85"/>
+  <ellipse cx="134" cy="122" rx="8" ry="5" fill="#ffc9d6" opacity=".85"/>
+  <!-- 鼻子和嘴 -->
+  <ellipse cx="100" cy="118" rx="5" ry="4" fill="#5a708a"/>
+  <path d="M100 122 Q100 130 92 130 M100 122 Q100 130 108 130" fill="none" stroke="#5a708a" stroke-width="3" stroke-linecap="round"/>
+  <!-- 蓝色蝴蝶结 -->
+  <path d="M100 46 L84 36 L84 58 Z" fill="#7fc4f5"/>
+  <path d="M100 46 L116 36 L116 58 Z" fill="#7fc4f5"/>
+  <circle cx="100" cy="47" r="6" fill="#5aa9e8"/>
+</svg>
