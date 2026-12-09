@@ -24,6 +24,48 @@ function speak(text, lang){
   } catch(e){}
 }
 
+/* ================= 音效（Web Audio 合成，无需音频文件） ================= */
+let audioCtx = null;
+let muted = false;
+try { muted = localStorage.getItem('xxl4-muted') === '1'; } catch(e){}
+function ac(){
+  if (!audioCtx){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function tone(freq, dur, type, vol, when){
+  const ctx = ac(); if (!ctx) return;
+  const t = ctx.currentTime + (when || 0);
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type || 'sine'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol || 0.12, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+function sfx(name){
+  if (muted) return;
+  try {
+    if (name === 'click') tone(620, 0.06, 'triangle', 0.05);
+    else if (name === 'correct'){ tone(523,0.10,'sine',0.12); tone(659,0.10,'sine',0.12,0.09); tone(784,0.16,'sine',0.12,0.18); }
+    else if (name === 'wrong'){ tone(220,0.12,'sawtooth',0.06); tone(170,0.16,'sawtooth',0.05,0.10); }
+    else if (name === 'star'){ tone(880,0.08,'triangle',0.08); tone(1320,0.12,'triangle',0.07,0.06); }
+    else if (name === 'unlock'){ tone(523,0.12,'triangle',0.12); tone(659,0.12,'triangle',0.12,0.12); tone(784,0.12,'triangle',0.12,0.24); tone(1047,0.30,'triangle',0.12,0.36); }
+    else if (name === 'checkin'){ tone(740,0.10,'sine',0.10); tone(988,0.16,'sine',0.10,0.10); }
+  } catch(e){}
+}
+function toggleMute(){
+  muted = !muted;
+  try { localStorage.setItem('xxl4-muted', muted ? '1' : '0'); } catch(e){}
+  $('#muteBtn').textContent = muted ? '🔇' : '🔊';
+  if (!muted) sfx('click');
+}
+
 /* ================= 账号系统 ================= */
 const PROFILES = [
   { id:'shuyao', name:'舒窈', avatar:'🦊', img:'avatar-shuyao.svg' },
@@ -33,12 +75,16 @@ let P = null;            // 当前账号
 let stars = {};          // {gameId: 星星数}
 let stats = {};          // {gameId: {a:尝试, c:正确}}
 let startDate = null;    // 该账号开始学习的时间
+let badges = {};         // {badgeId: 时间戳}
+let checkins = [];       // ['2026-12-09', ...]
 
 function lsKey(suffix){ return 'xxl4-' + P.id + '-' + suffix; }
 function loadProfile(pid){
   P = PROFILES.find(p => p.id === pid) || PROFILES[0];
   try { stars = JSON.parse(localStorage.getItem(lsKey('stars')) || '{}') || {}; } catch(e){ stars = {}; }
   try { stats = JSON.parse(localStorage.getItem(lsKey('stats')) || '{}') || {}; } catch(e){ stats = {}; }
+  try { badges = JSON.parse(localStorage.getItem(lsKey('badges')) || '{}') || {}; } catch(e){ badges = {}; }
+  try { checkins = JSON.parse(localStorage.getItem(lsKey('checkins')) || '[]') || []; } catch(e){ checkins = []; }
   let sd = null;
   try { sd = localStorage.getItem(lsKey('start')); } catch(e){}
   if (!sd){
@@ -50,6 +96,8 @@ function loadProfile(pid){
 }
 function saveStars(){ try { localStorage.setItem(lsKey('stars'), JSON.stringify(stars)); } catch(e){} }
 function saveStats(){ try { localStorage.setItem(lsKey('stats'), JSON.stringify(stats)); } catch(e){} }
+function saveBadges(){ try { localStorage.setItem(lsKey('badges'), JSON.stringify(badges)); } catch(e){} }
+function saveCheckins(){ try { localStorage.setItem(lsKey('checkins'), JSON.stringify(checkins)); } catch(e){} }
 function profileTotalStars(p){
   try {
     const s = JSON.parse(localStorage.getItem('xxl4-' + p.id + '-stars') || '{}') || {};
@@ -64,9 +112,11 @@ function updateHUD(){
   const chip = $('#profileChip');
   if (chip && P) chip.innerHTML = '<img class="chip-avatar" src="'+P.img+'" alt="">'+P.name;
 }
-function addStar(gid){
+function addStar(gid, srcEl){
   stars[gid] = (stars[gid] || 0) + 1;
   saveStars(); updateHUD();
+  sfx('star');
+  flyStar(srcEl);
   const c = $('#confetti');
   for (let i = 0; i < 12; i++){
     const s = document.createElement('span');
@@ -77,6 +127,144 @@ function addStar(gid){
     c.appendChild(s);
     setTimeout(() => s.remove(), 1400);
   }
+  markCheckin();
+  checkBadges();
+}
+function flyStar(srcEl){
+  const target = $('#starCount');
+  if (!target || !srcEl || !srcEl.getBoundingClientRect) return;
+  try {
+    const from = srcEl.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    const star = document.createElement('div');
+    star.className = 'star-fly';
+    star.textContent = '⭐';
+    star.style.left = (from.left + from.width/2 - 14) + 'px';
+    star.style.top = (from.top + from.height/2 - 14) + 'px';
+    document.body.appendChild(star);
+    star.animate([
+      { transform: 'translate(0,0) scale(1)', opacity: 1 },
+      { transform: 'translate(' + (to.left - from.left - from.width/2 + 14) + 'px,' + (to.top - from.top - from.height/2 + 14) + 'px) scale(.4)', opacity: .9 }
+    ], { duration: 650, easing: 'cubic-bezier(.3,.7,.4,1)' }).onfinish = () => {
+      star.remove();
+      target.classList.remove('star-bump'); void target.offsetWidth; target.classList.add('star-bump');
+    };
+  } catch(e){}
+}
+
+/* ================= 打卡日历 ================= */
+function todayStr(d){
+  const t = d || new Date();
+  return t.getFullYear() + '-' + String(t.getMonth()+1).padStart(2,'0') + '-' + String(t.getDate()).padStart(2,'0');
+}
+function markCheckin(){
+  const t = todayStr();
+  if (checkins.includes(t)) return;
+  checkins.push(t);
+  saveCheckins();
+  sfx('checkin');
+  toast('📅 今日打卡成功！🔥 连续 ' + currentStreak() + ' 天');
+}
+function currentStreak(){
+  const set = new Set(checkins);
+  if (!set.size) return 0;
+  let streak = 0;
+  let d = new Date();
+  if (!set.has(todayStr(d))) d.setDate(d.getDate() - 1); // 今天还没打卡，从昨天往前数
+  while (set.has(todayStr(d))){ streak++; d.setDate(d.getDate() - 1); }
+  return streak;
+}
+let calOffset = 0;
+function renderCalendar(){
+  const now = new Date();
+  const view = new Date(now.getFullYear(), now.getMonth() + calOffset, 1);
+  const y = view.getFullYear(), m = view.getMonth();
+  $('#calTitle').textContent = y + ' 年 ' + (m+1) + ' 月';
+  const first = new Date(y, m, 1).getDay();
+  const offset = (first + 6) % 7; // 周一开始
+  const days = new Date(y, m+1, 0).getDate();
+  const today = todayStr();
+  let html = ['一','二','三','四','五','六','日'].map(d => '<div class="cal-dow">'+d+'</div>').join('');
+  for (let i=0;i<offset;i++) html += '<div class="cal-day blank"></div>';
+  for (let d=1; d<=days; d++){
+    const ds = y + '-' + String(m+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+    const stamped = checkins.includes(ds);
+    html += '<div class="cal-day'+(ds===today?' today':'')+'" title="'+(stamped?'已打卡':'')+'">'
+      + (stamped ? '<span class="stamp">🌟</span>' : d) + '</div>';
+  }
+  $('#calGrid').innerHTML = html;
+  $('#calStreak').innerHTML = '🔥 连续打卡 <b>' + currentStreak() + '</b> 天 · 累计 <b>' + checkins.length + '</b> 天';
+}
+function calShift(n){ calOffset += n; renderCalendar(); }
+
+/* ================= 成就勋章 ================= */
+const BADGES = [
+  {id:'first',   icon:'🌟', name:'第一颗星',   desc:'获得第一颗星星', test:()=>totalStars()>=1},
+  {id:'s10',     icon:'✨', name:'小试牛刀',   desc:'累计 10 颗星',  test:()=>totalStars()>=10},
+  {id:'s30',     icon:'💫', name:'星光闪闪',   desc:'累计 30 颗星',  test:()=>totalStars()>=30},
+  {id:'s100',    icon:'🌌', name:'星海遨游',   desc:'累计 100 颗星', test:()=>totalStars()>=100},
+  {id:'py',      icon:'🀄', name:'拼音小达人', desc:'拼音配对获得 10 颗星', test:()=>gameStars('py')>=10},
+  {id:'char',    icon:'🔤', name:'识字小能手', desc:'认一认获得 10 颗星',   test:()=>gameStars('char')>=10},
+  {id:'sent',    icon:'📖', name:'句子小通通', desc:'读句子获得 10 颗星',   test:()=>gameStars('sent')>=10},
+  {id:'add20',   icon:'🚀', name:'计算小火箭', desc:'20以内加法获得 10 颗星', test:()=>gameStars('add20')>=10},
+  {id:'sub20',   icon:'⚔️', name:'减法小勇士', desc:'20以内减法获得 10 颗星', test:()=>gameStars('sub20')>=10},
+  {id:'clock',   icon:'🕐', name:'时间小主人', desc:'认识钟表获得 10 颗星', test:()=>gameStars('clock')>=10},
+  {id:'letter',  icon:'🔠', name:'字母之星',   desc:'字母屋获得 10 颗星',   test:()=>gameStars('letter')>=10},
+  {id:'listen',  icon:'👂', name:'听力小达人', desc:'听音选图获得 10 颗星', test:()=>gameStars('listen')>=10},
+  {id:'speak',   icon:'🗣️', name:'口语勇敢星', desc:'和 Foxy 对话获得 10 颗星', test:()=>gameStars('speak')>=10},
+  {id:'science', icon:'🔬', name:'科学小侦探', desc:'科学关卡累计 15 颗星', test:()=>subjectStars('science')>=15},
+  {id:'streak3', icon:'🔥', name:'坚持三天',   desc:'连续打卡 3 天', test:()=>currentStreak()>=3},
+  {id:'streak7', icon:'🏆', name:'七日之星',   desc:'连续打卡 7 天', test:()=>currentStreak()>=7}
+];
+const badgeQueue = [];
+let badgeShowing = false;
+function checkBadges(){
+  BADGES.forEach(b => {
+    if (badges[b.id]) return;
+    let ok = false;
+    try { ok = b.test(); } catch(e){}
+    if (ok){
+      badges[b.id] = Date.now();
+      saveBadges();
+      badgeQueue.push(b);
+    }
+  });
+  pumpBadges();
+}
+function pumpBadges(){
+  if (badgeShowing || !badgeQueue.length) return;
+  badgeShowing = true;
+  const b = badgeQueue.shift();
+  $('#badgeMedal').textContent = b.icon;
+  $('#badgeName').textContent = b.name;
+  $('#badgeDesc').textContent = b.desc;
+  $('#badgeOverlay').classList.add('show');
+  sfx('unlock');
+  const c = $('#confetti');
+  for (let i=0;i<20;i++){
+    const s = document.createElement('span');
+    s.className = 'confetti-star';
+    s.textContent = ['⭐','🎉','🎊'][Math.floor(Math.random()*3)];
+    s.style.left = (5 + Math.random()*90) + 'vw';
+    s.style.animationDelay = (Math.random()*0.4) + 's';
+    c.appendChild(s);
+    setTimeout(() => s.remove(), 1500);
+  }
+}
+function closeBadge(){
+  $('#badgeOverlay').classList.remove('show');
+  badgeShowing = false;
+  setTimeout(pumpBadges, 250);
+}
+function renderBadges(){
+  const earned = BADGES.filter(b => badges[b.id]).length;
+  $('#badgeSummary').innerHTML = '🏅 已获得 <b>' + earned + '</b> / ' + BADGES.length + ' 枚勋章';
+  $('#badgeGrid').innerHTML = BADGES.map(b => {
+    const got = !!badges[b.id];
+    return '<div class="badge-card '+(got?'earned':'locked')+'">'
+      + '<span class="b-icon">'+(got?b.icon:'🔒')+'</span>'
+      + '<span class="b-name">'+(got?b.name:'？？？')+'</span></div>';
+  }).join('');
 }
 function track(gid, ok){
   const s = stats[gid] || { a:0, c:0 };
@@ -85,7 +273,8 @@ function track(gid, ok){
 }
 function resetAll(){
   if (!confirm('确定清空「' + P.name + '」的所有星星和练习记录吗？')) return;
-  stars = {}; stats = {}; saveStars(); saveStats();
+  stars = {}; stats = {}; badges = {}; checkins = [];
+  saveStars(); saveStats(); saveBadges(); saveCheckins();
   updateHUD();
   const active = document.querySelector('.screen.active');
   if (active){
@@ -492,6 +681,9 @@ function todaysGames(){
 }
 function renderHome(){
   $('#helloName').textContent = P.name;
+  $('#homeChips').innerHTML =
+    '<span class="mini-chip">🔥 连续打卡 <b>' + currentStreak() + '</b> 天</span>'
+    + '<span class="mini-chip">🏅 勋章 <b>' + BADGES.filter(b=>badges[b.id]).length + '</b>/' + BADGES.length + '</span>';
   const recs = todaysGames();
   $('#recRow').innerHTML = recs.map(r =>
     '<button class="rec-card" onclick="openGame(\''+r.sid+'\',\''+r.g.id+'\')">'
@@ -583,7 +775,7 @@ function renderQuestion(){
       if (o.ok){
         btn.classList.add('correct');
         box.querySelectorAll('.opt').forEach(b => b.disabled = true);
-        showFeedback(true); addStar(CUR.game);
+        showFeedback(true); addStar(CUR.game, btn);
         if (q.optSpeech) speak(q.optSpeech(o), q.optSpeechLang || q.speechLang || 'zh-CN');
         if (q.showWordAfter){
           const d = document.createElement('div');
@@ -602,6 +794,7 @@ function renderQuestion(){
   });
 }
 function showFeedback(ok){
+  sfx(ok ? 'correct' : 'wrong');
   const fb = $('#feedback');
   fb.className = 'feedback ' + (ok ? 'good' : 'bad');
   const good = ['太棒了！','真聪明！','答对啦！','You did it!','好厉害！'];
@@ -704,16 +897,16 @@ function renderSpeakQ(){
   $('#hintCards').innerHTML = q.hints.map((h,i) =>
     '<button class="hint-card" onclick="useHint('+i+')">'+h+'</button>').join('');
   $('#speakProgress').innerHTML = scene.qs.map((x,i) =>
-    '<span class="'+(i<SP.qi?'on':'')+'"></span>').join('');
+    '<span class="'+(i<SP.qi?'on':(i===SP.qi?'cur':''))+'"></span>').join('');
   speak(q.bot, 'en-US');
 }
 function useHint(i){
   const q = SP.scene.qs[SP.qi];
   const text = q.hints[i];
   speak(text, 'en-US');
-  setTimeout(() => speakInput(text, true), 300);
+  setTimeout(() => speakInput(text, true, $('#hintCards').children[i]), 300);
 }
-function speakInput(text, fromHint){
+function speakInput(text, fromHint, srcEl){
   if (!SP.scene) return;
   const q = SP.scene.qs[SP.qi];
   const t = (text || '').toLowerCase();
@@ -723,11 +916,11 @@ function speakInput(text, fromHint){
     $('#micStatus').textContent = '🎉 ' + (fromHint ? '说得真好！' : '我听到啦，说得很棒！');
     $('#botBubble').textContent = q.ok;
     speak(q.ok, 'en-US');
-    addStar('speak');
+    addStar('speak', srcEl || $('#micBtn'));
     setTimeout(() => {
       SP.qi++;
       if (SP.qi >= SP.scene.qs.length){
-        addStar('speak'); addStar('speak'); addStar('speak');
+        addStar('speak', $('#micBtn')); addStar('speak', $('#micBtn')); addStar('speak', $('#micBtn'));
         $('#botBubble').textContent = 'You finished! Great job! 🎉';
         speak('You finished! Great job!', 'en-US');
         $('#speakDisplay').textContent = '🏆';
@@ -794,4 +987,10 @@ function boot(){
 $('#profileChip').onclick = () => { renderProfiles(); showScreen('profiles'); };
 $('#gameBack').onclick = () => { renderSubject(CUR.subject); showScreen('subject'); };
 $('#micBtn').onclick = toggleMic;
+$('#muteBtn').onclick = toggleMute;
+$('#muteBtn').textContent = muted ? '🔇' : '🔊';
+$('#badgeOverlay').onclick = closeBadge;
+document.addEventListener('click', e => {
+  if (e.target.closest('.subject-card,.game-card,.quick-link,.back-btn,.scene-card,.picker-card,.rec-card,.hint-card,.cal-nav,.badge-modal .btn-ok')) sfx('click');
+});
 document.addEventListener('DOMContentLoaded', boot);

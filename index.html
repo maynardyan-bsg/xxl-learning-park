@@ -18,6 +18,7 @@
 <header>
   <div class="logo"><span class="mascot">🦊</span>小小学习乐园 <span class="badge">湖南一年级衔接</span></div>
   <div class="hud">
+    <button class="mute-btn" id="muteBtn" title="音效开关">🔊</button>
     <button class="profile-chip" id="profileChip"><span class="avatar">🦊</span>舒窈</button>
     <div class="stars">⭐ <span id="starCount">0</span></div>
   </div>
@@ -37,6 +38,7 @@
   <div class="hero">
     <h1>你好，<span id="helloName"></span>！</h1>
     <p>今天也要开开心心地学习哦 ⭐</p>
+    <div class="chip-row" id="homeChips"></div>
   </div>
   <div class="section-title">🎯 今日推荐</div>
   <div class="rec-row" id="recRow"></div>
@@ -46,6 +48,8 @@
     <button class="quick-link" onclick="renderPlan();showScreen('plan')"><span class="q-icon">📅</span>12周课表</button>
     <button class="quick-link" onclick="renderReport();showScreen('report')"><span class="q-icon">📊</span>家长报告</button>
     <button class="quick-link" onclick="openSpeak()"><span class="q-icon">🗣️</span>AI口语伙伴</button>
+    <button class="quick-link" onclick="renderBadges();showScreen('badges')"><span class="q-icon">🏅</span>我的勋章</button>
+    <button class="quick-link" onclick="calOffset=0;renderCalendar();showScreen('calendar')"><span class="q-icon">📅</span>打卡日历</button>
   </div>
 </section>
 
@@ -147,6 +151,48 @@
     </div>
   </div>
 </section>
+
+<!-- ================= 勋章墙 ================= -->
+<section class="screen" id="scr-badges">
+  <div class="topbar">
+    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
+    <span class="page-title">🏅 我的勋章</span>
+  </div>
+  <div class="card" style="text-align:left;padding:14px 18px;margin-bottom:14px;">
+    <span id="badgeSummary" style="font-size:14px;color:#7a6a50;"></span>
+  </div>
+  <div class="badge-grid" id="badgeGrid"></div>
+</section>
+
+<!-- ================= 打卡日历 ================= -->
+<section class="screen" id="scr-calendar">
+  <div class="topbar">
+    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
+    <span class="page-title">📅 打卡日历</span>
+  </div>
+  <div class="card" style="padding:18px;">
+    <div class="cal-head">
+      <button class="cal-nav" onclick="calShift(-1)">‹</button>
+      <span class="cal-title" id="calTitle"></span>
+      <button class="cal-nav" onclick="calShift(1)">›</button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+  </div>
+  <p style="text-align:center;font-size:14px;color:#7a6a50;margin-top:12px;" id="calStreak"></p>
+  <p style="font-size:12px;color:#a09070;margin-top:6px;">
+    每天答对任意一题就算打卡 🌟 连续打卡 3 天、7 天有特别勋章！
+  </p>
+</section>
+
+<!-- 勋章解锁弹窗 -->
+<div class="badge-overlay" id="badgeOverlay">
+  <div class="badge-modal">
+    <span class="medal" id="badgeMedal">🏅</span>
+    <h2 id="badgeName"></h2>
+    <p id="badgeDesc"></p>
+    <button class="btn-ok">太棒了！</button>
+  </div>
+</div>
 
 <div class="feedback" id="feedback"></div>
 <div class="toast" id="toast"></div>

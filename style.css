@@ -232,6 +232,73 @@ footer { max-width: 820px; margin: 0 auto; padding: 0 24px 36px; font-size: 12px
 footer b { color: #7a6a50; }
 .reset-link { color: #b0a080; text-decoration: underline; cursor: pointer; font-size: 12px; }
 
+/* ================= 动画 ================= */
+@keyframes popIn { from { opacity:0; transform: scale(.6) translateY(12px); } to { opacity:1; transform:none; } }
+@keyframes floaty { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-5px); } }
+.logo .mascot { animation: floaty 3s ease-in-out infinite; }
+.subject-grid > *, .game-grid > *, .rec-row > *, .quick-links > *, .scene-grid > *, .picker-grid > * { animation: popIn .4s both; }
+.subject-grid > *:nth-child(2), .game-grid > *:nth-child(2), .quick-links > *:nth-child(2),
+.scene-grid > *:nth-child(2), .picker-grid > *:nth-child(2) { animation-delay:.08s; }
+.subject-grid > *:nth-child(3), .game-grid > *:nth-child(3), .quick-links > *:nth-child(3),
+.scene-grid > *:nth-child(3) { animation-delay:.16s; }
+.subject-grid > *:nth-child(4), .game-grid > *:nth-child(4), .quick-links > *:nth-child(4),
+.scene-grid > *:nth-child(4) { animation-delay:.24s; }
+.game-grid > *:nth-child(5), .quick-links > *:nth-child(5) { animation-delay:.32s; }
+.game-grid > *:nth-child(6) { animation-delay:.4s; }
+.star-fly { position: fixed; z-index: 70; font-size: 28px; pointer-events: none; }
+.star-bump { display: inline-block; animation: bump .35s; }
+@keyframes bump { 0%{transform:scale(1);} 40%{transform:scale(1.6);} 100%{transform:scale(1);} }
+.bot-bubble { animation: popIn .3s both; }
+.speak-progress span.cur { animation: dotPulse 1s infinite; }
+@keyframes dotPulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.5);} }
+
+/* 首页小标签 */
+.chip-row { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:10px; }
+.mini-chip { background:#fff; border-radius:999px; padding:6px 14px; font-size:13px; font-weight:700; color:#7a6a50; box-shadow:0 3px 8px rgba(0,0,0,.06); }
+.mini-chip b { color:#e8890c; }
+
+/* 静音按钮 */
+.mute-btn {
+  border:none; background:#fff; border-radius:999px; width:40px; height:40px; font-size:18px;
+  cursor:pointer; box-shadow:0 3px 8px rgba(0,0,0,.08);
+}
+.mute-btn:active { transform:scale(.92); }
+
+/* 勋章墙 */
+.badge-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+.badge-card { background:#fff; border:none; border-radius:18px; padding:14px 6px; text-align:center; box-shadow:0 4px 12px rgba(0,0,0,.06); }
+.badge-card.locked { filter:grayscale(1); opacity:.4; }
+.badge-card .b-icon { font-size:36px; display:block; margin-bottom:6px; }
+.badge-card .b-name { font-size:12px; font-weight:700; color:#555; display:block; line-height:1.3; }
+.badge-card.earned .b-icon { animation: medalIn .6s both; }
+@keyframes medalIn { 0%{transform:scale(0) rotate(-180deg);} 70%{transform:scale(1.25) rotate(8deg);} 100%{transform:scale(1) rotate(0);} }
+@media (max-width:560px){ .badge-grid { grid-template-columns:repeat(3,1fr); } }
+
+/* 打卡日历 */
+.cal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+.cal-title { font-size:17px; font-weight:800; }
+.cal-nav { border:none; background:#fff; border-radius:12px; width:38px; height:38px; font-size:18px; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.08); }
+.cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+.cal-dow { font-size:12px; color:#a09070; text-align:center; padding:4px 0; font-weight:700; }
+.cal-day { aspect-ratio:1/1; border-radius:12px; background:#faf7f0; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; color:#9a8a70; position:relative; }
+.cal-day.blank { background:transparent; }
+.cal-day.today { outline:3px solid #f2b23c; }
+.cal-day .stamp { font-size:22px; animation:stampIn .4s both; }
+@keyframes stampIn { 0%{transform:scale(2.5) rotate(-25deg); opacity:0;} 60%{transform:scale(.9) rotate(4deg); opacity:1;} 100%{transform:scale(1) rotate(0);} }
+
+/* 勋章解锁弹窗 */
+.badge-overlay { position:fixed; inset:0; background:rgba(50,40,30,.45); display:none; align-items:center; justify-content:center; z-index:80; padding:20px; }
+.badge-overlay.show { display:flex; animation:fadein .2s; }
+.badge-modal { background:#fff; border-radius:30px; padding:32px 36px; text-align:center; max-width:340px; animation:popIn .4s; }
+.badge-modal .medal { font-size:88px; display:block; margin-bottom:8px; animation:medalIn .7s both, floaty 2.5s .9s infinite; }
+.badge-modal h2 { font-size:21px; margin-bottom:6px; color:#4a3b2a; }
+.badge-modal p { font-size:14px; color:#7a6a50; margin-bottom:20px; }
+.badge-modal .btn-ok {
+  border:none; background:linear-gradient(150deg,#ffd88a,#f2b23c); border-radius:999px;
+  padding:12px 34px; font-size:16px; font-weight:800; color:#7a4a00; cursor:pointer;
+}
+.badge-modal .btn-ok:active { transform:scale(.95); }
+
 @media (max-width: 560px) {
   .subject-grid, .game-grid, .scene-grid { grid-template-columns: 1fr; }
   .hero h1 { font-size: 23px; }
