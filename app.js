@@ -77,6 +77,11 @@ let stats = {};          // {gameId: {a:尝试, c:正确}}
 let startDate = null;    // 该账号开始学习的时间
 let badges = {};         // {badgeId: 时间戳}
 let checkins = [];       // ['2026-12-09', ...]
+let spent = 0;           // 已兑换消耗的星星（不减少累计总数）
+let starLog = {};        // {'2026-12-10': 当天获得的星星数} 用于周榜
+let daily = null;        // {date, tasks:[{id,prog,done}], subs:[]}
+let redeems = [];        // 兑换记录
+let levelSeen = 1;       // 已庆祝过的等级
 
 function lsKey(suffix){ return 'xxl4-' + P.id + '-' + suffix; }
 function loadProfile(pid){
@@ -85,6 +90,11 @@ function loadProfile(pid){
   try { stats = JSON.parse(localStorage.getItem(lsKey('stats')) || '{}') || {}; } catch(e){ stats = {}; }
   try { badges = JSON.parse(localStorage.getItem(lsKey('badges')) || '{}') || {}; } catch(e){ badges = {}; }
   try { checkins = JSON.parse(localStorage.getItem(lsKey('checkins')) || '[]') || []; } catch(e){ checkins = []; }
+  try { spent = Number(localStorage.getItem(lsKey('spent')) || 0) || 0; } catch(e){ spent = 0; }
+  try { starLog = JSON.parse(localStorage.getItem(lsKey('starlog')) || '{}') || {}; } catch(e){ starLog = {}; }
+  try { daily = JSON.parse(localStorage.getItem(lsKey('daily')) || 'null'); } catch(e){ daily = null; }
+  try { redeems = JSON.parse(localStorage.getItem(lsKey('redeems')) || '[]') || []; } catch(e){ redeems = []; }
+  try { levelSeen = Number(localStorage.getItem(lsKey('level')) || 1) || 1; } catch(e){ levelSeen = 1; }
   let sd = null;
   try { sd = localStorage.getItem(lsKey('start')); } catch(e){}
   if (!sd){
@@ -98,6 +108,11 @@ function saveStars(){ try { localStorage.setItem(lsKey('stars'), JSON.stringify(
 function saveStats(){ try { localStorage.setItem(lsKey('stats'), JSON.stringify(stats)); } catch(e){} }
 function saveBadges(){ try { localStorage.setItem(lsKey('badges'), JSON.stringify(badges)); } catch(e){} }
 function saveCheckins(){ try { localStorage.setItem(lsKey('checkins'), JSON.stringify(checkins)); } catch(e){} }
+function saveSpent(){ try { localStorage.setItem(lsKey('spent'), String(spent)); } catch(e){} }
+function saveStarLog(){ try { localStorage.setItem(lsKey('starlog'), JSON.stringify(starLog)); } catch(e){} }
+function saveDaily(){ try { localStorage.setItem(lsKey('daily'), JSON.stringify(daily)); } catch(e){} }
+function saveRedeems(){ try { localStorage.setItem(lsKey('redeems'), JSON.stringify(redeems)); } catch(e){} }
+function saveLevel(){ try { localStorage.setItem(lsKey('level'), String(levelSeen)); } catch(e){} }
 function profileTotalStars(p){
   try {
     const s = JSON.parse(localStorage.getItem('xxl4-' + p.id + '-stars') || '{}') || {};
@@ -112,13 +127,9 @@ function updateHUD(){
   const chip = $('#profileChip');
   if (chip && P) chip.innerHTML = '<img class="chip-avatar" src="'+P.img+'" alt="">'+P.name;
 }
-function addStar(gid, srcEl){
-  stars[gid] = (stars[gid] || 0) + 1;
-  saveStars(); updateHUD();
-  sfx('star');
-  flyStar(srcEl);
+function burst(n){
   const c = $('#confetti');
-  for (let i = 0; i < 12; i++){
+  for (let i = 0; i < (n||12); i++){
     const s = document.createElement('span');
     s.className = 'confetti-star';
     s.textContent = Math.random() < .5 ? '⭐' : '🎉';
@@ -127,8 +138,34 @@ function addStar(gid, srcEl){
     c.appendChild(s);
     setTimeout(() => s.remove(), 1400);
   }
+}
+function logStar(n){
+  const t = todayStr();
+  starLog[t] = (starLog[t] || 0) + (n || 1);
+  saveStarLog();
+}
+function addStar(gid, srcEl){
+  stars[gid] = (stars[gid] || 0) + 1;
+  saveStars(); updateHUD();
+  sfx('star');
+  flyStar(srcEl);
+  burst(12);
+  logStar(1);
   markCheckin();
+  dailyEvent('star');
   checkBadges();
+  checkLevelUp();
+}
+/* 任务奖励加星：计入累计和周榜，但不重复触发每日任务 */
+function grantReward(n, srcEl, label){
+  stars['reward'] = (stars['reward'] || 0) + n;
+  saveStars(); updateHUD();
+  sfx('star');
+  if (srcEl) flyStar(srcEl);
+  logStar(n);
+  toast('🎁 ' + (label || '任务完成') + ' +' + n + '⭐');
+  checkBadges();
+  checkLevelUp();
 }
 function flyStar(srcEl){
   const target = $('#starCount');
@@ -266,6 +303,226 @@ function renderBadges(){
       + '<span class="b-name">'+(got?b.name:'？？？')+'</span></div>';
   }).join('');
 }
+/* ================= 等级体系 ================= */
+const LEVELS = [
+  {lv:1,  need:0,   title:'见习生'},
+  {lv:2,  need:10,  title:'小萌新'},
+  {lv:3,  need:25,  title:'小学者'},
+  {lv:4,  need:45,  title:'学习之星'},
+  {lv:5,  need:70,  title:'小达人'},
+  {lv:6,  need:100, title:'智慧星'},
+  {lv:7,  need:140, title:'小学霸'},
+  {lv:8,  need:190, title:'乐园之星'},
+  {lv:9,  need:250, title:'超级学霸'},
+  {lv:10, need:320, title:'乐园传奇'}
+];
+function levelInfo(total){
+  let cur = LEVELS[0], next = null;
+  for (let i=0;i<LEVELS.length;i++){
+    if (total >= LEVELS[i].need){ cur = LEVELS[i]; next = LEVELS[i+1] || null; }
+  }
+  return { cur, next };
+}
+function checkLevelUp(){
+  const lv = levelInfo(totalStars()).cur.lv;
+  if (lv > levelSeen){
+    levelSeen = lv; saveLevel();
+    $('#levelNum').textContent = 'Lv.' + lv;
+    $('#levelTitle').textContent = LEVELS[lv-1].title;
+    $('#levelOverlay').classList.add('show');
+    sfx('unlock');
+    burst(26);
+  }
+}
+function closeLevel(){
+  $('#levelOverlay').classList.remove('show');
+}
+/* 等级勋章（自动加入勋章墙） */
+(function(){
+  const icons = ['🥉','🥈','🥇','🎖️','🏅','🎗️','🌟','💎','👑'];
+  LEVELS.slice(1).forEach((l, i) => {
+    BADGES.push({
+      id: 'lv' + l.lv, icon: icons[i], name: 'Lv.' + l.lv + ' ' + l.title,
+      desc: '累计 ' + l.need + ' 颗星升级',
+      test: () => levelInfo(totalStars()).cur.lv >= l.lv
+    });
+  });
+})();
+function renderLevelCard(){
+  const info = levelInfo(totalStars());
+  const pct = info.next
+    ? Math.min(100, Math.round((totalStars() - info.cur.need) / (info.next.need - info.cur.need) * 100))
+    : 100;
+  const weekly = scoreSince(P.id, weekStartStr(0), '9999-12-31');
+  $('#levelCard').innerHTML =
+    '<img class="lv-avatar" src="'+P.img+'" alt="">'
+    + '<div class="lv-info">'
+    + '<div class="lv-title">Lv.'+info.cur.lv+' <b>'+info.cur.title+'</b></div>'
+    + '<div class="lv-bar"><i style="width:'+pct+'%"></i></div>'
+    + '<div class="lv-sub">' + (info.next
+        ? '距离 Lv.'+info.next.lv+' '+info.next.title+' 还差 '+(info.next.need - totalStars())+' ⭐'
+        : '已是最高等级！') + '</div></div>'
+    + '<div class="lv-week">本周<b>'+weekly+'⭐</b></div>';
+}
+
+/* ================= 每日任务 ================= */
+const TASK_POOL = [
+  {id:'any5',   name:'答对 5 道题',        icon:'✅', target:5,  type:'any'},
+  {id:'math5',  name:'答对 5 道数学题',    icon:'🔢', target:5,  type:'subject', sid:'math'},
+  {id:'cn5',    name:'答对 5 道语文题',    icon:'📖', target:5,  type:'subject', sid:'chinese'},
+  {id:'en3',    name:'答对 3 道英语题',    icon:'🔤', target:3,  type:'subject', sid:'english'},
+  {id:'sci3',   name:'答对 3 道科学题',    icon:'🔬', target:3,  type:'subject', sid:'science'},
+  {id:'star10', name:'收集 10 颗星星',     icon:'⭐', target:10, type:'stars'},
+  {id:'speak3', name:'和 Foxy 答对 3 句',  icon:'🗣️', target:3,  type:'speak'},
+  {id:'two',    name:'学习 2 个不同学科',  icon:'📚', target:2,  type:'subjects'}
+];
+function ensureDaily(){
+  const t = todayStr();
+  if (daily && daily.date === t) return;
+  const day = Math.max(0, Math.floor((Date.now() - startDate) / 86400000));
+  const picks = [];
+  const cands = [day % TASK_POOL.length, (day*3 + 1) % TASK_POOL.length, (day*5 + 2) % TASK_POOL.length];
+  cands.forEach(i => { if (!picks.includes(i)) picks.push(i); });
+  let k = 0;
+  while (picks.length < 3){ if (!picks.includes(k)) picks.push(k); k++; }
+  daily = { date: t, tasks: picks.slice(0,3).map(i => ({ id: TASK_POOL[i].id, prog: 0, done: false })), subs: [] };
+  saveDaily();
+}
+function dailyEvent(kind, sid){
+  if (!P) return;
+  ensureDaily();
+  daily.tasks.forEach(t => {
+    if (t.done) return;
+    const def = TASK_POOL.find(x => x.id === t.id);
+    if (!def) return;
+    let inc = 0;
+    if (def.type === 'any' && kind === 'answer') inc = 1;
+    else if (def.type === 'subject' && kind === 'answer' && sid === def.sid) inc = 1;
+    else if (def.type === 'speak' && kind === 'speak') inc = 1;
+    else if (def.type === 'stars' && kind === 'star') inc = 1;
+    else if (def.type === 'subjects' && kind === 'answer' && sid){
+      if (!daily.subs.includes(sid)){ daily.subs.push(sid); inc = 1; }
+    }
+    if (inc){
+      t.prog += inc;
+      if (t.prog >= def.target){
+        t.done = true;
+        grantReward(5, null, '任务完成「' + def.name + '」');
+      }
+    }
+  });
+  saveDaily();
+  renderTasks();
+}
+function renderTasks(){
+  if (!$('#taskList')) return;
+  ensureDaily();
+  $('#taskList').innerHTML = daily.tasks.map(t => {
+    const def = TASK_POOL.find(x => x.id === t.id);
+    const pct = Math.min(100, Math.round(t.prog / def.target * 100));
+    return '<div class="task-card'+(t.done ? ' done' : '')+'">'
+      + '<span class="t-icon">'+def.icon+'</span>'
+      + '<span class="t-main"><span class="t-name">'+def.name+'</span>'
+      + '<span class="t-bar"><i style="width:'+pct+'%"></i></span>'
+      + '<span class="t-prog">'+Math.min(t.prog, def.target)+'/'+def.target+' · 奖励 +5⭐</span></span>'
+      + '<span class="t-check">'+(t.done ? '✅' : '⬜')+'</span></div>';
+  }).join('');
+}
+
+/* ================= 赛季排行榜 ================= */
+let boardTab = 'week';
+function weekStartStr(weeksAgo){
+  const d = new Date();
+  const day = (d.getDay() + 6) % 7; // 周一为一周开始
+  d.setDate(d.getDate() - day - (weeksAgo || 0) * 7);
+  return todayStr(d);
+}
+function scoreSince(pid, fromStr, toStr){
+  let log = {};
+  if (P && pid === P.id) log = starLog;
+  else { try { log = JSON.parse(localStorage.getItem('xxl4-' + pid + '-starlog') || '{}') || {}; } catch(e){} }
+  return Object.keys(log).reduce((a, k) => (k >= fromStr && k < toStr) ? a + log[k] : a, 0);
+}
+function renderBoard(){
+  const from = weekStartStr(boardTab === 'week' ? 0 : 1);
+  const to = boardTab === 'week' ? '9999-12-31' : weekStartStr(0);
+  $('#tabWeek').classList.toggle('active', boardTab === 'week');
+  $('#tabLast').classList.toggle('active', boardTab === 'last');
+  const rows = PROFILES.map(p => ({ p, score: scoreSince(p.id, from, to) }))
+    .sort((a, b) => b.score - a.score);
+  $('#boardList').innerHTML = rows.map((r, i) =>
+    '<div class="board-row'+(r.p.id === P.id ? ' me' : '')+'">'
+    + '<span class="rank">'+(['🥇','🥈','🥉'][i] || (i+1))+'</span>'
+    + '<img class="b-avatar" src="'+r.p.img+'" alt="">'
+    + '<span class="b-name">'+r.p.name+(i===0 && r.score>0 ? ' 👑' : '')+'</span>'
+    + '<span class="b-score">'+r.score+' ⭐</span></div>'
+  ).join('');
+}
+
+/* ================= 积分商城 ================= */
+const SHOP = [
+  {id:'tv20',    icon:'📺', name:'看 20 分钟动画片', desc:'当天有效，家长陪同', cost:20},
+  {id:'park',    icon:'🎠', name:'去一次游乐园',     desc:'周末由爸爸妈妈安排', cost:80},
+  {id:'snack10', icon:'🍬', name:'零食很忙 ¥10',    desc:'店内自由选购 10 元', cost:50},
+  {id:'snack20', icon:'🍭', name:'零食很忙 ¥20',    desc:'店内自由选购 20 元', cost:100},
+  {id:'pdd',     icon:'🎁', name:'拼多多小礼物',     desc:'15 元以内，自己挑', cost:60}
+];
+function availableStars(){ return Math.max(0, totalStars() - spent); }
+function renderShop(){
+  $('#shopBalance').innerHTML =
+    '<div class="num">⭐ '+availableStars()+'</div>'
+    + '<div class="lbl">可兑换星星</div>'
+    + '<div class="sub">累计获得 '+totalStars()+' ⭐ · 已兑换 '+spent+' ⭐（兑换不会降低等级）</div>';
+  $('#shopGrid').innerHTML = SHOP.map(it => {
+    const can = availableStars() >= it.cost;
+    return '<button class="shop-card'+(can ? '' : ' disabled')+'" onclick="tryRedeem(\''+it.id+'\')">'
+      + '<span class="s-icon">'+it.icon+'</span>'
+      + '<span class="s-name">'+it.name+'</span>'
+      + '<span class="s-desc">'+it.desc+'</span>'
+      + '<span class="s-cost">'+it.cost+' ⭐</span></button>';
+  }).join('');
+  $('#redeemList').innerHTML = redeems.length
+    ? redeems.map(r => '<div class="redeem-item"><span>'+r.name+'</span>'
+        + '<span class="r-cost">'+r.cost+'⭐ · '+r.date+'</span></div>').join('')
+    : '<div class="redeem-item"><span>还没有兑换记录，攒星星换奖励吧！</span></div>';
+}
+let pendingItem = null, gateAnswer = 0;
+function tryRedeem(id){
+  const it = SHOP.find(x => x.id === id);
+  if (availableStars() < it.cost){
+    toast('星星还不够哦，再去收集一下吧！');
+    sfx('wrong');
+    return;
+  }
+  pendingItem = it;
+  const a = 3 + Math.floor(Math.random()*6), b = 2 + Math.floor(Math.random()*7);
+  gateAnswer = a + b;
+  $('#gateQ').textContent = '家长确认：' + a + ' + ' + b + ' = ?';
+  $('#gateInput').value = '';
+  $('#shopItem').innerHTML = '<span class="s-icon">'+it.icon+'</span><h2>'+it.name+'</h2>'
+    + '<div class="s-cost">'+it.cost+' ⭐</div>'
+    + '<div class="s-bal">当前可用 '+availableStars()+' ⭐，兑换后剩 '+(availableStars()-it.cost)+' ⭐</div>';
+  $('#shopOverlay').classList.add('show');
+  setTimeout(() => { try { $('#gateInput').focus(); } catch(e){} }, 100);
+}
+function confirmRedeem(){
+  if (Number($('#gateInput').value) !== gateAnswer){
+    toast('答案不对，请家长来算一算～');
+    sfx('wrong');
+    return;
+  }
+  const it = pendingItem;
+  spent += it.cost; saveSpent();
+  redeems.unshift({ name: it.name, cost: it.cost, date: todayStr() });
+  saveRedeems();
+  $('#shopOverlay').classList.remove('show');
+  sfx('unlock');
+  burst(24);
+  toast('✅ 兑换成功！请爸爸妈妈兑现：' + it.name);
+  renderShop();
+}
+function closeShop(){ $('#shopOverlay').classList.remove('show'); }
+
 function track(gid, ok){
   const s = stats[gid] || { a:0, c:0 };
   s.a++; if (ok) s.c++;
@@ -274,7 +531,9 @@ function track(gid, ok){
 function resetAll(){
   if (!confirm('确定清空「' + P.name + '」的所有星星和练习记录吗？')) return;
   stars = {}; stats = {}; badges = {}; checkins = [];
+  spent = 0; starLog = {}; daily = null; redeems = []; levelSeen = 1;
   saveStars(); saveStats(); saveBadges(); saveCheckins();
+  saveSpent(); saveStarLog(); saveDaily(); saveRedeems(); saveLevel();
   updateHUD();
   const active = document.querySelector('.screen.active');
   if (active){
@@ -684,6 +943,9 @@ function renderHome(){
   $('#homeChips').innerHTML =
     '<span class="mini-chip">🔥 连续打卡 <b>' + currentStreak() + '</b> 天</span>'
     + '<span class="mini-chip">🏅 勋章 <b>' + BADGES.filter(b=>badges[b.id]).length + '</b>/' + BADGES.length + '</span>';
+  renderLevelCard();
+  renderTasks();
+  renderBoard();
   const recs = todaysGames();
   $('#recRow').innerHTML = recs.map(r =>
     '<button class="rec-card" onclick="openGame(\''+r.sid+'\',\''+r.g.id+'\')">'
@@ -776,6 +1038,7 @@ function renderQuestion(){
         btn.classList.add('correct');
         box.querySelectorAll('.opt').forEach(b => b.disabled = true);
         showFeedback(true); addStar(CUR.game, btn);
+        dailyEvent('answer', CUR.subject);
         if (q.optSpeech) speak(q.optSpeech(o), q.optSpeechLang || q.speechLang || 'zh-CN');
         if (q.showWordAfter){
           const d = document.createElement('div');
@@ -917,6 +1180,7 @@ function speakInput(text, fromHint, srcEl){
     $('#botBubble').textContent = q.ok;
     speak(q.ok, 'en-US');
     addStar('speak', srcEl || $('#micBtn'));
+    dailyEvent('speak', 'english');
     setTimeout(() => {
       SP.qi++;
       if (SP.qi >= SP.scene.qs.length){
@@ -990,6 +1254,11 @@ $('#micBtn').onclick = toggleMic;
 $('#muteBtn').onclick = toggleMute;
 $('#muteBtn').textContent = muted ? '🔇' : '🔊';
 $('#badgeOverlay').onclick = closeBadge;
+$('#levelOverlay').onclick = closeLevel;
+$('#shopCancel').onclick = closeShop;
+$('#shopConfirm').onclick = confirmRedeem;
+$('#shopOverlay').onclick = e => { if (e.target === $('#shopOverlay')) closeShop(); };
+$('#gateInput').addEventListener('keydown', e => { if (e.key === 'Enter') confirmRedeem(); });
 document.addEventListener('click', e => {
   if (e.target.closest('.subject-card,.game-card,.quick-link,.back-btn,.scene-card,.picker-card,.rec-card,.hint-card,.cal-nav,.badge-modal .btn-ok')) sfx('click');
 });

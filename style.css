@@ -299,6 +299,80 @@ footer b { color: #7a6a50; }
 }
 .badge-modal .btn-ok:active { transform:scale(.95); }
 
+/* ================= 等级卡 ================= */
+.level-card { display:flex; align-items:center; gap:14px; text-align:left; padding:16px 18px; margin-bottom:18px; }
+.level-card .lv-avatar { width:58px; height:58px; border-radius:50%; flex:none; }
+.level-card .lv-info { flex:1; min-width:0; }
+.level-card .lv-title { font-size:16px; font-weight:800; color:#555; }
+.level-card .lv-title b { color:#e8890c; }
+.lv-bar { height:12px; background:#f4efe4; border-radius:999px; margin-top:8px; overflow:hidden; }
+.lv-bar i { display:block; height:100%; background:linear-gradient(90deg,#ffd257,#ff9d3c); border-radius:999px; transition:width .5s; }
+.lv-sub { font-size:12px; color:#a09070; margin-top:5px; }
+.lv-week { text-align:center; font-size:12px; color:#8a6a30; font-weight:700; background:#fff8e0; border-radius:14px; padding:8px 14px; flex:none; }
+.lv-week b { display:block; font-size:20px; color:#e8890c; }
+
+/* ================= 每日任务 ================= */
+.task-card { background:#fff; border-radius:16px; padding:12px 16px; margin-bottom:10px; display:flex; align-items:center; gap:12px; box-shadow:0 3px 10px rgba(0,0,0,.05); animation:popIn .35s both; }
+.task-card:nth-child(2){animation-delay:.07s;} .task-card:nth-child(3){animation-delay:.14s;}
+.task-card .t-icon { font-size:26px; flex:none; }
+.task-card .t-main { flex:1; text-align:left; }
+.task-card .t-name { font-size:14px; font-weight:700; color:#555; display:block; }
+.task-card .t-bar { height:8px; background:#f4efe4; border-radius:999px; margin-top:6px; overflow:hidden; }
+.task-card .t-bar i { display:block; height:100%; background:#7ed98c; border-radius:999px; transition:width .4s; }
+.task-card .t-prog { font-size:12px; color:#a09070; margin-top:4px; display:block; }
+.task-card.done { background:#f0f9f1; }
+.task-card .t-check { font-size:22px; flex:none; }
+
+/* ================= 排行榜 ================= */
+.board-tabs { display:flex; gap:8px; margin-bottom:10px; }
+.board-tab { border:none; background:#fff; border-radius:999px; padding:7px 18px; font-size:13px; font-weight:700; color:#999; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+.board-tab.active { background:#ffd88a; color:#8a5400; }
+.board-row { display:flex; align-items:center; gap:12px; background:#fff; border-radius:16px; padding:12px 16px; margin-bottom:8px; box-shadow:0 3px 10px rgba(0,0,0,.05); animation:popIn .35s both; }
+.board-row:nth-child(2){animation-delay:.08s;}
+.board-row.me { outline:3px solid #ffe1a8; }
+.board-row .rank { font-size:22px; width:28px; text-align:center; flex:none; }
+.board-row .b-avatar { width:44px; height:44px; border-radius:50%; flex:none; }
+.board-row .b-name { flex:1; text-align:left; font-size:15px; font-weight:800; color:#555; }
+.board-row .b-score { font-size:16px; font-weight:800; color:#e8890c; }
+
+/* ================= 积分商城 ================= */
+.shop-balance { background:linear-gradient(150deg,#fff3d6,#ffe4b3); border-radius:20px; padding:18px; text-align:center; margin-bottom:16px; }
+.shop-balance .num { font-size:34px; font-weight:800; color:#e8890c; }
+.shop-balance .lbl { font-size:13px; color:#8a6a30; margin-top:2px; }
+.shop-balance .sub { font-size:12px; color:#a8853f; margin-top:6px; }
+.shop-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+.shop-card { background:#fff; border:none; border-radius:20px; padding:16px 12px; text-align:center; box-shadow:0 4px 12px rgba(0,0,0,.06); cursor:pointer; transition:transform .15s; animation:popIn .35s both; }
+.shop-card:nth-child(2){animation-delay:.07s;} .shop-card:nth-child(3){animation-delay:.14s;}
+.shop-card:nth-child(4){animation-delay:.21s;} .shop-card:nth-child(5){animation-delay:.28s;}
+.shop-card:hover { transform:translateY(-3px); }
+.shop-card.disabled { opacity:.45; filter:grayscale(.6); cursor:not-allowed; }
+.shop-card .s-icon { font-size:38px; display:block; margin-bottom:6px; }
+.shop-card .s-name { font-size:14px; font-weight:800; color:#555; display:block; line-height:1.4; }
+.shop-card .s-desc { font-size:11px; color:#a09070; display:block; margin-top:3px; }
+.shop-card .s-cost { display:inline-block; margin-top:8px; background:#fff3d6; border-radius:999px; padding:4px 12px; font-size:13px; font-weight:800; color:#c77700; }
+.redeem-list { background:#fff; border-radius:16px; padding:14px 18px; box-shadow:0 3px 10px rgba(0,0,0,.05); }
+.redeem-item { display:flex; justify-content:space-between; font-size:13px; padding:8px 2px; border-bottom:1px dashed #eee; color:#666; }
+.redeem-item:last-child { border-bottom:none; }
+.redeem-item .r-cost { color:#e8890c; font-weight:700; }
+
+/* 兑换确认 & 升级弹窗 */
+.shop-overlay, .level-overlay { position:fixed; inset:0; background:rgba(50,40,30,.45); display:none; align-items:center; justify-content:center; z-index:85; padding:20px; }
+.shop-overlay.show, .level-overlay.show { display:flex; animation:fadein .2s; }
+.shop-modal, .level-modal { background:#fff; border-radius:30px; padding:28px 30px; text-align:center; max-width:360px; width:100%; animation:popIn .35s; }
+.shop-modal .s-icon { font-size:56px; display:block; margin-bottom:6px; }
+.shop-modal h2 { font-size:19px; margin-bottom:4px; color:#4a3b2a; }
+.shop-modal .s-cost { color:#c77700; font-weight:800; font-size:15px; }
+.shop-modal .s-bal { font-size:13px; color:#a09070; margin-top:4px; }
+.gate-q { font-size:16px; font-weight:800; color:#7a6a50; margin-top:14px; }
+.gate-input { width:130px; font-size:24px; text-align:center; padding:8px; border:3px solid #f2b23c; border-radius:14px; margin:10px auto 14px; display:block; font-family:inherit; }
+.gate-btns { display:flex; gap:10px; justify-content:center; }
+.gate-btns button { border:none; border-radius:999px; padding:11px 24px; font-size:15px; font-weight:800; cursor:pointer; }
+.btn-cancel { background:#f0ece4; color:#888; }
+.btn-confirm { background:linear-gradient(150deg,#ffd88a,#f2b23c); color:#7a4a00; }
+.level-modal .lv-big { font-size:60px; font-weight:800; color:#e8890c; animation:medalIn .7s both, floaty 2.5s .9s infinite; }
+.level-modal h2 { font-size:20px; color:#4a3b2a; margin:6px 0; }
+.level-modal p { font-size:14px; color:#7a6a50; margin-bottom:18px; }
+
 @media (max-width: 560px) {
   .subject-grid, .game-grid, .scene-grid { grid-template-columns: 1fr; }
   .hero h1 { font-size: 23px; }

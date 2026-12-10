@@ -40,8 +40,17 @@
     <p>今天也要开开心心地学习哦 ⭐</p>
     <div class="chip-row" id="homeChips"></div>
   </div>
+  <div class="card level-card" id="levelCard"></div>
+  <div class="section-title">✅ 今日任务 <span style="font-weight:400;font-size:12px;color:#a09070;">每天刷新 · 完成 +5⭐</span></div>
+  <div id="taskList"></div>
   <div class="section-title">🎯 今日推荐</div>
   <div class="rec-row" id="recRow"></div>
+  <div class="section-title">🏆 家庭排行榜 <span style="font-weight:400;font-size:12px;color:#a09070;">每周一重新计算</span></div>
+  <div class="board-tabs">
+    <button class="board-tab active" id="tabWeek" onclick="boardTab='week';renderBoard()">本周</button>
+    <button class="board-tab" id="tabLast" onclick="boardTab='last';renderBoard()">上周</button>
+  </div>
+  <div id="boardList"></div>
   <div class="section-title">📚 选择学科</div>
   <div class="subject-grid" id="subjectGrid"></div>
   <div class="quick-links">
@@ -50,6 +59,7 @@
     <button class="quick-link" onclick="openSpeak()"><span class="q-icon">🗣️</span>AI口语伙伴</button>
     <button class="quick-link" onclick="renderBadges();showScreen('badges')"><span class="q-icon">🏅</span>我的勋章</button>
     <button class="quick-link" onclick="calOffset=0;renderCalendar();showScreen('calendar')"><span class="q-icon">📅</span>打卡日历</button>
+    <button class="quick-link" onclick="renderShop();showScreen('shop')"><span class="q-icon">🛍️</span>积分商城</button>
   </div>
 </section>
 
@@ -184,6 +194,21 @@
   </p>
 </section>
 
+<!-- ================= 积分商城 ================= -->
+<section class="screen" id="scr-shop">
+  <div class="topbar">
+    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
+    <span class="page-title">🛍️ 积分商城</span>
+  </div>
+  <div class="shop-balance" id="shopBalance"></div>
+  <div class="shop-grid" id="shopGrid"></div>
+  <div class="section-title">🎁 我的兑换</div>
+  <div class="redeem-list" id="redeemList"></div>
+  <p style="font-size:12px;color:#a09070;margin-top:10px;">
+    兑换需要家长确认（做一道加法题）。兑换后星星仍然计入等级，只是"可用星星"减少。
+  </p>
+</section>
+
 <!-- 勋章解锁弹窗 -->
 <div class="badge-overlay" id="badgeOverlay">
   <div class="badge-modal">
@@ -191,6 +216,29 @@
     <h2 id="badgeName"></h2>
     <p id="badgeDesc"></p>
     <button class="btn-ok">太棒了！</button>
+  </div>
+</div>
+
+<!-- 升级弹窗 -->
+<div class="level-overlay" id="levelOverlay">
+  <div class="level-modal">
+    <div class="lv-big" id="levelNum">Lv.2</div>
+    <h2>升级啦！🎉</h2>
+    <p>恭喜获得新称号：<b id="levelTitle"></b></p>
+    <button class="btn-ok" onclick="closeLevel()">继续学习</button>
+  </div>
+</div>
+
+<!-- 兑换确认弹窗（家长门） -->
+<div class="shop-overlay" id="shopOverlay">
+  <div class="shop-modal">
+    <div id="shopItem"></div>
+    <div class="gate-q" id="gateQ"></div>
+    <input class="gate-input" id="gateInput" type="number" inputmode="numeric" placeholder="？">
+    <div class="gate-btns">
+      <button class="btn-cancel" id="shopCancel">再想想</button>
+      <button class="btn-confirm" id="shopConfirm">确认兑换</button>
+    </div>
   </div>
 </div>
 
