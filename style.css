@@ -373,6 +373,94 @@ footer b { color: #7a6a50; }
 .level-modal h2 { font-size:20px; color:#4a3b2a; margin:6px 0; }
 .level-modal p { font-size:14px; color:#7a6a50; margin-bottom:18px; }
 
+/* ================= 内容乐园 ================= */
+.hub-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:14px; }
+.hub-card {
+  background:#fff; border:none; border-radius:22px; padding:22px 16px; cursor:pointer; text-align:center;
+  box-shadow:0 4px 14px rgba(0,0,0,.07); transition:transform .15s; animation:popIn .35s both;
+}
+.hub-card:nth-child(2){animation-delay:.06s;} .hub-card:nth-child(3){animation-delay:.12s;}
+.hub-card:nth-child(4){animation-delay:.18s;} .hub-card:nth-child(5){animation-delay:.24s;}
+.hub-card:hover { transform:translateY(-3px); }
+.hub-card .h-icon { font-size:44px; display:block; margin-bottom:6px; }
+.hub-card .h-name { font-size:17px; font-weight:800; color:#444; display:block; }
+.hub-card .h-sub { font-size:12px; color:#a09070; display:block; margin-top:4px; }
+.hub-card .h-prog { font-size:12px; color:#2ea44f; font-weight:700; display:block; margin-top:6px; }
+
+/* 自然拼读 */
+.ph-tabs { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+.ph-tab { border:none; background:#fff; border-radius:999px; padding:8px 18px; font-size:14px; font-weight:700; color:#999; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+.ph-tab.active { background:#d8f3dd; color:#1d7a3c; }
+.ph-letter-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.ph-letter { background:#fff; border:none; border-radius:14px; padding:10px 4px; text-align:center; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.05); transition:transform .12s; }
+.ph-letter:active { transform:scale(.93); }
+.ph-letter .pl { font-size:26px; font-weight:800; color:#2ea44f; display:block; }
+.ph-letter .pe { font-size:20px; display:block; }
+.ph-letter .pw { font-size:10px; color:#a09070; display:block; }
+.ph-letter.done { background:#eafaf0; }
+.ph-note { font-size:12px; color:#a09070; text-align:center; margin:10px 0 14px; }
+.cvc-emoji { font-size:76px; margin:8px 0; }
+.tile {
+  display:inline-block; width:60px; height:60px; line-height:54px; font-size:32px; font-weight:800;
+  background:#fff; border-radius:16px; border:3px solid #eee; margin:4px; cursor:pointer; color:#333;
+  transition:all .12s;
+}
+.tile:active { transform:scale(.92); border-color:#f2b23c; }
+.tile.rev { border-color:#3cb85c; background:#e9f9ee; color:#1d7a3c; }
+.cvc-word { font-size:34px; font-weight:800; letter-spacing:4px; color:#2ea44f; margin-top:8px; }
+
+/* 数学小课堂 */
+.les-stage { background:#fff; border-radius:22px; padding:20px 16px; margin-bottom:12px; text-align:center; }
+.les-group { font-size:30px; letter-spacing:2px; margin:8px 0; line-height:1.5; }
+.les-group .moved { filter:drop-shadow(0 0 6px #ffd257); }
+.les-op { font-size:26px; font-weight:800; color:#a09070; margin:2px 0; }
+.les-eq { font-size:34px; font-weight:800; color:#2e7dd1; margin:10px 0 4px; }
+.les-text { font-size:16px; font-weight:700; color:#555; margin:12px 0; line-height:1.6; }
+.les-btns { display:flex; gap:10px; justify-content:center; margin-top:14px; flex-wrap:wrap; }
+.les-btn {
+  border:none; border-radius:999px; padding:11px 24px; font-size:15px; font-weight:800; cursor:pointer;
+  background:#f0ece4; color:#777; box-shadow:0 2px 8px rgba(0,0,0,.06);
+}
+.les-btn.primary { background:linear-gradient(150deg,#ffd88a,#f2b23c); color:#7a4a00; }
+.les-btn:active { transform:scale(.95); }
+
+/* 绘本 */
+.book-shelf { display:grid; grid-template-columns:repeat(2,1fr); gap:14px; }
+.book-cover {
+  background:#fff; border:none; border-radius:20px; padding:22px 14px; cursor:pointer; text-align:center;
+  box-shadow:0 4px 14px rgba(0,0,0,.07); transition:transform .15s; animation:popIn .35s both;
+}
+.book-cover:nth-child(2){animation-delay:.07s;} .book-cover:nth-child(3){animation-delay:.14s;} .book-cover:nth-child(4){animation-delay:.21s;}
+.book-cover:hover { transform:translateY(-3px); }
+.book-cover .bk-emoji { font-size:46px; display:block; margin-bottom:6px; }
+.book-cover .bk-name { font-size:15px; font-weight:800; color:#555; display:block; }
+.book-cover .bk-pages { font-size:11px; color:#a09070; display:block; margin-top:4px; }
+.book-cover .bk-done { display:inline-block; margin-top:6px; background:#e9f9ee; color:#1d7a3c; border-radius:999px; padding:3px 10px; font-size:11px; font-weight:700; }
+.book-page { background:#fff; border-radius:26px; padding:24px 20px; text-align:center; box-shadow:0 6px 20px rgba(0,0,0,.08); }
+.book-page .b-emoji { font-size:72px; margin:6px 0; }
+.book-page .b-text { font-size:22px; font-weight:700; color:#444; margin:12px 0; line-height:1.7; }
+.book-page .b-idx { font-size:12px; color:#a09070; }
+.book-ctl { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:14px; }
+.book-nav { display:flex; justify-content:space-between; margin-top:16px; }
+.rec-dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:#e05a5a; margin-right:6px; animation:dotPulse 1s infinite; }
+
+/* 科学实验 */
+.lab-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:14px; }
+.lab-card { background:#fff; border:none; border-radius:20px; padding:18px 12px; cursor:pointer; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,.07); transition:transform .15s; animation:popIn .35s both; }
+.lab-card:nth-child(2){animation-delay:.06s;} .lab-card:nth-child(3){animation-delay:.12s;}
+.lab-card:nth-child(4){animation-delay:.18s;} .lab-card:nth-child(5){animation-delay:.24s;} .lab-card:nth-child(6){animation-delay:.3s;}
+.lab-card:hover { transform:translateY(-3px); }
+.lab-card .l-icon { font-size:40px; display:block; margin-bottom:4px; }
+.lab-card .l-name { font-size:14px; font-weight:800; color:#555; display:block; }
+.lab-card .l-done { display:inline-block; margin-top:6px; background:#e9f9ee; color:#1d7a3c; border-radius:999px; padding:3px 10px; font-size:11px; font-weight:700; }
+.mat-item { display:flex; gap:10px; align-items:center; background:#fff; border-radius:12px; padding:9px 14px; margin-bottom:6px; cursor:pointer; font-size:14px; color:#555; box-shadow:0 2px 6px rgba(0,0,0,.04); }
+.mat-item.done { text-decoration:line-through; color:#b0a890; }
+.mat-item .cb { font-size:16px; }
+.lab-step { background:#fff; border-radius:14px; padding:12px 16px; margin-bottom:8px; font-size:14px; color:#555; line-height:1.6; box-shadow:0 2px 6px rgba(0,0,0,.04); animation:popIn .3s both; }
+.lab-step .sn { display:inline-block; width:24px; height:24px; line-height:24px; border-radius:50%; background:#8a4fd1; color:#fff; font-size:12px; font-weight:800; text-align:center; margin-right:8px; }
+.principle { background:#f3ecff; border-radius:14px; padding:14px 16px; font-size:14px; color:#5a3a8a; line-height:1.6; margin:10px 0; }
+.safety { background:#fff0f0; border-radius:14px; padding:12px 16px; font-size:13px; color:#a04040; margin:10px 0; }
+
 @media (max-width: 560px) {
   .subject-grid, .game-grid, .scene-grid { grid-template-columns: 1fr; }
   .hero h1 { font-size: 23px; }

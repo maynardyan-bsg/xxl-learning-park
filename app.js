@@ -82,6 +82,7 @@ let starLog = {};        // {'2026-12-10': 当天获得的星星数} 用于周�
 let daily = null;        // {date, tasks:[{id,prog,done}], subs:[]}
 let redeems = [];        // 兑换记录
 let levelSeen = 1;       // 已庆祝过的等级
+let EXTRA = {};          // 内容乐园进度 {phonoLetters, cvc, books, labs}
 
 function lsKey(suffix){ return 'xxl4-' + P.id + '-' + suffix; }
 function loadProfile(pid){
@@ -95,6 +96,7 @@ function loadProfile(pid){
   try { daily = JSON.parse(localStorage.getItem(lsKey('daily')) || 'null'); } catch(e){ daily = null; }
   try { redeems = JSON.parse(localStorage.getItem(lsKey('redeems')) || '[]') || []; } catch(e){ redeems = []; }
   try { levelSeen = Number(localStorage.getItem(lsKey('level')) || 1) || 1; } catch(e){ levelSeen = 1; }
+  try { EXTRA = JSON.parse(localStorage.getItem(lsKey('extra')) || '{}') || {}; } catch(e){ EXTRA = {}; }
   let sd = null;
   try { sd = localStorage.getItem(lsKey('start')); } catch(e){}
   if (!sd){
@@ -113,6 +115,8 @@ function saveStarLog(){ try { localStorage.setItem(lsKey('starlog'), JSON.string
 function saveDaily(){ try { localStorage.setItem(lsKey('daily'), JSON.stringify(daily)); } catch(e){} }
 function saveRedeems(){ try { localStorage.setItem(lsKey('redeems'), JSON.stringify(redeems)); } catch(e){} }
 function saveLevel(){ try { localStorage.setItem(lsKey('level'), String(levelSeen)); } catch(e){} }
+function saveExtra(){ try { localStorage.setItem(lsKey('extra'), JSON.stringify(EXTRA)); } catch(e){} }
+function extraArr(k){ if (!Array.isArray(EXTRA[k])) EXTRA[k] = []; return EXTRA[k]; }
 function profileTotalStars(p){
   try {
     const s = JSON.parse(localStorage.getItem('xxl4-' + p.id + '-stars') || '{}') || {};
@@ -523,6 +527,430 @@ function confirmRedeem(){
 }
 function closeShop(){ $('#shopOverlay').classList.remove('show'); }
 
+/* ================= 内容乐园 ================= */
+function openHub(){ renderHub(); showScreen('hub'); }
+function renderHub(){
+  $('#hubGrid').innerHTML = [
+    {icon:'🔤', name:'自然拼读', sub:'字母音 → CVC → 小绘本', prog:'已学 '+extraArr('phonoLetters').length+'/26 个字母音', fn:"openPhonics()"},
+    {icon:'🀄', name:'拼音专项', sub:'四声调 · 整体认读', prog:'语文关卡里练习', fn:"openSubject('chinese')"},
+    {icon:'🧮', name:'数学小课堂', sub:'凑十法 · 破十法动画', prog:'动画讲解 + 小练习', fn:"openLessonHome()"},
+    {icon:'📖', name:'绘本跟读', sub:'听一听 · 我来读', prog:'已读完 '+extraArr('books').length+' 本', fn:"openBooks()"},
+    {icon:'🔬', name:'科学实验', sub:'在家能做的小实验', prog:'已完成 '+extraArr('labs').length+'/6 个', fn:"openLab()"}
+  ].map(c => '<button class="hub-card" onclick="'+c.fn+'">'
+    + '<span class="h-icon">'+c.icon+'</span>'
+    + '<span class="h-name">'+c.name+'</span>'
+    + '<span class="h-sub">'+c.sub+'</span>'
+    + '<span class="h-prog">'+c.prog+'</span></button>').join('');
+}
+
+/* ---------- 自然拼读 ---------- */
+const PH_LETTERS = [
+  {L:'A', w:'apple', e:'🍎'}, {L:'B', w:'ball', e:'⚽'}, {L:'C', w:'cat', e:'🐱'},
+  {L:'D', w:'dog', e:'🐶'}, {L:'E', w:'egg', e:'🥚'}, {L:'F', w:'fish', e:'🐟'},
+  {L:'G', w:'grapes', e:'🍇'}, {L:'H', w:'hat', e:'🎩'}, {L:'I', w:'ice cream', e:'🍦'},
+  {L:'J', w:'juice', e:'🧃'}, {L:'K', w:'kite', e:'🪁'}, {L:'L', w:'lion', e:'🦁'},
+  {L:'M', w:'moon', e:'🌙'}, {L:'N', w:'nose', e:'👃'}, {L:'O', w:'orange', e:'🍊'},
+  {L:'P', w:'panda', e:'🐼'}, {L:'Q', w:'queen', e:'👑'}, {L:'R', w:'rabbit', e:'🐰'},
+  {L:'S', w:'sun', e:'☀️'}, {L:'T', w:'tree', e:'🌳'}, {L:'U', w:'umbrella', e:'☂️'},
+  {L:'V', w:'violin', e:'🎻'}, {L:'W', w:'watermelon', e:'🍉'}, {L:'X', w:'fox', e:'🦊'},
+  {L:'Y', w:'yo-yo', e:'🪀'}, {L:'Z', w:'zebra', e:'🦓'}
+];
+const CVC_WORDS = [
+  {w:'cat', e:'🐱'}, {w:'dog', e:'🐶'}, {w:'pig', e:'🐷'}, {w:'sun', e:'☀️'},
+  {w:'hat', e:'🎩'}, {w:'cup', e:'🍵'}, {w:'pen', e:'🖊️'}, {w:'bed', e:'🛏️'},
+  {w:'bus', e:'🚌'}, {w:'map', e:'🗺️'}, {w:'box', e:'📦'}, {w:'fox', e:'🦊'},
+  {w:'hen', e:'🐔'}, {w:'egg', e:'🥚'}, {w:'red', e:'🔴'}, {w:'ten', e:'🔟'},
+  {w:'bug', e:'🐛'}, {w:'mug', e:'☕'}, {w:'run', e:'🏃'}, {w:'hop', e:'🐇'}
+];
+const PH_BOOKS = [
+  {title:'Cat and Dog', cover:'🐱🐶', lang:'en-US', pages:[
+    {e:'🐱🎩', t:'Cat has a hat.'},
+    {e:'🐶⚽', t:'Dog has a ball.'},
+    {e:'🐱🟩', t:'Cat sits on the mat.'},
+    {e:'🐶☀️', t:'Dog runs in the sun.'},
+    {e:'🐱🐶', t:'Cat and dog have fun!'}
+  ]},
+  {title:'Pig and Hen', cover:'🐷🐔', lang:'en-US', pages:[
+    {e:'🐷', t:'Pig is big.'},
+    {e:'🐔🥚', t:'Hen has ten eggs.'},
+    {e:'🐷🟤', t:'Pig digs in the mud.'},
+    {e:'🐔', t:'Hen sits on the eggs.'},
+    {e:'🐣🐣🐣', t:'Ten chicks pop out!'}
+  ]}
+];
+const PH = { tab:'letters', cvc:null, book:null, page:0 };
+function openPhonics(){ PH.tab = 'letters'; PH.cvc = null; renderPh(); showScreen('phonics'); }
+function setPhTab(t){ PH.tab = t; PH.cvc = null; renderPh(); }
+function renderPh(){
+  $$('.ph-tab').forEach(b => b.classList.toggle('active', b.dataset.ph === PH.tab));
+  const box = $('#phBody');
+  if (PH.tab === 'letters'){
+    const done = extraArr('phonoLetters');
+    box.innerHTML = '<div class="ph-note">点一点，听字母音。学过的会变绿哦！（'+done.length+'/26）</div>'
+      + '<div class="ph-letter-grid">'
+      + PH_LETTERS.map(l => {
+        const isDone = done.includes(l.L);
+        return '<button class="ph-letter'+(isDone?' done':'')+'" onclick="tapPhLetter(\''+l.L+'\')">'
+          + '<span class="pl">'+l.L+'</span><span class="pe">'+l.e+'</span><span class="pw">'+l.w+'</span></button>';
+      }).join('') + '</div>';
+  } else if (PH.tab === 'cvc'){
+    if (!PH.cvc) PH.cvc = CVC_WORDS[Math.floor(Math.random()*CVC_WORDS.length)];
+    const c = PH.cvc;
+    box.innerHTML = '<div class="ph-note">先点每个字母听声音，再点「拼一拼」！</div>'
+      + '<div class="cvc-emoji">'+c.e+'</div>'
+      + c.w.split('').map(ch => '<button class="tile" onclick="speak(\''+ch+'\',\'en-US\')">'+ch+'</button>').join('')
+      + '<div class="cvc-word" id="cvcWord"></div>'
+      + '<div class="les-btns">'
+      + '<button class="les-btn primary" onclick="blendCVC()">🔊 拼一拼</button>'
+      + '<button class="les-btn" onclick="PH.cvc=null;renderPh()">换一个 ➡</button></div>';
+  } else {
+    const doneBooks = extraArr('books');
+    box.innerHTML = '<div class="ph-note">简单的英语小绘本，点开一句一句读。</div>'
+      + '<div class="book-shelf">'
+      + PH_BOOKS.map((b,i) => '<button class="book-cover" onclick="openPhBook('+i+')">'
+          + '<span class="bk-emoji">'+b.cover+'</span><span class="bk-name">'+b.title+'</span>'
+          + '<span class="bk-pages">'+b.pages.length+' 页 · '+(doneBooks.includes('ph'+i)?'✅ 已读':'未读')+'</span></button>').join('')
+      + '</div>';
+  }
+}
+function tapPhLetter(L){
+  const l = PH_LETTERS.find(x => x.L === L);
+  speak(L + '. ' + l.w, 'en-US');
+  const arr = extraArr('phonoLetters');
+  if (!arr.includes(L)){
+    arr.push(L); saveExtra();
+    if (arr.length === 26) grantReward(5, null, '学完全部 26 个字母音');
+  }
+  renderPh();
+}
+function blendCVC(){
+  const c = PH.cvc;
+  $('#cvcWord').textContent = c.w;
+  speak(c.w.split('').join(', ') + '. ' + c.w, 'en-US');
+  const arr = extraArr('cvc');
+  if (!arr.includes(c.w)){
+    arr.push(c.w); saveExtra();
+    grantReward(1, null, '拼出新单词 ' + c.w);
+  }
+}
+function openPhBook(i){
+  PH.book = PH_BOOKS[i];
+  PH.page = 0;
+  PH.bookKey = 'ph' + i;
+  renderPhBook();
+}
+function renderPhBook(){
+  const b = PH.book, p = b.pages[PH.page];
+  $('#phBody').innerHTML =
+    '<div class="book-page">'
+    + '<div class="b-idx">'+b.title+' · 第 '+(PH.page+1)+'/'+b.pages.length+' 页</div>'
+    + '<div class="b-emoji">'+p.e+'</div>'
+    + '<div class="b-text">'+p.t+'</div>'
+    + '<div class="book-ctl"><button class="les-btn" onclick="speak(\''+p.t+'\',\'en-US\')">🔊 听一听</button>'
+    + (PH.page < b.pages.length-1
+        ? '<button class="les-btn primary" onclick="phNextPage()">下一页 ➡</button>'
+        : '<button class="les-btn primary" onclick="phFinishBook()">读完啦 🎉</button>')
+    + '</div></div>';
+  speak(p.t, 'en-US');
+}
+function phNextPage(){ PH.page++; renderPhBook(); }
+function phFinishBook(){
+  const arr = extraArr('books');
+  if (!arr.includes(PH.bookKey)){
+    arr.push(PH.bookKey); saveExtra();
+    grantReward(3, null, '读完绘本《'+PH.book.title+'》');
+  }
+  PH.book = null;
+  PH.tab = 'books';
+  renderPh();
+}
+
+/* ---------- 数学小课堂：凑十法 / 破十法 ---------- */
+const LES = { type:null, step:0, steps:[], quiz:null };
+function openLessonHome(){
+  $('#lessonHome').style.display = 'block';
+  $('#lessonPlay').style.display = 'none';
+  showScreen('lesson');
+}
+function startLesson(type){
+  LES.type = type; LES.step = 0; LES.quiz = null;
+  buildLesson();
+  $('#lessonHome').style.display = 'none';
+  $('#lessonPlay').style.display = 'block';
+  renderLesson();
+  showScreen('lesson');
+}
+function rowOf(n, emoji, moved){
+  let s = '';
+  for (let i=0;i<n;i++) s += '<span'+(i < (moved||0) ? ' class="moved"' : '')+'>'+emoji+'</span>';
+  return '<div class="les-group">'+s+'</div>';
+}
+function buildLesson(){
+  if (LES.type === 'ten'){
+    const a = [9,8,7][Math.floor(Math.random()*3)];
+    const b = Math.min(9, 10 - a + 1 + Math.floor(Math.random()*(a-1)));
+    const mv = 10 - a, rem = b - mv, sum = a + b;
+    LES.steps = [
+      { text:'看：'+a+' 个苹果，再加 '+b+' 个橘子', speech:'我们先看大数'+a+'，再加上'+b+'。',
+        vis: rowOf(a,'🍎') + '<div class="les-op">+</div>' + rowOf(b,'🍊') },
+      { text:'从 '+b+' 里拿 '+mv+' 个，给 '+a+' 凑成 10', speech:'从'+b+'里面拿出'+mv+'个，给'+a+'凑成十。',
+        vis: rowOf(a,'🍎') + rowOf(mv,'🍑') + '<div class="les-op">凑成 10 啦！</div>' + rowOf(rem,'🍊') },
+      { text:'10 加剩下的 '+rem+'，就是 '+sum, speech:'十加剩下的'+rem+'，等于'+sum+'。',
+        vis: '<div class="les-eq">10 + '+rem+' = '+sum+'</div>' },
+      { text:'所以 '+a+' + '+b+' = '+sum+'，你学会了吗？', speech: a+'加'+b+'等于'+sum+'，你学会了吗？',
+        vis:'<div class="les-eq">'+a+' + '+b+' = '+sum+'</div>' }
+    ];
+    LES.quiz = { a:a, b:b, ans:sum };
+  } else {
+    const a = 11 + Math.floor(Math.random()*8);
+    const b = Math.random() < .5 ? 9 : 8;
+    const ones = a - 10, left = 10 - b, ans = a - b;
+    LES.steps = [
+      { text:'有 '+a+' 个苹果，要拿走 '+b+' 个', speech:'有'+a+'个苹果，要拿走'+b+'个。',
+        vis: rowOf(a,'🍎') + '<div class="les-op">− '+b+'</div>' },
+      { text:'把 '+a+' 拆成 10 和 '+ones, speech:'先把'+a+'拆成十和'+ones+'。',
+        vis: rowOf(10,'🍎') + '<div class="les-op">和</div>' + rowOf(ones,'🍊') },
+      { text:'先用 10 减 '+b+'，剩 '+left, speech:'先算十减'+b+'，剩'+left+'。',
+        vis:'<div class="les-eq">10 − '+b+' = '+left+'</div>' },
+      { text:left+' 加剩下的 '+ones+'，等于 '+ans, speech:left+'加剩下的'+ones+'，等于'+ans+'。',
+        vis:'<div class="les-eq">'+left+' + '+ones+' = '+ans+'</div>' },
+      { text:'所以 '+a+' − '+b+' = '+ans+'，破十法真好用！', speech:a+'减'+b+'等于'+ans+'，破十法真好用！',
+        vis:'<div class="les-eq">'+a+' − '+b+' = '+ans+'</div>' }
+    ];
+    LES.quiz = { a:a, b:b, ans:ans };
+  }
+}
+function renderLesson(){
+  const s = LES.steps[LES.step];
+  const isLast = LES.step === LES.steps.length - 1;
+  $('#lessonTitle').textContent = (LES.type === 'ten' ? '🧮 凑十法' : '🧮 破十法');
+  $('#lessonVisual').innerHTML = s.vis;
+  $('#lessonText').textContent = s.text;
+  let btns = '';
+  if (LES.step > 0) btns += '<button class="les-btn" onclick="lesStep(-1)">⬅ 上一步</button>';
+  if (!isLast) btns += '<button class="les-btn primary" onclick="lesStep(1)">下一步 ➡</button>';
+  else btns += '<button class="les-btn primary" onclick="showLesQuiz()">你来试一试 ✏️</button>';
+  btns += '<button class="les-btn" onclick="startLesson(LES.type)">再讲一题 🔄</button>';
+  $('#lessonBtns').innerHTML = btns;
+  speak(s.speech, 'zh-CN');
+}
+function lesStep(n){ LES.step += n; renderLesson(); }
+function showLesQuiz(){
+  const q = LES.quiz;
+  const set = new Set([q.ans]);
+  while (set.size < 4) set.add(Math.max(1, q.ans + (Math.random()<.5?1:-1)*(1+Math.floor(Math.random()*3))));
+  const opts = shuffle([...set]);
+  $('#lessonTitle').textContent = '✏️ 你来试一试';
+  $('#lessonVisual').innerHTML = '<div class="les-eq">'+q.a+' '+(LES.type==='ten'?'+':'−')+' '+q.b+' = ?</div>';
+  $('#lessonText').textContent = '用刚才学的方法算一算吧！';
+  $('#lessonBtns').innerHTML = opts.map(v =>
+    '<button class="les-btn primary" onclick="answerLesQuiz('+v+')">'+v+'</button>').join('');
+  speak('用刚才学的方法算一算', 'zh-CN');
+}
+function answerLesQuiz(v){
+  const ok = v === LES.quiz.ans;
+  track('lesson', ok);
+  if (ok){
+    showFeedback(true);
+    grantReward(2, null, '小课堂练习全对');
+    setTimeout(() => startLesson(LES.type), 1400);
+  } else {
+    showFeedback(false);
+  }
+}
+
+/* ---------- 绘本跟读 ---------- */
+const CN_BOOKS = [
+  {title:'太阳公公', cover:'☀️', pages:[
+    {e:'🌅', t:'太阳公公起床了。'},
+    {e:'⛰️', t:'他慢慢地爬上了山顶。'},
+    {e:'🌸', t:'他给小花照亮。'},
+    {e:'🐦', t:'他给小鸟温暖。'},
+    {e:'🌞', t:'大家说：谢谢你，太阳公公！'}
+  ]},
+  {title:'小鸭子学游泳', cover:'🦆', pages:[
+    {e:'🏞️', t:'小鸭子来到河边。'},
+    {e:'🦆💬', t:'妈妈说：别怕，下水试试。'},
+    {e:'💦', t:'小鸭子扑通跳进水里。'},
+    {e:'🏊', t:'她越游越快。'},
+    {e:'🦆🎉', t:'她开心地说：我会游泳啦！'}
+  ]},
+  {title:'大象的鼻子', cover:'🐘', pages:[
+    {e:'🐘', t:'大象的鼻子长长的。'},
+    {e:'🚿', t:'他用鼻子喝水。'},
+    {e:'🍎', t:'他用鼻子摘果子。'},
+    {e:'🛁', t:'他还给朋友洗洗澡。'},
+    {e:'🐘❤️', t:'大家都喜欢大象的鼻子。'}
+  ]},
+  {title:'下雨了', cover:'🌧️', pages:[
+    {e:'☁️', t:'天空飘来了乌云。'},
+    {e:'🌧️', t:'哗啦啦，下雨了。'},
+    {e:'🍄', t:'小蚂蚁躲在蘑菇伞下。'},
+    {e:'🐸', t:'小青蛙在雨里唱歌。'},
+    {e:'🌈', t:'雨停了，彩虹出来了！'}
+  ]}
+];
+const RB = { book:null, key:'', page:0, rec:null, chunks:[], blobUrl:null, recording:false };
+function openBooks(){
+  const done = extraArr('books');
+  $('#bookShelf').innerHTML = '<div class="book-shelf">'
+    + CN_BOOKS.map((b,i) => '<button class="book-cover" onclick="openCnBook('+i+')">'
+        + '<span class="bk-emoji">'+b.cover+'</span><span class="bk-name">'+b.title+'</span>'
+        + '<span class="bk-pages">'+b.pages.length+' 页 · 跟读</span>'
+        + (done.includes('cn'+i) ? '<span class="bk-done">✅ 已读完</span>' : '')
+        + '</button>').join('')
+    + '</div>'
+    + '<p class="ph-note">每页可以听一听，再点 🎤 自己读一遍，听听自己的声音。</p>';
+  $('#bookShelf').style.display = 'block';
+  $('#bookReader').style.display = 'none';
+  showScreen('books');
+}
+function openCnBook(i){
+  RB.book = CN_BOOKS[i]; RB.key = 'cn'+i; RB.page = 0;
+  stopRec(true);
+  $('#bookShelf').style.display = 'none';
+  $('#bookReader').style.display = 'block';
+  renderBookPage();
+}
+function renderBookPage(){
+  const b = RB.book, p = b.pages[RB.page];
+  $('#bookReader').innerHTML =
+    '<div class="book-page">'
+    + '<div class="b-idx">'+b.title+' · 第 '+(RB.page+1)+'/'+b.pages.length+' 页</div>'
+    + '<div class="b-emoji">'+p.e+'</div>'
+    + '<div class="b-text">'+p.t+'</div>'
+    + '<div class="book-ctl">'
+    + '<button class="les-btn" onclick="speak(\''+p.t+'\',\'zh-CN\')">🔊 听一听</button>'
+    + '<button class="les-btn'+(RB.recording?' primary':'')+'" id="recBtn" onclick="toggleRec()">'
+    + (RB.recording ? '<span class="rec-dot"></span>停止' : '🎤 我来读') + '</button>'
+    + (RB.blobUrl ? '<button class="les-btn" onclick="document.getElementById(\'myAudio\').play()">▶️ 听我的</button>' : '')
+    + '</div>'
+    + (RB.blobUrl ? '<audio id="myAudio" src="'+RB.blobUrl+'" style="width:100%;margin-top:10px;"></audio>' : '')
+    + '<div class="book-nav">'
+    + (RB.page > 0 ? '<button class="les-btn" onclick="bookPage(-1)">⬅ 上一页</button>' : '<span></span>')
+    + (RB.page < b.pages.length-1
+        ? '<button class="les-btn primary" onclick="bookPage(1)">下一页 ➡</button>'
+        : '<button class="les-btn primary" onclick="finishCnBook()">读完啦 🎉</button>')
+    + '</div></div>';
+  speak(p.t, 'zh-CN');
+}
+function bookPage(n){
+  stopRec(true);
+  RB.page += n;
+  renderBookPage();
+}
+function finishCnBook(){
+  const arr = extraArr('books');
+  if (!arr.includes(RB.key)){
+    arr.push(RB.key); saveExtra();
+    grantReward(3, null, '读完绘本《'+RB.book.title+'》');
+  }
+  openBooks();
+}
+async function toggleRec(){
+  if (RB.recording){ stopRec(false); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    RB.chunks = [];
+    RB.rec = new MediaRecorder(stream);
+    RB.rec.ondataavailable = e => RB.chunks.push(e.data);
+    RB.rec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      RB.blobUrl = URL.createObjectURL(new Blob(RB.chunks));
+      RB.recording = false;
+      renderBookPage();
+    };
+    RB.rec.start();
+    RB.recording = true;
+    renderBookPage();
+    toast('🎤 正在录音，读完这一页再点停止');
+  } catch(e){
+    toast('无法使用麦克风，请检查权限');
+  }
+}
+function stopRec(silent){
+  if (RB.rec && RB.rec.state === 'recording'){
+    try { RB.rec.stop(); } catch(e){}
+  }
+  RB.recording = false;
+  if (silent && RB.blobUrl){ try { URL.revokeObjectURL(RB.blobUrl); } catch(e){} RB.blobUrl = null; }
+}
+
+/* ---------- 科学实验 ---------- */
+const LABS = [
+  {id:'rainbow', icon:'🍬', name:'彩虹糖彩虹', mats:['彩虹糖一包','白盘子','温水'], steps:[
+    '把彩虹糖在盘子边缘摆成一个圆圈','沿着盘子中间慢慢倒入温水','安静等一等，不要碰盘子','糖衣的颜色会向中间流动，变成彩虹！'],
+   principle:'糖衣上的色素遇到水会溶解，水面向中间流动，就形成了彩虹。'},
+  {id:'float', icon:'⚓', name:'沉与浮', mats:['一盆水','积木','钥匙','橡皮','水果'], steps:[
+    '先把每样东西猜一猜：会沉还是浮？','把它们轻轻放进水里','看一看谁沉谁浮','把结果画在自己的小本子上'],
+   principle:'比较重、比较实的东西容易沉；比较轻、里面有空气的东西容易浮。'},
+  {id:'bean', icon:'🌱', name:'种豆宝宝', mats:['绿豆几颗','纸巾','透明杯子','水'], steps:[
+    '把纸巾打湿，铺进杯子底','把绿豆放在湿纸巾上','每天喷一点水，保持湿润','几天后，豆豆就发芽啦'],
+   principle:'种子有了水、空气和合适的温度，就会发芽长大。'},
+  {id:'ice', icon:'❄️', name:'冰块化化', mats:['两块冰','两个盘子'], steps:[
+    '一块冰放在桌上','另一块冰握在手心里','比一比，哪一块化得快？','想一想：为什么手心里的化得快？'],
+   principle:'温度越高，冰化得越快。手心的温度比桌子高，所以冰化得快。'},
+  {id:'shadow', icon:'💡', name:'影子变变变', mats:['手电筒','小玩偶','白墙'], steps:[
+    '把房间灯关暗一点','用手电筒照亮玩偶','慢慢移动手电筒，看影子的变化','手电筒离得近影子大，离得远影子小'],
+   principle:'光被玩偶挡住就形成了影子；手电筒远近变化，影子大小也会变。'},
+  {id:'volcano', icon:'🌋', name:'小苏打火山', mats:['小苏打','白醋','小杯子','托盘','红色素'], steps:[
+    '在杯子里放两勺小苏打','加几滴红色素，搅一搅','把杯子放在托盘上','慢慢倒入白醋','泡泡涌出来，像火山喷发！'],
+   principle:'小苏打和白醋混合，会产生很多二氧化碳气泡，就像火山喷发。', safe:'请在家长陪同下进行，别让泡泡进眼睛。'}
+];
+let LAB = { lab:null, step:0, mats:{} };
+function openLab(){
+  const done = extraArr('labs');
+  $('#labGrid').innerHTML = '<div class="lab-grid">'
+    + LABS.map(l => '<button class="lab-card" onclick="openLabDetail(\''+l.id+'\')">'
+        + '<span class="l-icon">'+l.icon+'</span><span class="l-name">'+l.name+'</span>'
+        + (done.includes(l.id) ? '<span class="l-done">✅ 做过啦</span>' : '')
+        + '</button>').join('')
+    + '</div><p class="ph-note">每个实验都有材料清单和步骤，做完点「我做完了」奖励 ⭐。</p>';
+  $('#labGrid').style.display = 'block';
+  $('#labDetail').style.display = 'none';
+  showScreen('lab');
+}
+function openLabDetail(id){
+  LAB.lab = LABS.find(l => l.id === id);
+  LAB.step = 1;
+  LAB.mats = {};
+  $('#labGrid').style.display = 'none';
+  $('#labDetail').style.display = 'block';
+  renderLabDetail();
+}
+function renderLabDetail(){
+  const l = LAB.lab;
+  const done = extraArr('labs').includes(l.id);
+  let html = '<div class="card" style="text-align:left;padding:18px;">'
+    + '<div style="font-size:20px;font-weight:800;margin-bottom:10px;">'+l.icon+' '+l.name+'</div>'
+    + '<div style="font-size:13px;font-weight:700;color:#7a6a50;margin-bottom:8px;">🧺 材料清单（点一点打勾）</div>'
+    + l.mats.map((m,i) => '<div class="mat-item'+(LAB.mats[i]?' done':'')+'" onclick="toggleMat('+i+')">'
+        + '<span class="cb">'+(LAB.mats[i]?'✅':'⬜')+'</span>'+m+'</div>').join('')
+    + '<div style="font-size:13px;font-weight:700;color:#7a6a50;margin:14px 0 8px;">📝 实验步骤</div>';
+  for (let i=0;i<LAB.step;i++){
+    html += '<div class="lab-step"><span class="sn">'+(i+1)+'</span>'+l.steps[i]+'</div>';
+  }
+  html += '<div class="les-btns">';
+  if (LAB.step < l.steps.length) html += '<button class="les-btn primary" onclick="LAB.step++;renderLabDetail()">下一步 ➡</button>';
+  else html += '<button class="les-btn primary" onclick="finishLab()">' + (done ? '再做一次 ✅' : '我做完了 🎉') + '</button>';
+  html += '<button class="les-btn" onclick="openLab()">⬅ 返回</button></div>';
+  if (LAB.step >= l.steps.length){
+    html += '<div class="principle">💡 '+l.principle+'</div>';
+    if (l.safe) html += '<div class="safety">⚠️ '+l.safe+'</div>';
+  }
+  html += '</div>';
+  $('#labDetail').innerHTML = html;
+}
+function toggleMat(i){ LAB.mats[i] = !LAB.mats[i]; renderLabDetail(); }
+function finishLab(){
+  const arr = extraArr('labs');
+  if (!arr.includes(LAB.lab.id)){
+    arr.push(LAB.lab.id); saveExtra();
+    grantReward(3, null, '完成实验《'+LAB.lab.name+'》');
+  }
+  openLab();
+}
+
 function track(gid, ok){
   const s = stats[gid] || { a:0, c:0 };
   s.a++; if (ok) s.c++;
@@ -531,9 +959,9 @@ function track(gid, ok){
 function resetAll(){
   if (!confirm('确定清空「' + P.name + '」的所有星星和练习记录吗？')) return;
   stars = {}; stats = {}; badges = {}; checkins = [];
-  spent = 0; starLog = {}; daily = null; redeems = []; levelSeen = 1;
+  spent = 0; starLog = {}; daily = null; redeems = []; levelSeen = 1; EXTRA = {};
   saveStars(); saveStats(); saveBadges(); saveCheckins();
-  saveSpent(); saveStarLog(); saveDaily(); saveRedeems(); saveLevel();
+  saveSpent(); saveStarLog(); saveDaily(); saveRedeems(); saveLevel(); saveExtra();
   updateHUD();
   const active = document.querySelector('.screen.active');
   if (active){
@@ -672,6 +1100,28 @@ const HOME_BANK = [
   {e:'🐶', n:'小狗', h:'狗窝', he:'🏠'},
   {e:'🦆', n:'鸭子', h:'水里', he:'🌊'}
 ];
+/* 拼音专项题库 */
+const TONE_BANK = [
+  {w:'妈', e:'👩', t:1, py:'mā'}, {w:'麻', e:'🧵', t:2, py:'má'},
+  {w:'马', e:'🐴', t:3, py:'mǎ'}, {w:'骂', e:'😠', t:4, py:'mà'},
+  {w:'汤', e:'🍲', t:1, py:'tāng'}, {w:'糖', e:'🍬', t:2, py:'táng'},
+  {w:'躺', e:'🛌', t:3, py:'tǎng'}, {w:'烫', e:'🔥', t:4, py:'tàng'},
+  {w:'衣', e:'👕', t:1, py:'yī'}, {w:'姨', e:'👩‍🦰', t:2, py:'yí'},
+  {w:'椅', e:'🪑', t:3, py:'yǐ'}, {w:'易', e:'😊', t:4, py:'yì'},
+  {w:'书', e:'📖', t:1, py:'shū'}, {w:'熟', e:'🍎', t:2, py:'shú'},
+  {w:'鼠', e:'🐭', t:3, py:'shǔ'}, {w:'树', e:'🌳', t:4, py:'shù'},
+  {w:'花', e:'🌸', t:1, py:'huā'}, {w:'滑', e:'🛝', t:2, py:'huá'}, {w:'画', e:'🎨', t:4, py:'huà'}
+];
+const ZT_BANK = [
+  {py:'zhi', w:'知', e:'💡', word:'知道'}, {py:'chi', w:'吃', e:'🍜', word:'吃饭'},
+  {py:'shi', w:'十', e:'🔟', word:'十'}, {py:'ri', w:'日', e:'☀️', word:'日子'},
+  {py:'zi', w:'字', e:'✍️', word:'写字'}, {py:'ci', w:'刺', e:'🌵', word:'刺'},
+  {py:'si', w:'四', e:'4️⃣', word:'四'}, {py:'yi', w:'一', e:'1️⃣', word:'一'},
+  {py:'wu', w:'五', e:'5️⃣', word:'五'}, {py:'yu', w:'鱼', e:'🐟', word:'鱼'},
+  {py:'ye', w:'叶', e:'🍃', word:'叶子'}, {py:'yue', w:'月', e:'🌙', word:'月亮'},
+  {py:'yuan', w:'圆', e:'⭕', word:'圆形'}, {py:'yin', w:'音', e:'🎵', word:'音乐'},
+  {py:'yun', w:'云', e:'☁️', word:'白云'}, {py:'ying', w:'鹰', e:'🦅', word:'老鹰'}
+];
 /* AI 口语场景 */
 const SPEAK_SCENES = [
   {id:'greet', name:'打招呼', icon:'👋', sub:'Hello! How are you?', qs:[
@@ -739,6 +1189,22 @@ const GAMES = {
       return { prompt:'“'+ask+'”的反义词是？', speech:ask+'的反义词是哪个？',
         display:'<div style="font-size:54px;font-weight:800;">'+ask+'</div>',
         options:shuffle([{label:ans, ok:true}, ...wrong.map(w=>({label:w, ok:false}))]), optSpeech:x=>x.label };
+    }},
+    {id:'tone', name:'四声调', icon:'🎵', sub:'一声ˉ 二声ˊ 三声ˇ 四声ˋ', gen(){
+      const t = TONE_BANK[Math.floor(Math.random()*TONE_BANK.length)];
+      const names = ['一声 ˉ','二声 ˊ','三声 ˇ','四声 ˋ'];
+      const opts = names.map((n,i) => ({label:n, ok:i+1===t.t}));
+      return { prompt:'听一听，是第几声？', autoSpeech:t.w, autoSpeechLang:'zh-CN',
+        display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:52px;font-weight:800;">'+t.w+'</div><div class="pinyin">'+t.py+'</div>',
+        options:shuffle(opts), optSpeech:x=>x.label };
+    }},
+    {id:'zhengti', name:'整体认读', icon:'🧩', sub:'zhi chi shi yi wu yu', gen(){
+      const t = ZT_BANK[Math.floor(Math.random()*ZT_BANK.length)];
+      const wrong = pick(ZT_BANK, 2, [t]).map(x => x.py);
+      return { prompt:'听一听，选出拼音', autoSpeech:t.word, autoSpeechLang:'zh-CN',
+        display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:26px;font-weight:700;">'+t.word+'</div>',
+        options:shuffle([{label:t.py, ok:true}, ...wrong.map(p=>({label:p, ok:false}))]),
+        optSpeech:x=>x.label };
     }}
   ],
   math: [

@@ -60,6 +60,7 @@
     <button class="quick-link" onclick="renderBadges();showScreen('badges')"><span class="q-icon">🏅</span>我的勋章</button>
     <button class="quick-link" onclick="calOffset=0;renderCalendar();showScreen('calendar')"><span class="q-icon">📅</span>打卡日历</button>
     <button class="quick-link" onclick="renderShop();showScreen('shop')"><span class="q-icon">🛍️</span>积分商城</button>
+    <button class="quick-link" onclick="openHub()"><span class="q-icon">📚</span>内容乐园</button>
   </div>
 </section>
 
@@ -207,6 +208,82 @@
   <p style="font-size:12px;color:#a09070;margin-top:10px;">
     兑换需要家长确认（做一道加法题）。兑换后星星仍然计入等级，只是"可用星星"减少。
   </p>
+</section>
+
+<!-- ================= 内容乐园 ================= -->
+<section class="screen" id="scr-hub">
+  <div class="topbar">
+    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
+    <span class="page-title">📚 内容乐园</span>
+  </div>
+  <div class="hub-grid" id="hubGrid"></div>
+  <p style="font-size:12px;color:#a09070;margin-top:14px;">
+    拼读、绘本、数学小课堂和科学实验都在这里，学完有星星奖励 ⭐
+  </p>
+</section>
+
+<!-- 自然拼读 -->
+<section class="screen" id="scr-phonics">
+  <div class="topbar">
+    <button class="back-btn" onclick="openHub()">← 内容乐园</button>
+    <span class="page-title">🔤 自然拼读</span>
+  </div>
+  <div class="ph-tabs">
+    <button class="ph-tab active" data-ph="letters" onclick="setPhTab('letters')">26 个字母音</button>
+    <button class="ph-tab" data-ph="cvc" onclick="setPhTab('cvc')">拼一拼 CVC</button>
+    <button class="ph-tab" data-ph="books" onclick="setPhTab('books')">英语小绘本</button>
+  </div>
+  <div id="phBody"></div>
+</section>
+
+<!-- 数学小课堂 -->
+<section class="screen" id="scr-lesson">
+  <div class="topbar">
+    <button class="back-btn" onclick="openHub()">← 内容乐园</button>
+    <span class="page-title" id="lessonTitle">🧮 数学小课堂</span>
+  </div>
+  <div id="lessonHome">
+    <div class="hub-grid">
+      <button class="hub-card" onclick="startLesson('ten')">
+        <span class="h-icon">🍎</span><span class="h-name">凑十法</span>
+        <span class="h-sub">9+几、8+几 怎么算</span>
+      </button>
+      <button class="hub-card" onclick="startLesson('po')">
+        <span class="h-icon">🍑</span><span class="h-name">破十法</span>
+        <span class="h-sub">十几减 9 怎么算</span>
+      </button>
+    </div>
+    <p style="font-size:13px;color:#7a6a50;margin-top:14px;">
+      一步步动画讲解，讲完还有小练习，答对奖励 ⭐。适合大班到一年级。
+    </p>
+  </div>
+  <div id="lessonPlay" style="display:none;">
+    <div class="les-stage" id="lessonVisual"></div>
+    <div class="card" style="padding:16px;margin-bottom:12px;">
+      <div class="les-text" id="lessonText"></div>
+      <div class="les-btns" id="lessonBtns"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 绘本跟读 -->
+<section class="screen" id="scr-books">
+  <div class="topbar">
+    <button class="back-btn" onclick="openHub()">← 内容乐园</button>
+    <span class="page-title">📖 绘本跟读</span>
+  </div>
+  <div id="bookShelf"></div>
+  <div id="bookReader" style="display:none;"></div>
+</section>
+
+<!-- 科学实验 -->
+<section class="screen" id="scr-lab">
+  <div class="topbar">
+    <button class="back-btn" onclick="openHub()">← 内容乐园</button>
+    <span class="page-title">🔬 科学实验</span>
+  </div>
+  <div id="labGrid"></div>
+  <div id="labDetail" style="display:none;"></div>
 </section>
 
 <!-- 勋章解锁弹窗 -->
