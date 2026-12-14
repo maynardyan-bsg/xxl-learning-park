@@ -54,6 +54,7 @@
   <div class="section-title">📚 选择学科</div>
   <div class="subject-grid" id="subjectGrid"></div>
   <div class="quick-links">
+    <button class="quick-link" onclick="openReview()"><span class="q-icon">📒</span>错题与复习</button>
     <button class="quick-link" onclick="renderPlan();showScreen('plan')"><span class="q-icon">📅</span>12周课表</button>
     <button class="quick-link" onclick="renderReport();showScreen('report')"><span class="q-icon">📊</span>家长报告</button>
     <button class="quick-link" onclick="openSpeak()"><span class="q-icon">🗣️</span>AI口语伙伴</button>
@@ -83,6 +84,22 @@
   <div class="card" id="gameCard">
     <div id="q-box"></div>
   </div>
+</section>
+
+<!-- ================= 错题与复习 ================= -->
+<section class="screen" id="scr-review">
+  <div class="topbar">
+    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
+    <span class="page-title">📒 错题与复习</span>
+  </div>
+  <p class="review-note">自动收集学科关卡和数学小课堂的错题，以及还不认识的字。重做不会重复获得星星；是否掌握由家长判断。口语对话暂不收集。</p>
+  <div class="review-tabs">
+    <button class="review-tab" data-review-filter="pending">待复习</button>
+    <button class="review-tab" data-review-filter="characters">不认识的字</button>
+    <button class="review-tab" data-review-filter="mastered">已掌握</button>
+  </div>
+  <div id="reviewList"></div>
+  <p class="review-note">记录保存在本机浏览器，清除浏览器数据或当前账号记录会丢失；此前的错题无法补录。</p>
 </section>
 
 <!-- ================= 12周课表 ================= -->

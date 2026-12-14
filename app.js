@@ -83,6 +83,7 @@ let daily = null;        // {date, tasks:[{id,prog,done}], subs:[]}
 let redeems = [];        // 兑换记录
 let levelSeen = 1;       // 已庆祝过的等级
 let EXTRA = {};          // 内容乐园进度 {phonoLetters, cvc, books, labs}
+let reviewEntries = [];
 
 function lsKey(suffix){ return 'xxl4-' + P.id + '-' + suffix; }
 function loadProfile(pid){
@@ -97,6 +98,7 @@ function loadProfile(pid){
   try { redeems = JSON.parse(localStorage.getItem(lsKey('redeems')) || '[]') || []; } catch(e){ redeems = []; }
   try { levelSeen = Number(localStorage.getItem(lsKey('level')) || 1) || 1; } catch(e){ levelSeen = 1; }
   try { EXTRA = JSON.parse(localStorage.getItem(lsKey('extra')) || '{}') || {}; } catch(e){ EXTRA = {}; }
+  loadReviews();
   let sd = null;
   try { sd = localStorage.getItem(lsKey('start')); } catch(e){}
   if (!sd){
@@ -697,10 +699,20 @@ function rowOf(n, emoji, moved){
   for (let i=0;i<n;i++) s += '<span'+(i < (moved||0) ? ' class="moved"' : '')+'>'+emoji+'</span>';
   return '<div class="les-group">'+s+'</div>';
 }
-function buildLesson(){
-  if (LES.type === 'ten'){
+function generateLessonQuiz(type){
+  if (type === 'ten'){
     const a = [9,8,7][Math.floor(Math.random()*3)];
     const b = Math.min(9, 10 - a + 1 + Math.floor(Math.random()*(a-1)));
+    return {a:a, b:b, ans:a+b};
+  }
+  const a = 11 + Math.floor(Math.random()*8);
+  const b = Math.random() < .5 ? 9 : 8;
+  return {a:a, b:b, ans:a-b};
+}
+function buildLesson(){
+  const quiz = generateLessonQuiz(LES.type);
+  if (LES.type === 'ten'){
+    const a = quiz.a, b = quiz.b;
     const mv = 10 - a, rem = b - mv, sum = a + b;
     LES.steps = [
       { text:'看：'+a+' 个苹果，再加 '+b+' 个橘子', speech:'我们先看大数'+a+'，再加上'+b+'。',
@@ -712,10 +724,8 @@ function buildLesson(){
       { text:'所以 '+a+' + '+b+' = '+sum+'，你学会了吗？', speech: a+'加'+b+'等于'+sum+'，你学会了吗？',
         vis:'<div class="les-eq">'+a+' + '+b+' = '+sum+'</div>' }
     ];
-    LES.quiz = { a:a, b:b, ans:sum };
   } else {
-    const a = 11 + Math.floor(Math.random()*8);
-    const b = Math.random() < .5 ? 9 : 8;
+    const a = quiz.a, b = quiz.b;
     const ones = a - 10, left = 10 - b, ans = a - b;
     LES.steps = [
       { text:'有 '+a+' 个苹果，要拿走 '+b+' 个', speech:'有'+a+'个苹果，要拿走'+b+'个。',
@@ -729,8 +739,8 @@ function buildLesson(){
       { text:'所以 '+a+' − '+b+' = '+ans+'，破十法真好用！', speech:a+'减'+b+'等于'+ans+'，破十法真好用！',
         vis:'<div class="les-eq">'+a+' − '+b+' = '+ans+'</div>' }
     ];
-    LES.quiz = { a:a, b:b, ans:ans };
   }
+  LES.quiz = quiz;
 }
 function renderLesson(){
   const s = LES.steps[LES.step];
@@ -752,6 +762,7 @@ function showLesQuiz(){
   const set = new Set([q.ans]);
   while (set.size < 4) set.add(Math.max(1, q.ans + (Math.random()<.5?1:-1)*(1+Math.floor(Math.random()*3))));
   const opts = shuffle([...set]);
+  LES.reviewQuestion = lessonReviewQuestion(LES.type, q, opts);
   $('#lessonTitle').textContent = '✏️ 你来试一试';
   $('#lessonVisual').innerHTML = '<div class="les-eq">'+q.a+' '+(LES.type==='ten'?'+':'−')+' '+q.b+' = ?</div>';
   $('#lessonText').textContent = '用刚才学的方法算一算吧！';
@@ -767,6 +778,7 @@ function answerLesQuiz(v){
     grantReward(2, null, '小课堂练习全对');
     setTimeout(() => startLesson(LES.type), 1400);
   } else {
+    recordWrong('math', 'lesson-' + LES.type, LES.reviewQuestion, String(v));
     showFeedback(false);
   }
 }
@@ -969,11 +981,13 @@ function track(gid, ok){
   stats[gid] = s; saveStats();
 }
 function resetAll(){
-  if (!confirm('确定清空「' + P.name + '」的所有星星和练习记录吗？')) return;
+  if (!confirm('确定清空「' + P.name + '」的所有星星、练习和错题复习记录吗？')) return;
   stars = {}; stats = {}; badges = {}; checkins = [];
   spent = 0; starLog = {}; daily = null; redeems = []; levelSeen = 1; EXTRA = {};
+  reviewEntries = []; reviewsAvailable = true;
   saveStars(); saveStats(); saveBadges(); saveCheckins();
   saveSpent(); saveStarLog(); saveDaily(); saveRedeems(); saveLevel(); saveExtra();
+  const reviewsSaved = saveReviews();
   updateHUD();
   const active = document.querySelector('.screen.active');
   if (active){
@@ -981,8 +995,9 @@ function resetAll(){
     if (id === 'scr-home') renderHome();
     if (id === 'scr-subject') renderSubject(CUR.subject);
     if (id === 'scr-report') renderReport();
+    if (id === 'scr-review') renderReviews();
   }
-  toast('已清空');
+  if (reviewsSaved) toast('已清空');
 }
 let toastTimer = null;
 function toast(msg){
@@ -996,8 +1011,11 @@ function toast(msg){
 /* ================= 页面切换 ================= */
 const CUR = { subject:'chinese', game:'py' };
 let nextTimer = null;
+let reviewSession = null;
 
 function showScreen(name){
+  if (name !== 'game' && nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
+  if (name !== 'game') reviewSession = null;
   $$('.screen').forEach(s => s.classList.remove('active'));
   $('#scr-' + name).classList.add('active');
   window.scrollTo(0,0);
@@ -1397,6 +1415,222 @@ const SUBJECT_META = [
   {id:'science', name:'科学', icon:'🔬', cls:'c-science', desc:'五感 · 生物 · 天气'}
 ];
 
+/* ================= 错题与复习 ================= */
+let reviewsAvailable = true;
+let reviewFilter = 'pending';
+
+function loadReviews(){
+  reviewEntries = [];
+  reviewsAvailable = true;
+  try {
+    const raw = localStorage.getItem(lsKey('reviews'));
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data) || !data.every(validReviewEntry)) throw new Error('错题记录格式无效');
+    reviewEntries = data;
+  } catch(e){
+    reviewsAvailable = false;
+    console.error('读取错题记录失败', e);
+    setTimeout(() => toast('错题记录读取失败，请检查浏览器存储'), 0);
+  }
+}
+function saveReviews(){
+  if (!reviewsAvailable){
+    toast('错题记录不可用，请检查浏览器存储');
+    return false;
+  }
+  try {
+    localStorage.setItem(lsKey('reviews'), JSON.stringify(reviewEntries));
+    return true;
+  } catch(e){
+    console.error('保存错题记录失败', e);
+    toast('错题保存失败，请检查浏览器存储空间');
+    return false;
+  }
+}
+function validReviewEntry(e){
+  const q = e && e.question;
+  return !!(e && typeof e.id === 'string' && typeof e.key === 'string'
+    && typeof e.subject === 'string' && typeof e.game === 'string'
+    && typeof e.wrongAnswer === 'string' && typeof e.lastWrongAt === 'string'
+    && typeof e.wrongCount === 'number' && typeof e.mastered === 'boolean'
+    && q && typeof q.prompt === 'string' && typeof q.display === 'string'
+    && Array.isArray(q.options) && q.options.every(o => o && typeof o.label === 'string' && typeof o.ok === 'boolean'));
+}
+function snapshotQuestion(q){
+  return {
+    prompt:q.prompt, display:q.display, speech:q.speech || '', speechLang:q.speechLang || '',
+    autoSpeech:q.autoSpeech || '', autoSpeechLang:q.autoSpeechLang || '',
+    optSpeechLang:q.optSpeechLang || '', keypad:!!q.keypad, parentJudgment:!!q.parentJudgment,
+    knownChar:q.knownChar || '', showWordAfter:!!q.showWordAfter,
+    options:q.options.map(o => ({
+      label:String(o.label || ''), emoji:o.emoji || '', name:o.name || '', ok:!!o.ok,
+      reviewSpeech:q.optSpeech ? q.optSpeech(o) : (o.reviewSpeech || '')
+    }))
+  };
+}
+function questionKey(sid, gid, q){
+  const display = ['add10','add20','sub20'].includes(gid) ? '' : q.display;
+  return JSON.stringify([sid, gid, q.prompt, q.speech || '', q.autoSpeech || '', display]);
+}
+function recordWrong(sid, gid, question, answer){
+  if (!reviewsAvailable){
+    toast('错题记录不可用，请检查浏览器存储');
+    return;
+  }
+  const q = snapshotQuestion(question);
+  const key = questionKey(sid, gid, q);
+  let entry = reviewEntries.find(e => e.key === key);
+  if (!entry){
+    entry = {
+      id: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2),
+      key:key, subject:sid, game:gid, question:q, wrongCount:0, reviewCount:0,
+      wrongAnswer:'', lastWrongAt:'', mastered:false
+    };
+    reviewEntries.push(entry);
+  }
+  entry.question = q;
+  entry.wrongAnswer = answer;
+  entry.lastWrongAt = new Date().toISOString();
+  entry.wrongCount++;
+  entry.mastered = false;
+  saveReviews();
+}
+function lessonReviewQuestion(type, quiz, options){
+  const op = type === 'ten' ? '+' : '−';
+  return {
+    prompt:quiz.a + ' ' + op + ' ' + quiz.b + ' = ?',
+    speech:'用刚才学的方法算一算',
+    display:'<div class="les-eq">' + quiz.a + ' ' + op + ' ' + quiz.b + ' = ?</div>',
+    options:options.map(v => ({label:String(v), ok:v === quiz.ans}))
+  };
+}
+function reviewGame(sid, gid){
+  if (sid === 'math' && (gid === 'lesson-ten' || gid === 'lesson-po')){
+    const type = gid === 'lesson-ten' ? 'ten' : 'po';
+    return {name:type === 'ten' ? '凑十法小课堂' : '破十法小课堂', icon:'🧮', gen(){
+      const quiz = generateLessonQuiz(type);
+      const values = new Set([quiz.ans]);
+      while (values.size < 4) values.add(Math.max(1, quiz.ans + (Math.random()<.5?1:-1)*(1+Math.floor(Math.random()*3))));
+      return lessonReviewQuestion(type, quiz, shuffle([...values]));
+    }};
+  }
+  return Array.isArray(GAMES[sid]) && GAMES[sid].find(g => g.id === gid && g.gen);
+}
+function escapeText(value){
+  return String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function safeQuestionDisplay(html){
+  const source = document.createElement('template');
+  source.innerHTML = html;
+  const result = document.createElement('div');
+  const allowedStyles = ['font-size','font-weight','line-height','color','border-bottom','padding','margin','display','justify-content','gap','letter-spacing','--item-index'];
+  function copy(node, parent){
+    if (node.nodeType === Node.TEXT_NODE){ parent.appendChild(document.createTextNode(node.textContent)); return; }
+    if (node.nodeType !== Node.ELEMENT_NODE || !['DIV','SPAN'].includes(node.tagName)) return;
+    const el = document.createElement(node.tagName.toLowerCase());
+    const cls = node.getAttribute('class') || '';
+    if (/^[\w\s-]*$/.test(cls)) el.className = cls;
+    allowedStyles.forEach(prop => {
+      const value = node.style.getPropertyValue(prop);
+      if (value && /^[\w\s#.,%()+-]+$/.test(value)) el.style.setProperty(prop, value);
+    });
+    node.childNodes.forEach(child => copy(child, el));
+    parent.appendChild(el);
+  }
+  source.content.childNodes.forEach(node => copy(node, result));
+  return result.innerHTML;
+}
+function questionPreview(q){
+  const container = document.createElement('div');
+  container.innerHTML = safeQuestionDisplay(q.display);
+  const detail = (container.textContent || '').replace(/\s+/g, ' ').trim();
+  return q.knownChar ? '汉字：' + q.knownChar : q.prompt + (detail ? ' · ' + detail : (q.autoSpeech ? ' · ' + q.autoSpeech : ''));
+}
+function openReview(){
+  reviewFilter = 'pending';
+  renderReviews();
+  showScreen('review');
+}
+function renderReviews(){
+  document.querySelectorAll('[data-review-filter]').forEach(button => {
+    button.classList.toggle('active', button.dataset.reviewFilter === reviewFilter);
+  });
+  const entries = reviewEntries.filter(e => reviewFilter === 'mastered' ? e.mastered
+    : !e.mastered && (reviewFilter !== 'characters' || e.question.parentJudgment))
+    .sort((a,b) => b.lastWrongAt.localeCompare(a.lastWrongAt));
+  const list = $('#reviewList');
+  if (!reviewsAvailable){
+    list.innerHTML = '<div class="card review-empty">无法读取错题记录，请检查浏览器存储。</div>';
+    return;
+  }
+  if (!entries.length){
+    list.innerHTML = '<div class="card review-empty">' + (reviewFilter === 'mastered' ? '还没有标记已掌握的记录。' : '这里还没有需要复习的内容，加油！') + '</div>';
+    return;
+  }
+  list.innerHTML = entries.map(e => {
+    const subject = SUBJECT_META.find(s => s.id === e.subject);
+    const game = reviewGame(e.subject, e.game);
+    const date = new Date(e.lastWrongAt);
+    const when = Number.isNaN(date.getTime()) ? e.lastWrongAt : date.toLocaleString('zh-CN');
+    return '<article class="review-card" data-review-id="' + escapeText(e.id) + '">'
+      + '<h3>' + escapeText((subject ? subject.icon + ' ' + subject.name : e.subject) + ' · ' + (game ? game.name : e.game)) + '</h3>'
+      + '<div class="review-question">' + escapeText(questionPreview(e.question)) + '</div>'
+      + '<div class="review-meta">上次回答：' + escapeText(e.wrongAnswer) + ' · 记录 ' + e.wrongCount + ' 次<br>最近一次：' + escapeText(when)
+      + ' · 重做答对 ' + (Number.isFinite(e.reviewCount) ? e.reviewCount : 0) + ' 次</div>'
+      + '<div class="review-actions">'
+      + (game ? '<button class="review-action primary" data-review-action="retry">再练一次</button><button class="review-action" data-review-action="similar">类似题</button>' : '')
+      + '<button class="review-action" data-review-action="master">' + (e.mastered ? '移回待复习' : '标记已掌握') + '</button>'
+      + '</div></article>';
+  }).join('');
+}
+function setReviewFilter(filter){
+  reviewFilter = filter;
+  renderReviews();
+}
+function reviewAction(id, action){
+  const entry = reviewEntries.find(e => e.id === id);
+  if (!entry) { toast('找不到这条复习记录'); return; }
+  if (action === 'master'){
+    entry.mastered = !entry.mastered;
+    if (saveReviews()) renderReviews();
+    else entry.mastered = !entry.mastered;
+    return;
+  }
+  const game = reviewGame(entry.subject, entry.game);
+  if (!game){ toast('原关卡不可用，暂时无法复习'); return; }
+  let question = entry.question;
+  if (action === 'similar'){
+    for (let i=0; i<20; i++){
+      const candidate = game.gen();
+      if (questionKey(entry.subject, entry.game, candidate) !== entry.key){ question = candidate; break; }
+    }
+    if (question === entry.question){ toast('暂时没有不同的类似题，请试试重做原题'); return; }
+  }
+  CUR.subject = entry.subject;
+  CUR.game = entry.game;
+  reviewSession = {entryId:entry.id, similar:action === 'similar'};
+  $('#gameTitle').textContent = game.icon + ' ' + game.name + (reviewSession.similar ? ' · 类似题' : ' · 再练一次');
+  updateHUD();
+  showScreen('game');
+  renderQuestion(question);
+}
+function finishReview(correct){
+  if (!reviewSession) return;
+  if (correct && !reviewSession.similar){
+    const entry = reviewEntries.find(e => e.id === reviewSession.entryId);
+    if (entry){ entry.reviewCount = (entry.reviewCount || 0) + 1; saveReviews(); }
+  }
+  nextTimer = setTimeout(() => { renderReviews(); showScreen('review'); }, 1400);
+}
+document.querySelectorAll('[data-review-filter]').forEach(button => {
+  button.onclick = () => setReviewFilter(button.dataset.reviewFilter);
+});
+$('#reviewList').addEventListener('click', e => {
+  const button = e.target.closest('[data-review-action]');
+  if (button) reviewAction(button.closest('[data-review-id]').dataset.reviewId, button.dataset.reviewAction);
+});
+
 /* ================= 关卡 ================= */
 function isUnlocked(){
   return true;
@@ -1495,6 +1729,7 @@ function renderSubject(sid){
   updateHUD();
 }
 function startGame(sid, gid){
+  reviewSession = null;
   CUR.subject = sid; CUR.game = gid;
   if (nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
   const g = GAMES[sid].find(x => x.id === gid);
@@ -1506,19 +1741,19 @@ function startGame(sid, gid){
 
 /* ================= 出题引擎 ================= */
 let currentQ = null;
-function renderQuestion(){
+function renderQuestion(savedQuestion){
   if (nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
-  const g = GAMES[CUR.subject].find(x => x.id === CUR.game);
-  const q = g.gen();
+  const g = reviewGame(CUR.subject, CUR.game);
+  const q = savedQuestion || g.gen();
   currentQ = q;
   const box = $('#q-box');
   let html = '<div class="prompt">'
     + (q.speech ? '<button class="speak-btn" id="sp-btn">🔊</button>' : '')
-    + '<span>'+q.prompt+'</span></div>';
-  html += '<div class="display">'+q.display+'</div>';
+    + '<span>'+escapeText(q.prompt)+'</span></div>';
+  html += '<div class="display">'+(reviewSession ? safeQuestionDisplay(q.display) : q.display)+'</div>';
   if (q.keypad){
     html += '<div class="keypad'+(q.options.length > 15 ? ' wide' : '')+'">'
-      + q.options.map((o,i)=>'<button class="opt" data-i="'+i+'">'+o.label+'</button>').join('')
+      + q.options.map((o,i)=>'<button class="opt" data-i="'+i+'">'+escapeText(o.label)+'</button>').join('')
       + '</div>';
   } else if (q.parentJudgment){
     html += '<div class="recognition-actions">'
@@ -1528,8 +1763,8 @@ function renderQuestion(){
   } else {
     html += '<div class="options">'
       + q.options.map((o,i)=>'<button class="opt" data-i="'+i+'">'
-        + (o.emoji ? '<span class="opt-emoji">'+o.emoji+'</span>' : '')
-        + (o.label || '&nbsp;') + '</button>').join('')
+        + (o.emoji ? '<span class="opt-emoji">'+escapeText(o.emoji)+'</span>' : '')
+        + (o.label ? escapeText(o.label) : '&nbsp;') + '</button>').join('')
       + '</div>';
   }
   box.innerHTML = html;
@@ -1541,15 +1776,21 @@ function renderQuestion(){
         box.querySelectorAll('.recognition-action').forEach(action => action.disabled = true);
         if (recognized){
           markCharacterKnown(q.knownChar);
-          const answerStats = stats[CUR.game];
-          const earnsStar = answerStats.c % 2 === 0;
-          showFeedback(true, earnsStar ? '获得 1 颗星星' : '再认识 1 个字就能获得星星');
-          if (earnsStar) addStar(CUR.game, button);
-          dailyEvent('answer', CUR.subject);
+          if (reviewSession){
+            showFeedback(true, '可以在复习本中标记是否掌握');
+          } else {
+            const answerStats = stats[CUR.game];
+            const earnsStar = answerStats.c % 2 === 0;
+            showFeedback(true, earnsStar ? '获得 1 颗星星' : '再认识 1 个字就能获得星星');
+            if (earnsStar) addStar(CUR.game, button);
+            dailyEvent('answer', CUR.subject);
+          }
         } else {
+          recordWrong(CUR.subject, CUR.game, q, '还不认识');
           showFeedback(false, '没关系，下次再认识这个字');
         }
-        nextTimer = setTimeout(renderQuestion, 1400);
+        if (reviewSession) finishReview(recognized);
+        else nextTimer = setTimeout(renderQuestion, 1400);
       };
     });
   }
@@ -1558,29 +1799,38 @@ function renderQuestion(){
   });
   const sp = $('#sp-btn');
   if (sp) sp.onclick = () => speak(q.speech, q.speechLang);
+  const replay = reviewSession && box.querySelector('.display .speak-btn');
+  if (replay && q.autoSpeech) replay.onclick = () => speak(q.autoSpeech, q.autoSpeechLang);
   if (q.autoSpeech) setTimeout(() => speak(q.autoSpeech, q.autoSpeechLang), 350);
   box.querySelectorAll('.opt').forEach(btn => {
     btn.onclick = () => {
       const o = q.options[+btn.dataset.i];
-      track(CUR.game, !!o.ok);
+      track(CUR.game.startsWith('lesson-') ? 'lesson' : CUR.game, !!o.ok);
       if (o.ok){
-        const answerStats = stats[CUR.game];
-        const earnsStar = answerStats.c % 2 === 0;
         if (q.knownChar) markCharacterKnown(q.knownChar);
         btn.classList.add('correct');
         box.querySelectorAll('.opt').forEach(b => b.disabled = true);
-        showFeedback(true, earnsStar ? '获得 1 颗星星' : '再答对 1 题就能获得星星');
-        if (earnsStar) addStar(CUR.game, btn);
-        dailyEvent('answer', CUR.subject);
-        if (q.optSpeech) speak(q.optSpeech(o), q.optSpeechLang || q.speechLang || 'zh-CN');
+        if (reviewSession){
+          showFeedback(true, '可以在复习本中标记是否掌握');
+        } else {
+          const answerStats = stats[CUR.game];
+          const earnsStar = answerStats.c % 2 === 0;
+          showFeedback(true, earnsStar ? '获得 1 颗星星' : '再答对 1 题就能获得星星');
+          if (earnsStar) addStar(CUR.game, btn);
+          dailyEvent('answer', CUR.subject);
+        }
+        const optionSpeech = q.optSpeech ? q.optSpeech(o) : o.reviewSpeech;
+        if (optionSpeech) speak(optionSpeech, q.optSpeechLang || q.speechLang || 'zh-CN');
         if (q.showWordAfter){
           const d = document.createElement('div');
           d.style.cssText = 'font-size:26px;font-weight:800;color:#2ea44f;margin-top:12px;';
           d.textContent = o.name || '';
           box.appendChild(d);
         }
-        nextTimer = setTimeout(renderQuestion, 1400);
+        if (reviewSession) finishReview(true);
+        else nextTimer = setTimeout(renderQuestion, 1400);
       } else {
+        recordWrong(CUR.subject, CUR.game, q, [o.emoji, o.label || o.name].filter(Boolean).join(' '));
         btn.classList.add('wrong'); btn.disabled = true;
         showFeedback(false);
         const card = $('#gameCard');
@@ -1783,7 +2033,10 @@ function boot(){
   }
 }
 $('#profileChip').onclick = () => { renderProfiles(); showScreen('profiles'); };
-$('#gameBack').onclick = () => { renderSubject(CUR.subject); showScreen('subject'); };
+$('#gameBack').onclick = () => {
+  if (reviewSession){ renderReviews(); showScreen('review'); }
+  else { renderSubject(CUR.subject); showScreen('subject'); }
+};
 $('#micBtn').onclick = toggleMic;
 $('#muteBtn').onclick = toggleMute;
 $('#muteBtn').textContent = muted ? '🔇' : '🔊';
