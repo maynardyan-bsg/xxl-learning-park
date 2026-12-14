@@ -55,7 +55,7 @@
   <div class="subject-grid" id="subjectGrid"></div>
   <div class="quick-links">
     <button class="quick-link" onclick="openReview()"><span class="q-icon">📒</span>错题与复习</button>
-    <button class="quick-link" onclick="renderPlan();showScreen('plan')"><span class="q-icon">📅</span>12周课表</button>
+    <button class="quick-link" onclick="renderPlan();showScreen('plan')"><span class="q-icon">📅</span>学习计划</button>
     <button class="quick-link" onclick="renderReport();showScreen('report')"><span class="q-icon">📊</span>家长报告</button>
     <button class="quick-link" onclick="openSpeak()"><span class="q-icon">🗣️</span>AI口语伙伴</button>
     <button class="quick-link" onclick="renderBadges();showScreen('badges')"><span class="q-icon">🏅</span>我的勋章</button>
@@ -106,12 +106,31 @@
 <section class="screen" id="scr-plan">
   <div class="topbar">
     <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
-    <span class="page-title">📅 12周课表</span>
+    <span class="page-title">📅 我的学习计划</span>
+  </div>
+  <div class="card plan-custom">
+    <h2 id="planOwner">孩子的学习计划</h2>
+    <div class="plan-settings">
+      <label>每周学习
+        <select id="planDaysPerWeek" onchange="setStudyPlanPreference('daysPerWeek',this.value)">
+          <option value="3">3 天</option><option value="5">5 天</option><option value="7">7 天</option>
+        </select>
+      </label>
+      <label>每次建议
+        <select id="planMinutesPerDay" onchange="setStudyPlanPreference('minutesPerDay',this.value)">
+          <option value="10">10 分钟</option><option value="15">15 分钟</option>
+        </select>
+      </label>
+    </div>
+    <p class="plan-progress" id="planProgress"></p>
+    <div class="plan-focus-heading">🎯 按掌握情况推荐</div>
+    <div class="plan-focus-list" id="planFocus"></div>
+    <p class="plan-hint">答对至少 1 题计为学习 1 天；计划按当前孩子账号分别保存。</p>
   </div>
   <div class="card" style="text-align:left; padding:18px;">
     <p style="font-size:14px;color:#7a6a50;margin-bottom:6px;">
       当前是第 <b id="planWeek" style="color:#e8890c;">1</b> 周（从第一次学习开始算）。
-      每周围绕下面的重点，到对应学科里玩关卡就行。
+      路线保留基础主题，本周会根据答题掌握情况补充加练内容。
     </p>
     <div class="tbl-wrap">
       <table class="tbl">

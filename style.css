@@ -62,8 +62,10 @@ header {
 }
 .rec-card:hover { transform: translateY(-3px); }
 .rec-card .r-icon { font-size: 34px; }
+.rec-card .r-info { display: block; min-width: 0; }
 .rec-card .r-name { font-size: 16px; font-weight: 700; color: #444; display: block; }
 .rec-card .r-sub { font-size: 12px; color: #a09070; display: block; margin-top: 2px; }
+.rec-card .r-reason { font-size: 12px; line-height: 1.4; color: #6f7a7f; display: block; margin-top: 5px; }
 .subject-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
 .subject-card {
   border: none; border-radius: 26px; padding: 24px 16px 20px; cursor: pointer;
@@ -225,6 +227,24 @@ header {
 .tbl .ok { color: #1d9a4b; font-weight: 700; }
 .tbl .low { color: #d0483e; font-weight: 700; }
 .tbl-wrap { overflow-x: auto; }
+.plan-custom { text-align: left; margin-bottom: 14px; }
+.plan-custom h2 { font-size: 18px; margin-bottom: 12px; }
+.plan-settings { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.plan-settings label { display: flex; align-items: center; gap: 7px; color: #7a6a50; font-size: 14px; font-weight: 700; }
+.plan-settings select { border: 1px solid #e8dfd0; border-radius: 10px; padding: 7px 9px; color: #4a3b2a; background: #fff; font: inherit; }
+.plan-progress { color: #6f7a7f; font-size: 13px; margin: 12px 0; }
+.plan-focus-heading { color: #7a6a50; font-size: 14px; font-weight: 800; margin: 12px 0 8px; }
+.plan-focus-list { display: grid; gap: 8px; }
+.plan-focus-item { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; border: 1px solid #f0e5d0; border-radius: 14px; padding: 10px 12px; background: #fffaf0; color: #4a3b2a; cursor: pointer; }
+.plan-focus-item:active { transform: scale(.99); }
+.plan-focus-item .pf-icon { font-size: 24px; flex: none; }
+.plan-focus-item .pf-main { flex: 1; min-width: 0; }
+.plan-focus-item .pf-main b, .plan-focus-item .pf-main small { display: block; }
+.plan-focus-item .pf-main b { font-size: 14px; }
+.plan-focus-item .pf-main small { color: #8d7b61; font-size: 12px; margin-top: 2px; }
+.plan-focus-item .pf-go { color: #a56a13; font-size: 12px; font-weight: 700; flex: none; }
+.plan-hint { color: #a09070; font-size: 12px; line-height: 1.5; margin-top: 10px; }
+.plan-row-focus { display: block; color: #b06a00; font-size: 11px; line-height: 1.4; margin-top: 4px; white-space: nowrap; }
 .report-summary { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .stat-box { flex: 1; min-width: 120px; background: #fff; border-radius: 18px; padding: 14px; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,.07); }
 .stat-box .num { font-size: 24px; font-weight: 800; color: #e8890c; }

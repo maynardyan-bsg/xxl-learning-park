@@ -82,7 +82,7 @@ let starLog = {};        // {'2026-12-10': 当天获得的星星数} 用于周�
 let daily = null;        // {date, tasks:[{id,prog,done}], subs:[]}
 let redeems = [];        // 兑换记录
 let levelSeen = 1;       // 已庆祝过的等级
-let EXTRA = {};          // 内容乐园进度 {phonoLetters, cvc, books, labs}
+let EXTRA = {};          // 当前孩子的内容乐园进度与学习计划
 let hanziLevel = 1;
 let reviewEntries = [];
 
@@ -121,6 +121,14 @@ function saveRedeems(){ try { localStorage.setItem(lsKey('redeems'), JSON.string
 function saveLevel(){ try { localStorage.setItem(lsKey('level'), String(levelSeen)); } catch(e){} }
 function saveExtra(){ try { localStorage.setItem(lsKey('extra'), JSON.stringify(EXTRA)); } catch(e){} }
 function extraArr(k){ if (!Array.isArray(EXTRA[k])) EXTRA[k] = []; return EXTRA[k]; }
+function recordStudyDay(){
+  const days = extraArr('studyDays');
+  const today = todayStr();
+  if (days.includes(today)) return;
+  days.push(today);
+  if (days.length > 84) days.splice(0, days.length - 84);
+  saveExtra();
+}
 function knownCharacterCount(){
   const known = new Set(extraArr('knownChars'));
   return CHAR_BANK.filter(entry => known.has(entry.c)).length;
@@ -411,19 +419,26 @@ const TASK_POOL = [
 ];
 function ensureDaily(){
   const t = todayStr();
-  if (daily && daily.date === t) return;
+  if (daily && daily.date === t){
+    if (!Number.isFinite(daily.answers)) daily.answers = 0;
+    return;
+  }
   const day = Math.max(0, Math.floor((Date.now() - startDate) / 86400000));
   const picks = [];
   const cands = [day % TASK_POOL.length, (day*3 + 1) % TASK_POOL.length, (day*5 + 2) % TASK_POOL.length];
   cands.forEach(i => { if (!picks.includes(i)) picks.push(i); });
   let k = 0;
   while (picks.length < 3){ if (!picks.includes(k)) picks.push(k); k++; }
-  daily = { date: t, tasks: picks.slice(0,3).map(i => ({ id: TASK_POOL[i].id, prog: 0, done: false })), subs: [] };
+  daily = { date: t, tasks: picks.slice(0,3).map(i => ({ id: TASK_POOL[i].id, prog: 0, done: false })), subs: [], answers:0 };
   saveDaily();
 }
 function dailyEvent(kind, sid){
   if (!P) return;
   ensureDaily();
+  if (kind === 'answer'){
+    daily.answers++;
+    recordStudyDay();
+  }
   daily.tasks.forEach(t => {
     if (t.done) return;
     const def = TASK_POOL.find(x => x.id === t.id);
@@ -1432,6 +1447,92 @@ const SUBJECT_META = [
   {id:'science', name:'科学', icon:'🔬', cls:'c-science', desc:'五感 · 生物 · 天气'}
 ];
 
+/* ================= 个性化推荐与学习计划 ================= */
+function getGameLearningStates(){
+  const pendingByGame = new Map();
+  reviewEntries.forEach(entry => {
+    if (entry.mastered) return;
+    const key = entry.subject + ':' + entry.game;
+    pendingByGame.set(key, (pendingByGame.get(key) || 0) + 1);
+  });
+  const states = [];
+  SUBJECT_META.forEach(subject => {
+    (GAMES[subject.id] || []).forEach(game => {
+      if (typeof game.gen !== 'function') return;
+      const score = stats[game.id] || {};
+      const attempts = Number.isFinite(score.a) ? Math.max(0, Math.floor(score.a)) : 0;
+      const correct = Number.isFinite(score.c) ? Math.max(0, Math.min(attempts, Math.floor(score.c))) : 0;
+      const accuracy = attempts ? correct / attempts : null;
+      const pending = pendingByGame.get(subject.id + ':' + game.id) || 0;
+      let priority = 10;
+      if (pending) priority = 120 + Math.min(pending, 10);
+      else if (attempts >= 3 && accuracy < .7) priority = 100 + (.7 - accuracy) * 50;
+      else if (!attempts) priority = 60;
+      else if (attempts < 3) priority = 50 - attempts;
+      else if (accuracy < .85) priority = 35 + (.85 - accuracy) * 30;
+      states.push({subject, game, attempts, accuracy, pending, priority, order:states.length});
+    });
+  });
+  if (!states.length) return states;
+  const offset = Math.floor(Date.now() / 86400000) % states.length;
+  return states.sort((a, b) => {
+    if (b.priority !== a.priority) return b.priority - a.priority;
+    const aOrder = (a.order - offset + states.length) % states.length;
+    const bOrder = (b.order - offset + states.length) % states.length;
+    return aOrder - bOrder;
+  });
+}
+function getLearningRecommendations(limit){
+  const maxItems = Number.isInteger(limit) && limit > 0 ? limit : 2;
+  const items = [];
+  const pendingCount = reviewEntries.filter(entry => !entry.mastered).length;
+  if (pendingCount){
+    items.push({
+      type:'review', icon:'📒', name:'错题与不认识的字',
+      reason:'有 '+pendingCount+' 项待复习'
+    });
+  }
+  getGameLearningStates().forEach(state => {
+    if (items.length >= maxItems) return;
+    if (pendingCount && state.pending) return;
+    let reason = '继续练习，积累熟悉度';
+    if (state.pending) reason = '这关有 '+state.pending+' 项待复习';
+    else if (state.attempts >= 3 && state.accuracy < .7){
+      reason = '最近正确率 '+Math.round(state.accuracy * 100)+'%，建议再练一练';
+    } else if (!state.attempts) reason = '还没练过，先试一题';
+    else if (state.accuracy >= .85) reason = '掌握得不错，继续保持';
+    items.push({
+      type:'game', sid:state.subject.id, gid:state.game.id, game:state.game,
+      icon:state.game.icon, name:state.game.name,
+      subject:state.subject.name, sub:state.game.sub, reason
+    });
+  });
+  return items;
+}
+function getStudyPlanSettings(){
+  const saved = EXTRA.studyPlan && typeof EXTRA.studyPlan === 'object' ? EXTRA.studyPlan : {};
+  const daysPerWeek = [3,5,7].includes(Number(saved.daysPerWeek)) ? Number(saved.daysPerWeek) : 5;
+  const minutesPerDay = [10,15].includes(Number(saved.minutesPerDay)) ? Number(saved.minutesPerDay) : 10;
+  return {daysPerWeek, minutesPerDay};
+}
+function setStudyPlanPreference(key, value){
+  const choices = {daysPerWeek:[3,5,7], minutesPerDay:[10,15]};
+  const allowed = Object.prototype.hasOwnProperty.call(choices, key) ? choices[key] : null;
+  const selected = Number(value);
+  if (!allowed || !allowed.includes(selected)) throw new Error('Unsupported study plan preference: ' + key);
+  EXTRA.studyPlan = {...getStudyPlanSettings(), [key]:selected};
+  saveExtra();
+  renderPlan();
+}
+function studyDaysThisWeek(){
+  const today = new Date();
+  const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const start = todayStr(monday);
+  const end = todayStr();
+  return extraArr('studyDays').filter(date => typeof date === 'string' && date >= start && date <= end).length;
+}
+
 /* ================= 错题与复习 ================= */
 let reviewsAvailable = true;
 let reviewFilter = 'pending';
@@ -1681,15 +1782,6 @@ function selectProfile(pid){
 }
 
 /* ================= 首页 ================= */
-function todaysGames(){
-  const all = [];
-  SUBJECT_META.forEach(m => GAMES[m.id].forEach(g => all.push({sid:m.id, g:g})));
-  const day = Math.max(0, Math.floor((Date.now() - startDate) / 86400000));
-  const i1 = day % all.length;
-  let i2 = (day * 7 + 3) % all.length;
-  if (i2 === i1) i2 = (i2 + 1) % all.length;
-  return [all[i1], all[i2]];
-}
 function renderHome(){
   $('#helloName').textContent = P.name;
   $('#homeChips').innerHTML =
@@ -1698,12 +1790,13 @@ function renderHome(){
   renderLevelCard();
   renderTasks();
   renderBoard();
-  const recs = todaysGames();
+  const recs = getLearningRecommendations(2);
   $('#recRow').innerHTML = recs.map(r =>
-    '<button class="rec-card" onclick="openGame(\''+r.sid+'\',\''+r.g.id+'\')">'
-    + '<span class="r-icon">'+r.g.icon+'</span>'
-    + '<span><span class="r-name">'+r.g.name+'</span>'
-    + '<span class="r-sub">'+SUBJECT_META.find(m=>m.id===r.sid).name+' · '+r.g.sub+'</span></span></button>'
+    '<button class="rec-card" onclick="'+(r.type === 'review' ? 'openReview()' : 'openGame(\''+r.sid+'\',\''+r.gid+'\')')+'">'
+    + '<span class="r-icon">'+r.icon+'</span>'
+    + '<span class="r-info"><span class="r-name">'+escapeText(r.name)+'</span>'
+    + '<span class="r-sub">'+(r.type === 'review' ? '错题复习' : escapeText(r.subject+' · '+r.sub))+'</span>'
+    + '<span class="r-reason">'+escapeText(r.reason)+'</span></span></button>'
   ).join('');
   $('#subjectGrid').innerHTML = SUBJECT_META.map(m => {
     const n = GAMES[m.id].length;
@@ -1959,11 +2052,39 @@ const WEEKS = [
 ];
 function renderPlan(){
   const weekNum = Math.min(12, Math.floor((Date.now() - startDate) / (7*86400000)) + 1);
+  const settings = getStudyPlanSettings();
+  ensureDaily();
+  const todayAnswers = Number.isFinite(daily.answers) ? Math.max(0, Math.floor(daily.answers)) : 0;
+  const daysStudied = Math.min(studyDaysThisWeek(), settings.daysPerWeek);
+  const recommendations = getLearningRecommendations(3);
+  const gameFocus = recommendations.filter(item => item.type === 'game').slice(0,2);
+  const focusBySubject = new Map(gameFocus.map(item => [item.sid, item]));
+
+  $('#planOwner').textContent = P.name + '的专属学习计划';
+  $('#planDaysPerWeek').value = String(settings.daysPerWeek);
+  $('#planMinutesPerDay').value = String(settings.minutesPerDay);
   $('#planWeek').textContent = weekNum;
-  $('#planBody').innerHTML = WEEKS.map((w, i) =>
-    '<tr class="'+(i+1===weekNum?'now':'')+'"><td>第 '+(i+1)+' 周</td>'
-    + '<td>📖 '+w[0]+'</td><td>🔢 '+w[1]+'</td><td>🔤 '+w[2]+'</td><td>🔬 '+w[3]+'</td></tr>'
-  ).join('');
+  $('#planProgress').textContent = '本周已学习 '+daysStudied+'/'+settings.daysPerWeek
+    +' 天 · 今天答对 '+Math.min(todayAnswers,5)+'/5 题 · 建议每次 '+settings.minutesPerDay+' 分钟';
+  $('#planFocus').innerHTML = recommendations.map(item => {
+    const action = item.type === 'review'
+      ? 'openReview()' : 'openGame(\''+item.sid+'\',\''+item.gid+'\')';
+    const detail = item.type === 'review' ? item.reason : item.subject+' · '+item.reason;
+    return '<button class="plan-focus-item" onclick="'+action+'">'
+      + '<span class="pf-icon">'+item.icon+'</span>'
+      + '<span class="pf-main"><b>'+escapeText(item.name)+'</b><small>'+escapeText(detail)+'</small></span>'
+      + '<span class="pf-go">开始 →</span></button>';
+  }).join('');
+  $('#planBody').innerHTML = WEEKS.map((week, i) => {
+    const current = i + 1 === weekNum;
+    const cells = SUBJECT_META.map((subject, index) => {
+      const focus = current && focusBySubject.get(subject.id);
+      return '<td>'+escapeText(week[index])
+        +(focus ? '<small class="plan-row-focus">加练：'+escapeText(focus.game.name)+'</small>' : '')
+        +'</td>';
+    }).join('');
+    return '<tr class="'+(current ? 'now' : '')+'"><td>第 '+(i+1)+' 周</td>'+cells+'</tr>';
+  }).join('');
 }
 
 /* ================= 家长报告 ================= */
