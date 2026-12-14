@@ -1,0 +1,50 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.join(__dirname, '..');
+const context = vm.createContext({window: {}});
+for (const file of [
+  'hanzi-bank.js', 'hanzi-curriculum.js', 'hanzi-words.js',
+  'hanzi-words-curated.js', 'hanzi-learning.js', 'pinyin-course.js'
+]){
+  vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context);
+}
+
+test('hanzi theme lessons use active characters with pronunciation and word examples', () => {
+  const active = new Set(context.window.CHAR_BANK.map(entry => entry.c));
+  const entries = new Map(context.window.CHAR_BANK.map(entry => [entry.c, entry]));
+  const words = context.window.HANZI_WORDS;
+  for (const group of context.window.HANZI_LEARNING_GROUPS){
+    assert.ok(group.characters.length > 0, `empty group ${group.id}`);
+    for (const character of group.characters){
+      assert.ok(active.has(character), `inactive character ${character} in ${group.id}`);
+      assert.ok(entries.get(character).py, `missing pronunciation for ${character}`);
+      assert.ok(Array.isArray(words[character]) && words[character].length, `missing examples for ${character}`);
+    }
+  }
+  for (const character of Object.keys(context.window.HANZI_CHARACTER_CLUES)){
+    assert.ok(active.has(character), `clue for inactive character ${character}`);
+  }
+});
+
+test('pinyin course covers the full sound progression and valid quiz answers', () => {
+  const units = context.window.PINYIN_COURSE;
+  assert.deepEqual(Array.from(units, unit => unit.id), [
+    'initials','finals','tones','whole','two-spelling','three-spelling'
+  ]);
+  assert.equal(units[0].cards.length, 23);
+  assert.equal(units[1].cards.length, 24);
+  assert.equal(units[2].cards.length, 4);
+  assert.equal(units[3].cards.length, 16);
+  for (const unit of units){
+    assert.ok(unit.cards.every(card => card.symbol && card.sound && card.note), `incomplete card in ${unit.id}`);
+    assert.ok(unit.quiz.length >= 2, `missing practice quiz in ${unit.id}`);
+    for (const question of unit.quiz){
+      assert.ok(question.options.includes(question.answer), `invalid answer in ${unit.id}`);
+      assert.ok(question.hint, `missing hint in ${unit.id}`);
+    }
+  }
+});

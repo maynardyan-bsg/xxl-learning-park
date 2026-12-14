@@ -123,6 +123,7 @@
       </label>
     </div>
     <p class="plan-progress" id="planProgress"></p>
+    <p class="plan-time-progress" id="planTimeProgress"></p>
     <div class="plan-focus-heading">🎯 按掌握情况推荐</div>
     <div class="plan-focus-list" id="planFocus"></div>
     <p class="plan-hint">答对至少 1 题计为学习 1 天；计划按当前孩子账号分别保存。</p>
@@ -258,6 +259,26 @@
   </p>
 </section>
 
+<!-- ================= 汉字主题课 ================= -->
+<section class="screen" id="scr-hanzi-class">
+  <div class="topbar">
+    <button class="back-btn" onclick="openHub()">← 内容乐园</button>
+    <span class="page-title">🀄 汉字主题课</span>
+  </div>
+  <div id="hanziClassHome"></div>
+  <div id="hanziClassLesson" style="display:none;"></div>
+</section>
+
+<!-- ================= 拼音系统课 ================= -->
+<section class="screen" id="scr-pinyin-course">
+  <div class="topbar">
+    <button class="back-btn" onclick="openHub()">← 内容乐园</button>
+    <span class="page-title">🔠 拼音系统课</span>
+  </div>
+  <div id="pinyinCourseHome"></div>
+  <div id="pinyinCourseLesson" style="display:none;"></div>
+</section>
+
 <!-- 自然拼读 -->
 <section class="screen" id="scr-phonics">
   <div class="topbar">
@@ -355,6 +376,20 @@
   </div>
 </div>
 
+<div class="study-break-overlay" id="studyBreakOverlay" hidden>
+  <section class="study-break-card" role="dialog" aria-modal="true" aria-labelledby="studyBreakTitle">
+    <div class="study-break-icon">🌿</div>
+    <h2 id="studyBreakTitle">学习 15 分钟啦，休息一下吧！</h2>
+    <p id="studyBreakMessage">看看远处、喝口水，建议休息 5 分钟。</p>
+    <div class="study-break-countdown" id="studyBreakCountdown" aria-live="polite" hidden></div>
+    <div class="study-break-actions">
+      <button class="study-break-primary" id="studyBreakStart" type="button">休息 5 分钟</button>
+      <button class="study-break-secondary" id="studyBreakLater" type="button">稍后提醒</button>
+      <button class="study-break-secondary" id="studyBreakContinue" type="button" hidden>现在继续学习</button>
+    </div>
+  </section>
+</div>
+
 <div class="feedback" id="feedback"></div>
 <div class="toast" id="toast"></div>
 <div id="confetti"></div>
@@ -369,6 +404,8 @@
 <script src="hanzi-curriculum.js"></script>
 <script src="hanzi-words.js"></script>
 <script src="hanzi-words-curated.js"></script>
+<script src="hanzi-learning.js"></script>
+<script src="pinyin-course.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
