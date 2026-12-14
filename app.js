@@ -1741,6 +1741,51 @@ function startGame(sid, gid){
 
 /* ================= 出题引擎 ================= */
 let currentQ = null;
+function showCharacterWordExamples(character, onContinue){
+  const examples = window.HANZI_WORDS && Array.isArray(window.HANZI_WORDS[character])
+    ? window.HANZI_WORDS[character] : [];
+  const panel = document.createElement('section');
+  panel.className = 'character-word-examples';
+  panel.setAttribute('aria-live', 'polite');
+
+  const title = document.createElement('h2');
+  title.className = 'character-word-title';
+  title.textContent = '组词示例';
+  panel.appendChild(title);
+
+  const words = document.createElement('div');
+  words.className = 'character-word-list';
+  examples.forEach(word => {
+    const example = document.createElement('span');
+    example.className = 'character-word-example';
+    Array.from(word).forEach(glyph => {
+      if (glyph === character){
+        const highlighted = document.createElement('strong');
+        highlighted.className = 'character-word-highlight';
+        highlighted.textContent = glyph;
+        example.appendChild(highlighted);
+      } else {
+        example.appendChild(document.createTextNode(glyph));
+      }
+    });
+    words.appendChild(example);
+  });
+  if (!examples.length){
+    words.textContent = '暂时没有组词示例';
+  }
+  panel.appendChild(words);
+
+  const next = document.createElement('button');
+  next.className = 'les-btn primary character-word-continue';
+  next.textContent = reviewSession ? '返回复习本' : '继续认下一个字 ➜';
+  next.onclick = () => {
+    next.disabled = true;
+    onContinue();
+  };
+  panel.appendChild(next);
+  $('#q-box').appendChild(panel);
+  panel.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
 function renderQuestion(savedQuestion){
   if (nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
   const g = reviewGame(CUR.subject, CUR.game);
@@ -1789,8 +1834,10 @@ function renderQuestion(savedQuestion){
           recordWrong(CUR.subject, CUR.game, q, '还不认识');
           showFeedback(false, '没关系，下次再认识这个字');
         }
-        if (reviewSession) finishReview(recognized);
-        else nextTimer = setTimeout(renderQuestion, 1400);
+        showCharacterWordExamples(q.knownChar, () => {
+          if (reviewSession) finishReview(recognized);
+          else renderQuestion();
+        });
       };
     });
   }

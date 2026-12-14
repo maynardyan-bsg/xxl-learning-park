@@ -162,6 +162,19 @@ header {
 .recognition-action:disabled { opacity: .6; cursor: default; }
 .recognition-action.known { background: #e8f7ec; border-color: #b7e5c1; color: #1d7a3c; }
 .recognition-action.unknown { background: #fff7e8; border-color: #f1dfb8; color: #8a6a30; }
+.character-word-examples {
+  margin: 20px auto 0; padding: 18px; max-width: 560px; border-radius: 20px;
+  background: #fff8e9; border: 2px solid #f5dfb1;
+}
+.character-word-title { font-size: 17px; font-weight: 800; color: #76521b; margin-bottom: 12px; }
+.character-word-list { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.character-word-example {
+  display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 14px;
+  background: #fff; color: #4a3b2a; font-size: 24px; font-weight: 800;
+  box-shadow: 0 2px 6px rgba(0,0,0,.06);
+}
+.character-word-highlight { color: #d0483e; background: #ffe2d9; border-radius: 5px; }
+.character-word-continue { margin-top: 16px; }
 .pinyin { font-size: 23px; color: #d0483e; font-weight: 700; }
 .emoji-row { font-size: 42px; letter-spacing: 5px; margin: 6px 0; }
 .story-scene { max-width: 620px; margin: 0 auto 20px; padding: 8px 0; }
