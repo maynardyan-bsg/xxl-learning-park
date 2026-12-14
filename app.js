@@ -334,6 +334,8 @@ function levelInfo(total){
   for (let i=0;i<LEVELS.length;i++){
     if (total >= LEVELS[i].need){ cur = LEVELS[i]; next = LEVELS[i+1] || null; }
   }
+  const seen = LEVELS[levelSeen - 1];
+  if (seen && seen.lv > cur.lv){ cur = seen; next = LEVELS[seen.lv] || null; }
   return { cur, next };
 }
 function checkLevelUp(){
@@ -363,8 +365,9 @@ function closeLevel(){
 })();
 function renderLevelCard(){
   const info = levelInfo(totalStars());
+  const progressStars = Math.max(totalStars(), info.cur.need);
   const pct = info.next
-    ? Math.min(100, Math.round((totalStars() - info.cur.need) / (info.next.need - info.cur.need) * 100))
+    ? Math.min(100, Math.round((progressStars - info.cur.need) / (info.next.need - info.cur.need) * 100))
     : 100;
   const weekly = scoreSince(P.id, weekStartStr(0), '9999-12-31');
   $('#levelCard').innerHTML =
@@ -373,7 +376,7 @@ function renderLevelCard(){
     + '<div class="lv-title">Lv.'+info.cur.lv+' <b>'+info.cur.title+'</b></div>'
     + '<div class="lv-bar"><i style="width:'+pct+'%"></i></div>'
     + '<div class="lv-sub">' + (info.next
-        ? '距离 Lv.'+info.next.lv+' '+info.next.title+' 还差 '+(info.next.need - totalStars())+' ⭐'
+      ? '距离 Lv.'+info.next.lv+' '+info.next.title+' 还差 '+(info.next.need - progressStars)+' ⭐'
         : '已是最高等级！') + '</div></div>'
     + '<div class="lv-week">本周<b>'+weekly+'⭐</b></div>';
 }
