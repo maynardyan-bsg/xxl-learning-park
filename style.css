@@ -156,6 +156,14 @@ header {
 .big-emoji { font-size: 88px; line-height: 1.2; margin-bottom: 8px; }
 .hanzi-prompt { font-size: 100px; font-weight: 900; line-height: 1.25; color: #4a3b2a; margin: 16px 0 24px; }
 .similar-hanzi { margin: -8px 0 20px; color: #8d7b61; font-size: 16px; font-weight: 700; }
+.hanzi-levels { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 0 auto 16px; }
+.hanzi-level {
+  border: 2px solid #e8dfd0; border-radius: 999px; padding: 8px 14px; background: #fff;
+  color: #786b58; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.hanzi-level:disabled { opacity: .6; cursor: default; }
+.hanzi-level.active { border-color: #efb44b; background: #fff5dd; color: #76521b; }
+.hanzi-level-note { flex-basis: 100%; color: #8d7b61; font-size: 12px; }
 .recognition-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin: 0 auto 8px; }
 .recognition-action { min-width: 138px; border: 2px solid transparent; border-radius: 14px; padding: 12px 20px; font: inherit; font-size: 18px; font-weight: 800; cursor: pointer; transition: transform .15s, opacity .15s; }
 .recognition-action:active { transform: scale(.96); }
@@ -169,10 +177,11 @@ header {
 .character-word-title { font-size: 17px; font-weight: 800; color: #76521b; margin-bottom: 12px; }
 .character-word-list { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
 .character-word-example {
-  display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 14px;
+  display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 14px; border-radius: 14px;
   background: #fff; color: #4a3b2a; font-size: 24px; font-weight: 800;
   box-shadow: 0 2px 6px rgba(0,0,0,.06);
 }
+.character-word-reading { color: #8d7b61; font-size: 12px; font-weight: 600; }
 .character-word-highlight { color: #d0483e; background: #ffe2d9; border-radius: 5px; }
 .character-word-continue { margin-top: 16px; }
 .pinyin { font-size: 23px; color: #d0483e; font-weight: 700; }
@@ -307,7 +316,7 @@ footer b { color: #7a6a50; }
 .bot-bubble { animation: popIn .3s both; }
 .speak-progress span.cur { animation: dotPulse 1s infinite; }
 @keyframes dotPulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.5);} }
-@media (max-width:560px){ .recognition-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .recognition-action { min-width:0; padding:12px 10px; } }
+@media (max-width:560px){ .hanzi-levels { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .hanzi-level { padding:8px 6px; font-size:12px; } .hanzi-level-note { grid-column:1/-1; } .recognition-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .recognition-action { min-width:0; padding:12px 10px; } }
 
 /* 首页小标签 */
 .chip-row { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:10px; }

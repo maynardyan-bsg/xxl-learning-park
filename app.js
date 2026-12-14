@@ -83,6 +83,7 @@ let daily = null;        // {date, tasks:[{id,prog,done}], subs:[]}
 let redeems = [];        // 兑换记录
 let levelSeen = 1;       // 已庆祝过的等级
 let EXTRA = {};          // 内容乐园进度 {phonoLetters, cvc, books, labs}
+let hanziLevel = 1;
 let reviewEntries = [];
 
 function lsKey(suffix){ return 'xxl4-' + P.id + '-' + suffix; }
@@ -98,6 +99,7 @@ function loadProfile(pid){
   try { redeems = JSON.parse(localStorage.getItem(lsKey('redeems')) || '[]') || []; } catch(e){ redeems = []; }
   try { levelSeen = Number(localStorage.getItem(lsKey('level')) || 1) || 1; } catch(e){ levelSeen = 1; }
   try { EXTRA = JSON.parse(localStorage.getItem(lsKey('extra')) || '{}') || {}; } catch(e){ EXTRA = {}; }
+  hanziLevel = EXTRA.hanziLevel === 2 && CHAR_BANK_BY_LEVEL[2].length ? 2 : 1;
   loadReviews();
   let sd = null;
   try { sd = localStorage.getItem(lsKey('start')); } catch(e){}
@@ -119,7 +121,20 @@ function saveRedeems(){ try { localStorage.setItem(lsKey('redeems'), JSON.string
 function saveLevel(){ try { localStorage.setItem(lsKey('level'), String(levelSeen)); } catch(e){} }
 function saveExtra(){ try { localStorage.setItem(lsKey('extra'), JSON.stringify(EXTRA)); } catch(e){} }
 function extraArr(k){ if (!Array.isArray(EXTRA[k])) EXTRA[k] = []; return EXTRA[k]; }
-function knownCharacterCount(){ return extraArr('knownChars').length; }
+function knownCharacterCount(){
+  const known = new Set(extraArr('knownChars'));
+  return CHAR_BANK.filter(entry => known.has(entry.c)).length;
+}
+function setHanziLevel(level){
+  if (level !== 1 && level !== 2) throw new Error('Unsupported hanzi level: ' + level);
+  if (!CHAR_BANK_BY_LEVEL[level].length){
+    throw new Error('No hanzi characters configured for level ' + level);
+  }
+  hanziLevel = level;
+  EXTRA.hanziLevel = level;
+  saveExtra();
+  renderQuestion();
+}
 function markCharacterKnown(character){
   const known = extraArr('knownChars');
   if (!known.includes(character)){
@@ -1187,7 +1202,9 @@ SIMILAR_CHAR_PAIRS.forEach(([first, second]) => {
 const GAMES = {
   chinese: [
     {id:'py', name:'汉字认读', icon:'🔤', sub:'家长判断是否认识', gen(){
-      const t = CHAR_BANK[Math.floor(Math.random()*CHAR_BANK.length)];
+      const pool = CHAR_BANK_BY_LEVEL[hanziLevel];
+      if (!pool.length) throw new Error('No hanzi characters configured for level ' + hanziLevel);
+      const t = pool[Math.floor(Math.random()*pool.length)];
       const similar = SIMILAR_CHARACTERS[t.c] || [];
       return { prompt:'请家长判断孩子是否认识这个字', parentJudgment:true,
         display:'<div class="hanzi-prompt">'+t.c+'</div>'
@@ -1742,7 +1759,8 @@ function startGame(sid, gid){
 /* ================= 出题引擎 ================= */
 let currentQ = null;
 function showCharacterWordExamples(character, onContinue){
-  const examples = window.HANZI_WORDS && Array.isArray(window.HANZI_WORDS[character])
+  const isCurrentCharacter = CHAR_BANK.some(entry => entry.c === character);
+  const examples = isCurrentCharacter && window.HANZI_WORDS && Array.isArray(window.HANZI_WORDS[character])
     ? window.HANZI_WORDS[character] : [];
   const panel = document.createElement('section');
   panel.className = 'character-word-examples';
@@ -1758,20 +1776,32 @@ function showCharacterWordExamples(character, onContinue){
   examples.forEach(word => {
     const example = document.createElement('span');
     example.className = 'character-word-example';
+    const wordText = document.createElement('span');
+    wordText.className = 'character-word-text';
     Array.from(word).forEach(glyph => {
       if (glyph === character){
         const highlighted = document.createElement('strong');
         highlighted.className = 'character-word-highlight';
         highlighted.textContent = glyph;
-        example.appendChild(highlighted);
+        wordText.appendChild(highlighted);
       } else {
-        example.appendChild(document.createTextNode(glyph));
+        wordText.appendChild(document.createTextNode(glyph));
       }
     });
+    example.appendChild(wordText);
+    const reading = window.HANZI_WORD_READINGS
+      && window.HANZI_WORD_READINGS[character]
+      && window.HANZI_WORD_READINGS[character][word];
+    if (reading){
+      const pronunciation = document.createElement('small');
+      pronunciation.className = 'character-word-reading';
+      pronunciation.textContent = reading;
+      example.appendChild(pronunciation);
+    }
     words.appendChild(example);
   });
   if (!examples.length){
-    words.textContent = '暂时没有组词示例';
+    words.textContent = isCurrentCharacter ? '暂时没有组词示例' : '这条旧记录仍会保留，但这个字已不在当前人教版练习范围内。';
   }
   panel.appendChild(words);
 
@@ -1795,6 +1825,15 @@ function renderQuestion(savedQuestion){
   let html = '<div class="prompt">'
     + (q.speech ? '<button class="speak-btn" id="sp-btn">🔊</button>' : '')
     + '<span>'+escapeText(q.prompt)+'</span></div>';
+  if (q.parentJudgment && !reviewSession && CHAR_BANK_BY_LEVEL[2].length){
+    const foundationCount = CHAR_BANK_BY_LEVEL[1].length;
+    const extensionCount = CHAR_BANK_BY_LEVEL[2].length;
+    html += '<div class="hanzi-levels" role="group" aria-label="选择识字难度">'
+      + '<button class="hanzi-level'+(hanziLevel === 1 ? ' active' : '')+'" data-hanzi-level="1" aria-pressed="'+(hanziLevel === 1)+'">常用基础 · '+foundationCount+'字</button>'
+      + '<button class="hanzi-level'+(hanziLevel === 2 ? ' active' : '')+'" data-hanzi-level="2" aria-pressed="'+(hanziLevel === 2)+'">进阶拓展 · '+extensionCount+'字</button>'
+      + '<div class="hanzi-level-note">进阶包含一年级拓展字和精选二年级字</div>'
+      + '</div>';
+  }
   html += '<div class="display">'+(reviewSession ? safeQuestionDisplay(q.display) : q.display)+'</div>';
   if (q.keypad){
     html += '<div class="keypad'+(q.options.length > 15 ? ' wide' : '')+'">'
@@ -1813,12 +1852,16 @@ function renderQuestion(savedQuestion){
       + '</div>';
   }
   box.innerHTML = html;
+  box.querySelectorAll('[data-hanzi-level]').forEach(button => {
+    button.onclick = () => setHanziLevel(Number(button.dataset.hanziLevel));
+  });
   if (q.parentJudgment){
     box.querySelectorAll('.recognition-action').forEach(button => {
       button.onclick = () => {
         const recognized = button.dataset.recognized === 'true';
         track(CUR.game, recognized);
         box.querySelectorAll('.recognition-action').forEach(action => action.disabled = true);
+        box.querySelectorAll('[data-hanzi-level]').forEach(action => action.disabled = true);
         if (recognized){
           markCharacterKnown(q.knownChar);
           if (reviewSession){
