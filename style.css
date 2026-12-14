@@ -216,6 +216,7 @@ header {
 .feedback.good { color: #1d9a4b; }
 .feedback.bad { color: #d0483e; }
 .feedback .fb-emoji { font-size: 52px; display: block; margin-bottom: 8px; }
+.feedback .fb-progress { display: block; margin-top: 8px; font-size: 14px; color: #a09070; }
 #confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 40; }
 .confetti-star { position: absolute; top: -40px; font-size: 28px; animation: fall 1.1s ease-in forwards; }
 @keyframes fall { to { transform: translateY(110vh) rotate(360deg); opacity: 0; } }

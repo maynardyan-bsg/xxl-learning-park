@@ -117,6 +117,14 @@ function saveRedeems(){ try { localStorage.setItem(lsKey('redeems'), JSON.string
 function saveLevel(){ try { localStorage.setItem(lsKey('level'), String(levelSeen)); } catch(e){} }
 function saveExtra(){ try { localStorage.setItem(lsKey('extra'), JSON.stringify(EXTRA)); } catch(e){} }
 function extraArr(k){ if (!Array.isArray(EXTRA[k])) EXTRA[k] = []; return EXTRA[k]; }
+function knownCharacterCount(){ return extraArr('knownChars').length; }
+function markCharacterKnown(character){
+  const known = extraArr('knownChars');
+  if (!known.includes(character)){
+    known.push(character);
+    saveExtra();
+  }
+}
 function profileTotalStars(p){
   try {
     const s = JSON.parse(localStorage.getItem('xxl4-' + p.id + '-stars') || '{}') || {};
@@ -128,6 +136,7 @@ function totalStars(){ return Object.values(stars).reduce((a,b)=>a+b, 0); }
 function subjectStars(sid){ return GAMES[sid].reduce((a,g)=>a+gameStars(g.id), 0); }
 function updateHUD(){
   $('#starCount').textContent = totalStars();
+  $('#gameStarCount').textContent = gameStars(CUR.game);
   const chip = $('#profileChip');
   if (chip && P) chip.innerHTML = '<img class="chip-avatar" src="'+P.img+'" alt="">'+P.name;
 }
@@ -310,15 +319,15 @@ function renderBadges(){
 /* ================= 等级体系 ================= */
 const LEVELS = [
   {lv:1,  need:0,   title:'见习生'},
-  {lv:2,  need:10,  title:'小萌新'},
-  {lv:3,  need:25,  title:'小学者'},
-  {lv:4,  need:45,  title:'学习之星'},
-  {lv:5,  need:70,  title:'小达人'},
-  {lv:6,  need:100, title:'智慧星'},
-  {lv:7,  need:140, title:'小学霸'},
-  {lv:8,  need:190, title:'乐园之星'},
-  {lv:9,  need:250, title:'超级学霸'},
-  {lv:10, need:320, title:'乐园传奇'}
+  {lv:2,  need:20,  title:'小萌新'},
+  {lv:3,  need:50,  title:'小学者'},
+  {lv:4,  need:90,  title:'学习之星'},
+  {lv:5,  need:140, title:'小达人'},
+  {lv:6,  need:200, title:'智慧星'},
+  {lv:7,  need:280, title:'小学霸'},
+  {lv:8,  need:380, title:'乐园之星'},
+  {lv:9,  need:500, title:'超级学霸'},
+  {lv:10, need:650, title:'乐园传奇'}
 ];
 function levelInfo(total){
   let cur = LEVELS[0], next = null;
@@ -411,7 +420,7 @@ function dailyEvent(kind, sid){
       t.prog += inc;
       if (t.prog >= def.target){
         t.done = true;
-        grantReward(5, null, '任务完成「' + def.name + '」');
+        grantReward(2, null, '任务完成「' + def.name + '」');
       }
     }
   });
@@ -428,7 +437,7 @@ function renderTasks(){
       + '<span class="t-icon">'+def.icon+'</span>'
       + '<span class="t-main"><span class="t-name">'+def.name+'</span>'
       + '<span class="t-bar"><i style="width:'+pct+'%"></i></span>'
-      + '<span class="t-prog">'+Math.min(t.prog, def.target)+'/'+def.target+' · 奖励 +5⭐</span></span>'
+      + '<span class="t-prog">'+Math.min(t.prog, def.target)+'/'+def.target+' · 奖励 +2⭐</span></span>'
       + '<span class="t-check">'+(t.done ? '✅' : '⬜')+'</span></div>';
   }).join('');
 }
@@ -532,7 +541,7 @@ function openHub(){ renderHub(); showScreen('hub'); }
 function renderHub(){
   $('#hubGrid').innerHTML = [
     {icon:'🔤', name:'自然拼读', sub:'字母音 → CVC → 小绘本', prog:'已学 '+extraArr('phonoLetters').length+'/26 个字母音', fn:"openPhonics()"},
-    {icon:'🀄', name:'拼音专项', sub:'四声调 · 整体认读', prog:'语文关卡里练习', fn:"openSubject('chinese')"},
+    {icon:'🀄', name:'拼音与识字', sub:'四声调 · 拼音识字 · 整体认读', prog:'已认识 '+knownCharacterCount()+'/'+CHAR_BANK.length+' 个字', fn:"openSubject('chinese')"},
     {icon:'🧮', name:'数学小课堂', sub:'凑十法 · 破十法动画', prog:'动画讲解 + 小练习', fn:"openLessonHome()"},
     {icon:'📖', name:'绘本跟读', sub:'听一听 · 我来读', prog:'已读完 '+extraArr('books').length+' 本', fn:"openBooks()"},
     {icon:'🔬', name:'科学实验', sub:'在家能做的小实验', prog:'已完成 '+extraArr('labs').length+'/6 个', fn:"openLab()"}
@@ -1018,7 +1027,11 @@ const CHAR_BANK = [
   {e:'🚗', c:'车', py:'chē'}, {e:'🐦', c:'鸟', py:'niǎo'}, {e:'🐟', c:'鱼', py:'yú'},
   {e:'🌸', c:'花', py:'huā'}, {e:'🚪', c:'门', py:'mén'}, {e:'✋', c:'手', py:'shǒu'},
   {e:'👄', c:'口', py:'kǒu'}, {e:'👁️', c:'目', py:'mù'}, {e:'👂', c:'耳', py:'ěr'},
-  {e:'🐢', c:'龟', py:'guī'}, {e:'⛈️', c:'雨', py:'yǔ'}
+  {e:'🐢', c:'龟', py:'guī'}, {e:'⛈️', c:'雨', py:'yǔ'},
+  {e:'👨', c:'人', py:'rén'}, {e:'👧', c:'女', py:'nǚ'}, {e:'👶', c:'子', py:'zǐ'},
+  {e:'📖', c:'书', py:'shū'}, {e:'🌾', c:'田', py:'tián'}, {e:'☁️', c:'云', py:'yún'},
+  {e:'🏠', c:'家', py:'jiā'}, {e:'🌲', c:'林', py:'lín'}, {e:'🌳🌳', c:'森', py:'sēn'},
+  {e:'🐈', c:'猫', py:'māo'}, {e:'🐕', c:'狗', py:'gǒu'}, {e:'🌱', c:'草', py:'cǎo'}
 ];
 const SENT_BANK = [
   {s:'小鸟在___飞。', o:['天上','水里','地下'], a:0},
@@ -1160,11 +1173,20 @@ const GAMES = {
         display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:58px;font-weight:800;">'+t.c+'</div>',
         options:shuffle([{label:t.py, ok:true}, ...wrong.map(p=>({label:p, ok:false}))]) };
     }},
+    {id:'hanzi', name:'拼音识字', icon:'🔤', sub:'看拼音认汉字', gen(){
+      const t = CHAR_BANK[Math.floor(Math.random()*CHAR_BANK.length)];
+      const wrong = pick(CHAR_BANK, 3, [t]).map(x => x.c);
+      return { prompt:'读拼音，选出对应的汉字', speech:t.py+'，选出对应的汉字',
+        display:'<div class="big-emoji">'+t.e+'</div><div class="pinyin">'+t.py+'</div>',
+        knownChar:t.c,
+        options:shuffle([{label:t.c, ok:true}, ...wrong.map(c=>({label:c, ok:false}))]) };
+    }},
     {id:'char', name:'认一认', icon:'🔤', sub:'看图选汉字', gen(){
       const t = CHAR_BANK[Math.floor(Math.random()*CHAR_BANK.length)];
       const wrong = pick(CHAR_BANK, 3, [t]).map(x => x.c);
       return { prompt:'这个字是哪个？', speech:t.py+'，这个字是哪个？',
         display:'<div class="big-emoji">'+t.e+'</div><div class="pinyin">'+t.py+'</div>',
+        knownChar:t.c,
         options:shuffle([{label:t.c, ok:true}, ...wrong.map(p=>({label:p, ok:false}))]) };
     }},
     {id:'sent', name:'读句子', icon:'📖', sub:'选词填空', gen(){
@@ -1208,17 +1230,26 @@ const GAMES = {
     }}
   ],
   math: [
-    {id:'count', name:'数一数', icon:'🔢', sub:'点数 1–10', gen(){
-      const n = 1 + Math.floor(Math.random()*9);
-      const f = ['🍎','🍌','🍓','🍊','🍇'][Math.floor(Math.random()*5)];
-      const set = new Set([n]);
-      while (set.size < 3){
-        const v = Math.max(1, Math.min(10, n + (Math.random()<.5?1:-1)*(1+Math.floor(Math.random()*2))));
-        set.add(v);
+    {id:'word', name:'生活应用题', icon:'🛒', sub:'读题解决 20 以内问题', gen(){
+      const add = Math.random() < .5;
+      const a = add ? 3 + Math.floor(Math.random()*8) : 11 + Math.floor(Math.random()*9);
+      const b = add
+        ? 2 + Math.floor(Math.random()*Math.min(20-a, 8))
+        : 2 + Math.floor(Math.random()*(a-2));
+      const answer = add ? a+b : a-b;
+      const item = ['苹果','气球','贴纸','积木'][Math.floor(Math.random()*4)];
+      const emoji = ['🍎','🎈','⭐','🧱'][Math.floor(Math.random()*4)];
+      const story = add
+        ? '小明有 '+a+' 个'+item+'，又得到 '+b+' 个，现在一共有多少个？'
+        : '盒子里有 '+a+' 个'+item+'，拿走 '+b+' 个，还剩多少个？';
+      const values = new Set([answer]);
+      while (values.size < 4){
+        const offset = 1 + Math.floor(Math.random()*3);
+        values.add(Math.max(0, Math.min(20, answer + (Math.random()<.5 ? -offset : offset))));
       }
-      return { prompt:'数一数，有几个？', speech:'数一数，有几个？',
-        display:'<div class="emoji-row">'+f.repeat(n)+'</div>',
-        options:shuffle([...set].map(v=>({label:String(v), ok:v===n}))) };
+      return { prompt:'读一读，想一想，再列式计算', speech:story,
+        display:'<div class="big-emoji">'+emoji+'</div><div style="font-size:23px;font-weight:700;line-height:1.7;">'+story+'</div>',
+        options:shuffle([...values].map(v=>({label:String(v), ok:v===answer}))) };
     }},
     {id:'add10', name:'10以内加法', icon:'➕', sub:'看图计算', gen(){
       const a = 1 + Math.floor(Math.random()*5);
@@ -1501,9 +1532,13 @@ function renderQuestion(){
       const o = q.options[+btn.dataset.i];
       track(CUR.game, !!o.ok);
       if (o.ok){
+        const answerStats = stats[CUR.game];
+        const earnsStar = answerStats.c % 2 === 0;
+        if (q.knownChar) markCharacterKnown(q.knownChar);
         btn.classList.add('correct');
         box.querySelectorAll('.opt').forEach(b => b.disabled = true);
-        showFeedback(true); addStar(CUR.game, btn);
+        showFeedback(true, earnsStar ? '获得 1 颗星星' : '再答对 1 题就能获得星星');
+        if (earnsStar) addStar(CUR.game, btn);
         dailyEvent('answer', CUR.subject);
         if (q.optSpeech) speak(q.optSpeech(o), q.optSpeechLang || q.speechLang || 'zh-CN');
         if (q.showWordAfter){
@@ -1522,13 +1557,14 @@ function renderQuestion(){
     };
   });
 }
-function showFeedback(ok){
+function showFeedback(ok, note){
   sfx(ok ? 'correct' : 'wrong');
   const fb = $('#feedback');
   fb.className = 'feedback ' + (ok ? 'good' : 'bad');
   const good = ['太棒了！','真聪明！','答对啦！','You did it!','好厉害！'];
   fb.innerHTML = ok
     ? '<span class="fb-emoji">🎉</span>' + good[Math.floor(Math.random()*good.length)]
+      + (note ? '<span class="fb-progress">'+note+'</span>' : '')
     : '<span class="fb-emoji">🤔</span>再想一想！';
   requestAnimationFrame(() => fb.classList.add('show'));
   setTimeout(() => fb.classList.remove('show'), ok ? 900 : 700);
