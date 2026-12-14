@@ -135,8 +135,24 @@ header {
 .speak-btn:active { transform: scale(.9); }
 .display { font-size: 26px; font-weight: 800; margin: 8px 0 20px; line-height: 1.6; }
 .big-emoji { font-size: 88px; line-height: 1.2; margin-bottom: 8px; }
+.hanzi-prompt { font-size: 100px; font-weight: 900; line-height: 1.25; color: #4a3b2a; margin: 16px 0 24px; }
 .pinyin { font-size: 23px; color: #d0483e; font-weight: 700; }
 .emoji-row { font-size: 42px; letter-spacing: 5px; margin: 6px 0; }
+.story-scene { max-width: 620px; margin: 0 auto 20px; padding: 8px 0; }
+.story-equation { font-size: 30px; font-weight: 900; color: #4a3b2a; margin-bottom: 12px; }
+.story-groups { display: grid; grid-template-columns: minmax(0,1fr) 34px minmax(0,1fr); align-items: center; gap: 8px; }
+.story-group { min-width: 0; }
+.story-group-title { min-height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; color: #7a6a50; }
+.story-fruits { min-height: 76px; display: flex; align-items: center; align-content: center; justify-content: center; flex-wrap: wrap; gap: 2px; }
+.story-fruit { display: inline-block; font-size: 29px; line-height: 1.2; }
+.story-fruit.take-away { animation: story-take-away .65s calc(var(--item-index) * .06s) ease-in forwards; }
+.story-fruit.taken { opacity: 0; animation: story-taken .4s calc(.45s + var(--item-index) * .07s) ease-out forwards; }
+.story-fruit.arriving { opacity: 0; animation: story-arrive .45s calc(var(--item-index) * .1s) cubic-bezier(.2,.8,.3,1) forwards; }
+.story-operation { font-size: 25px; font-weight: 900; color: #d88917; }
+.story-question { margin-top: 12px; font-size: 19px; font-weight: 800; color: #2e7d50; }
+@keyframes story-take-away { to { transform: translateY(28px) scale(.55); opacity: 0; } }
+@keyframes story-taken { to { transform: translateY(0); opacity: 1; } }
+@keyframes story-arrive { from { transform: translateY(-24px) scale(.6); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
 .options { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
 .opt {
   border: 3px solid #eee; background: #fbfbfb; border-radius: 20px; min-width: 92px;

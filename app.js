@@ -254,7 +254,7 @@ const BADGES = [
   {id:'s30',     icon:'💫', name:'星光闪闪',   desc:'累计 30 颗星',  test:()=>totalStars()>=30},
   {id:'s100',    icon:'🌌', name:'星海遨游',   desc:'累计 100 颗星', test:()=>totalStars()>=100},
   {id:'py',      icon:'🀄', name:'拼音小达人', desc:'拼音配对获得 10 颗星', test:()=>gameStars('py')>=10},
-  {id:'char',    icon:'🔤', name:'识字小能手', desc:'认一认获得 10 颗星',   test:()=>gameStars('char')>=10},
+  {id:'char',    icon:'🔤', name:'识字小能手', desc:'认出 30 个不同汉字', test:()=>knownCharacterCount()>=30},
   {id:'sent',    icon:'📖', name:'句子小通通', desc:'读句子获得 10 颗星',   test:()=>gameStars('sent')>=10},
   {id:'add20',   icon:'🚀', name:'计算小火箭', desc:'20以内加法获得 10 颗星', test:()=>gameStars('add20')>=10},
   {id:'sub20',   icon:'⚔️', name:'减法小勇士', desc:'20以内减法获得 10 颗星', test:()=>gameStars('sub20')>=10},
@@ -1156,28 +1156,13 @@ const SPEAK_SCENES = [
 /* ================= 游戏定义 ================= */
 const GAMES = {
   chinese: [
-    {id:'py', name:'拼音配对', icon:'🀄', sub:'看字选拼音', gen(){
+    {id:'py', name:'汉字认读', icon:'🔤', sub:'直接看字选拼音', gen(){
       const t = CHAR_BANK[Math.floor(Math.random()*CHAR_BANK.length)];
       const wrong = pick(CHAR_BANK, 3, [t]).map(x => x.py);
-      return { prompt:'它的拼音是哪个？', speech:'它的拼音是哪个？',
-        display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:58px;font-weight:800;">'+t.c+'</div>',
+      return { prompt:'读一读这个字，选出它的拼音', speech:'读一读这个字，选出它的拼音',
+        display:'<div class="hanzi-prompt">'+t.c+'</div>',
+        knownChar:t.c,
         options:shuffle([{label:t.py, ok:true}, ...wrong.map(p=>({label:p, ok:false}))]) };
-    }},
-    {id:'hanzi', name:'拼音识字', icon:'🔤', sub:'看拼音认汉字', gen(){
-      const t = CHAR_BANK[Math.floor(Math.random()*CHAR_BANK.length)];
-      const wrong = pick(CHAR_BANK, 3, [t]).map(x => x.c);
-      return { prompt:'读拼音，选出对应的汉字', speech:t.py+'，选出对应的汉字',
-        display:'<div class="big-emoji">'+t.e+'</div><div class="pinyin">'+t.py+'</div>',
-        knownChar:t.c,
-        options:shuffle([{label:t.c, ok:true}, ...wrong.map(c=>({label:c, ok:false}))]) };
-    }},
-    {id:'char', name:'认一认', icon:'🔤', sub:'看图选汉字', gen(){
-      const t = CHAR_BANK[Math.floor(Math.random()*CHAR_BANK.length)];
-      const wrong = pick(CHAR_BANK, 3, [t]).map(x => x.c);
-      return { prompt:'这个字是哪个？', speech:t.py+'，这个字是哪个？',
-        display:'<div class="big-emoji">'+t.e+'</div><div class="pinyin">'+t.py+'</div>',
-        knownChar:t.c,
-        options:shuffle([{label:t.c, ok:true}, ...wrong.map(p=>({label:p, ok:false}))]) };
     }},
     {id:'sent', name:'读句子', icon:'📖', sub:'选词填空', gen(){
       const t = SENT_BANK[Math.floor(Math.random()*SENT_BANK.length)];
@@ -1225,20 +1210,37 @@ const GAMES = {
       const a = add ? 3 + Math.floor(Math.random()*8) : 11 + Math.floor(Math.random()*9);
       const b = add
         ? 2 + Math.floor(Math.random()*Math.min(20-a, 8))
-        : 2 + Math.floor(Math.random()*(a-2));
+        : 2 + Math.floor(Math.random()*8);
       const answer = add ? a+b : a-b;
-      const item = ['苹果','气球','贴纸','积木'][Math.floor(Math.random()*4)];
-      const emoji = ['🍎','🎈','⭐','🧱'][Math.floor(Math.random()*4)];
+      const item = [
+        {name:'苹果', emoji:'🍎'}, {name:'气球', emoji:'🎈'},
+        {name:'贴纸', emoji:'⭐'}, {name:'积木', emoji:'🧱'}
+      ][Math.floor(Math.random()*4)];
       const story = add
-        ? '小明有 '+a+' 个'+item+'，又得到 '+b+' 个，现在一共有多少个？'
-        : '盒子里有 '+a+' 个'+item+'，拿走 '+b+' 个，还剩多少个？';
+        ? '小明有 '+a+' 个'+item.name+'，又得到 '+b+' 个，现在一共有多少个？'
+        : '盒子里有 '+a+' 个'+item.name+'，拿走 '+b+' 个，还剩多少个？';
       const values = new Set([answer]);
       while (values.size < 4){
         const offset = 1 + Math.floor(Math.random()*3);
         values.add(Math.max(0, Math.min(20, answer + (Math.random()<.5 ? -offset : offset))));
       }
+      const firstGroup = Array.from({length:a}, (_, index) =>
+        '<span class="story-fruit'+(!add && index >= answer ? ' take-away' : '')+'" style="--item-index:'+index+'">'+item.emoji+'</span>'
+      ).join('');
+      const changedGroup = Array.from({length:b}, (_, index) =>
+        '<span class="story-fruit '+(add ? 'arriving' : 'taken')+'" style="--item-index:'+index+'">'+item.emoji+'</span>'
+      ).join('');
+      const operation = add ? '+' : '−';
+      const changeLabel = add ? '又得到 '+b+' 个' : '拿走 '+b+' 个';
+      const storyDisplay = '<div class="story-scene '+(add ? 'addition' : 'subtraction')+'">'
+        + '<div class="story-equation">'+a+' '+operation+' '+b+' = ?</div>'
+        + '<div class="story-groups">'
+        + '<div class="story-group"><div class="story-group-title">原来有 '+a+' 个'+item.name+'</div><div class="story-fruits">'+firstGroup+'</div></div>'
+        + '<div class="story-operation">'+operation+'</div>'
+        + '<div class="story-group"><div class="story-group-title">'+changeLabel+'</div><div class="story-fruits">'+changedGroup+'</div></div>'
+        + '</div><div class="story-question">'+(add ? '现在一共有多少个？' : '还剩多少个？')+'</div></div>';
       return { prompt:'读一读，想一想，再列式计算', speech:story,
-        display:'<div class="big-emoji">'+emoji+'</div><div style="font-size:23px;font-weight:700;line-height:1.7;">'+story+'</div>',
+        display:storyDisplay,
         options:shuffle([...values].map(v=>({label:String(v), ok:v===answer}))) };
     }},
     {id:'add10', name:'10以内加法', icon:'➕', sub:'看图计算', gen(){
@@ -1383,9 +1385,8 @@ const SUBJECT_META = [
 ];
 
 /* ================= 关卡 ================= */
-function isUnlocked(sid, idx){
-  if (idx === 0) return true;
-  return gameStars(GAMES[sid][idx-1].id) >= 5;
+function isUnlocked(){
+  return true;
 }
 function levelOf(gid){
   const s = gameStars(gid);
@@ -1514,6 +1515,9 @@ function renderQuestion(){
       + '</div>';
   }
   box.innerHTML = html;
+  box.querySelectorAll('.story-fruit.take-away').forEach(item => {
+    item.addEventListener('animationend', () => item.remove(), {once:true});
+  });
   const sp = $('#sp-btn');
   if (sp) sp.onclick = () => speak(q.speech, q.speechLang);
   if (q.autoSpeech) setTimeout(() => speak(q.autoSpeech, q.autoSpeechLang), 350);
