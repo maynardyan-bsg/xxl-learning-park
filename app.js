@@ -253,7 +253,7 @@ const BADGES = [
   {id:'s10',     icon:'✨', name:'小试牛刀',   desc:'累计 10 颗星',  test:()=>totalStars()>=10},
   {id:'s30',     icon:'💫', name:'星光闪闪',   desc:'累计 30 颗星',  test:()=>totalStars()>=30},
   {id:'s100',    icon:'🌌', name:'星海遨游',   desc:'累计 100 颗星', test:()=>totalStars()>=100},
-  {id:'py',      icon:'🀄', name:'拼音小达人', desc:'拼音配对获得 10 颗星', test:()=>gameStars('py')>=10},
+  {id:'py',      icon:'🔤', name:'汉字认读小达人', desc:'汉字认读获得 10 颗星', test:()=>gameStars('py')>=10},
   {id:'char',    icon:'🔤', name:'识字小能手', desc:'认出 30 个不同汉字', test:()=>knownCharacterCount()>=30},
   {id:'sent',    icon:'📖', name:'句子小通通', desc:'读句子获得 10 颗星',   test:()=>gameStars('sent')>=10},
   {id:'add20',   icon:'🚀', name:'计算小火箭', desc:'20以内加法获得 10 颗星', test:()=>gameStars('add20')>=10},
@@ -544,7 +544,7 @@ function openHub(){ renderHub(); showScreen('hub'); }
 function renderHub(){
   $('#hubGrid').innerHTML = [
     {icon:'🔤', name:'自然拼读', sub:'字母音 → CVC → 小绘本', prog:'已学 '+extraArr('phonoLetters').length+'/26 个字母音', fn:"openPhonics()"},
-    {icon:'🀄', name:'拼音与识字', sub:'四声调 · 拼音识字 · 整体认读', prog:'已认识 '+knownCharacterCount()+'/'+CHAR_BANK.length+' 个字', fn:"openSubject('chinese')"},
+    {icon:'🀄', name:'拼音与识字', sub:'汉字认读 · 形近字 · 四声调', prog:'已认识 '+knownCharacterCount()+'/'+CHAR_BANK.length+' 个字', fn:"openSubject('chinese')"},
     {icon:'🧮', name:'数学小课堂', sub:'凑十法 · 破十法动画', prog:'动画讲解 + 小练习', fn:"openLessonHome()"},
     {icon:'📖', name:'绘本跟读', sub:'听一听 · 我来读', prog:'已读完 '+extraArr('books').length+' 本', fn:"openBooks()"},
     {icon:'🔬', name:'科学实验', sub:'在家能做的小实验', prog:'已完成 '+extraArr('labs').length+'/6 个', fn:"openLab()"}
@@ -1154,15 +1154,28 @@ const SPEAK_SCENES = [
 ];
 
 /* ================= 游戏定义 ================= */
+const SIMILAR_CHAR_PAIRS = [
+  ['捡','脸'], ['未','末'], ['土','士'], ['人','入'], ['日','目'], ['大','太'],
+  ['己','已'], ['田','由'], ['木','本'], ['天','夫'], ['鸟','乌'], ['干','千'],
+  ['王','玉'], ['白','自'], ['晴','睛'], ['清','情'], ['喝','渴'], ['候','侯']
+];
+const SIMILAR_CHARACTERS = {};
+SIMILAR_CHAR_PAIRS.forEach(([first, second]) => {
+  if (!SIMILAR_CHARACTERS[first]) SIMILAR_CHARACTERS[first] = [];
+  if (!SIMILAR_CHARACTERS[second]) SIMILAR_CHARACTERS[second] = [];
+  SIMILAR_CHARACTERS[first].push(second);
+  SIMILAR_CHARACTERS[second].push(first);
+});
 const GAMES = {
   chinese: [
-    {id:'py', name:'汉字认读', icon:'🔤', sub:'直接看字选拼音', gen(){
+    {id:'py', name:'汉字认读', icon:'🔤', sub:'家长判断是否认识', gen(){
       const t = CHAR_BANK[Math.floor(Math.random()*CHAR_BANK.length)];
-      const wrong = pick(CHAR_BANK, 3, [t]).map(x => x.py);
-      return { prompt:'读一读这个字，选出它的拼音', speech:'读一读这个字，选出它的拼音',
-        display:'<div class="hanzi-prompt">'+t.c+'</div>',
+      const similar = SIMILAR_CHARACTERS[t.c] || [];
+      return { prompt:'请家长判断孩子是否认识这个字', parentJudgment:true,
+        display:'<div class="hanzi-prompt">'+t.c+'</div>'
+          + (similar.length ? '<div class="similar-hanzi">形近字：'+similar.join('、')+'</div>' : ''),
         knownChar:t.c,
-        options:shuffle([{label:t.py, ok:true}, ...wrong.map(p=>({label:p, ok:false}))]) };
+        options:[] };
     }},
     {id:'sent', name:'读句子', icon:'📖', sub:'选词填空', gen(){
       const t = SENT_BANK[Math.floor(Math.random()*SENT_BANK.length)];
@@ -1507,6 +1520,11 @@ function renderQuestion(){
     html += '<div class="keypad'+(q.options.length > 15 ? ' wide' : '')+'">'
       + q.options.map((o,i)=>'<button class="opt" data-i="'+i+'">'+o.label+'</button>').join('')
       + '</div>';
+  } else if (q.parentJudgment){
+    html += '<div class="recognition-actions">'
+      + '<button class="recognition-action known" data-recognized="true">认识</button>'
+      + '<button class="recognition-action unknown" data-recognized="false">还不认识</button>'
+      + '</div>';
   } else {
     html += '<div class="options">'
       + q.options.map((o,i)=>'<button class="opt" data-i="'+i+'">'
@@ -1515,6 +1533,26 @@ function renderQuestion(){
       + '</div>';
   }
   box.innerHTML = html;
+  if (q.parentJudgment){
+    box.querySelectorAll('.recognition-action').forEach(button => {
+      button.onclick = () => {
+        const recognized = button.dataset.recognized === 'true';
+        track(CUR.game, recognized);
+        box.querySelectorAll('.recognition-action').forEach(action => action.disabled = true);
+        if (recognized){
+          markCharacterKnown(q.knownChar);
+          const answerStats = stats[CUR.game];
+          const earnsStar = answerStats.c % 2 === 0;
+          showFeedback(true, earnsStar ? '获得 1 颗星星' : '再认识 1 个字就能获得星星');
+          if (earnsStar) addStar(CUR.game, button);
+          dailyEvent('answer', CUR.subject);
+        } else {
+          showFeedback(false, '没关系，下次再认识这个字');
+        }
+        nextTimer = setTimeout(renderQuestion, 1400);
+      };
+    });
+  }
   box.querySelectorAll('.story-fruit.take-away').forEach(item => {
     item.addEventListener('animationend', () => item.remove(), {once:true});
   });
@@ -1559,7 +1597,7 @@ function showFeedback(ok, note){
   fb.innerHTML = ok
     ? '<span class="fb-emoji">🎉</span>' + good[Math.floor(Math.random()*good.length)]
       + (note ? '<span class="fb-progress">'+note+'</span>' : '')
-    : '<span class="fb-emoji">🤔</span>再想一想！';
+    : '<span class="fb-emoji">🤔</span>'+(note || '再想一想！');
   requestAnimationFrame(() => fb.classList.add('show'));
   setTimeout(() => fb.classList.remove('show'), ok ? 900 : 700);
 }
