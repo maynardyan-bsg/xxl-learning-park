@@ -48,3 +48,22 @@ test('pinyin course covers the full sound progression and valid quiz answers', (
     }
   }
 });
+
+test('hanzi scenes contain their target and games have one unambiguous answer', () => {
+  const active = new Set(context.window.CHAR_BANK.map(entry => entry.c));
+  for (const [character, scene] of Object.entries(context.window.HANZI_SCENES)){
+    assert.ok(active.has(character), `inactive scene character ${character}`);
+    assert.ok(scene[0] && scene[1].includes(character), `invalid scene for ${character}`);
+  }
+  for (const group of context.window.HANZI_LEARNING_GROUPS){
+    for (const character of group.characters){
+      assert.ok(context.window.HANZI_SCENES[character], `missing scene for ${character}`);
+    }
+  }
+  for (const game of context.window.HANZI_MINI_GAMES){
+    assert.ok(game.hint && game.prompt);
+    assert.equal(game.options.filter(option => option === game.answer).length, 1);
+    assert.equal(new Set(game.options).size, game.options.length);
+    assert.ok(game.options.every(option => active.has(option)));
+  }
+});

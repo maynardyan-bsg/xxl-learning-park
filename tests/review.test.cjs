@@ -17,9 +17,13 @@ function setup(){
   };
   const context = vm.createContext({
     localStorage, console: {error(){}}, toast: message => notices.push(message),
-    setTimeout: fn => fn(), GAMES: {}, SUBJECT_META: []
+    setTimeout: fn => fn(), GAMES: {}, SUBJECT_META: [],
+    todayStr: (date = new Date()) => {
+      const pad = number => String(number).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
+    }
   });
-  vm.runInContext("let reviewEntries = []; let P = {id:'one'}; function lsKey(key){ return P.id + '-' + key; }", context);
+  vm.runInContext("let reviewEntries = []; let reviewSession = null; let P = {id:'one'}; function lsKey(key){ return P.id + '-' + key; }", context);
   vm.runInContext(source.slice(start, end), context);
   const run = code => vm.runInContext(code, context);
   return {data, notices, localStorage, run};
@@ -75,4 +79,62 @@ test('creates replayable lesson questions with one correct answer', () => {
   const question = JSON.parse(run("JSON.stringify(lessonReviewQuestion('ten', {a:9,b:3,ans:12}, [11,12,13,14]))"));
   assert.equal(question.prompt, '9 + 3 = ?');
   assert.deepEqual(question.options.filter(option => option.ok).map(option => option.label), ['12']);
+});
+
+test('spaced reviews use 1, 3 and 7 day intervals without advancing early or twice on one day', () => {
+  const {run} = setup();
+  run(`var entry = {mastered:false,lastWrongAt:'2026-01-01',question:{}};
+    updateReviewSchedule(entry, false, new Date(2026,0,1));
+    updateReviewSchedule(entry, true, new Date(2026,0,1));`);
+  assert.equal(run('entry.reviewStreak'), 1);
+  assert.equal(run('entry.nextReviewDate'), '2026-01-02');
+  run('updateReviewSchedule(entry, true, new Date(2026,0,1))');
+  assert.equal(run('entry.reviewStreak'), 1);
+  run('updateReviewSchedule(entry, true, new Date(2026,0,2))');
+  assert.equal(run('entry.reviewStreak'), 2);
+  assert.equal(run('entry.nextReviewDate'), '2026-01-05');
+  run('updateReviewSchedule(entry, true, new Date(2026,0,3))');
+  assert.equal(run('entry.reviewStreak'), 2);
+  run('updateReviewSchedule(entry, true, new Date(2026,0,5))');
+  assert.equal(run('entry.reviewStreak'), 3);
+  assert.equal(run('entry.nextReviewDate'), '2026-01-12');
+  assert.equal(run('entry.mastered'), false);
+  run('updateReviewSchedule(entry, false, new Date(2026,0,12))');
+  assert.equal(run('entry.reviewStreak'), 0);
+  assert.equal(run('entry.nextReviewDate'), '2026-01-12');
+});
+
+test('old entries remain due and the due list excludes mastered and future entries', () => {
+  const {run} = setup();
+  run(`reviewEntries = [
+    {id:'old',mastered:false,lastWrongAt:'2025-01-01'},
+    {id:'future',mastered:false,lastWrongAt:'2025-01-02',nextReviewDate:'2026-01-03'},
+    {id:'due',mastered:false,lastWrongAt:'2025-01-03',nextReviewDate:'2026-01-02'},
+    {id:'mastered',mastered:true,lastWrongAt:'2025-01-04'}
+  ]`);
+  assert.deepEqual(JSON.parse(run("JSON.stringify(dueReviewEntries('2026-01-02').map(e => e.id))")), ['old','due']);
+  assert.equal(run('REVIEW_BATCH_SIZE'), 5);
+});
+
+test('similar story and life tasks stay in the same skill category', () => {
+  const {run} = setup();
+  assert.equal(run(`reviewSkillKey('word', {display:'<div class="story-scene addition">'})`), 'addition');
+  assert.equal(run(`reviewSkillKey('word', {display:'<div class="story-scene subtraction">'})`), 'subtraction');
+  assert.equal(run(`reviewSkillKey('word', {display:'旧题'})`), null);
+  assert.equal(run(`reviewSkillKey('life-tools', {prompt:'6 个苹果平均分给 2 个小朋友'})`), 'sharing');
+  assert.equal(run(`reviewSkillKey('life-tools', {prompt:'钟面上是几点半？'})`), 'half-hour');
+  assert.notEqual(
+    run(`reviewSkillKey('hanzi-shapes', {prompt:'哪个字有“氵”（三点水）？'})`),
+    run(`reviewSkillKey('hanzi-shapes', {prompt:'哪个字有“艹”（草字头）？'})`)
+  );
+});
+
+test('a wrong similar answer immediately resets the original review schedule', () => {
+  const {run, data} = setup();
+  run(`reviewEntries = [{id:'original', reviewStreak:2, nextReviewDate:'2026-01-01'}];
+    reviewSession = {entryId:'original', similar:true, hadMistake:false};
+    recordReviewMistake();`);
+  assert.equal(run('reviewSession.hadMistake'), true);
+  assert.equal(run('reviewEntries[0].reviewStreak'), 0);
+  assert.equal(JSON.parse(data.get('one-reviews'))[0].reviewStreak, 0);
 });

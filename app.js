@@ -727,6 +727,7 @@ function renderHub(){
     {icon:'🔤', name:'自然拼读', sub:'字母音 → CVC → 小绘本', prog:'已学 '+extraArr('phonoLetters').length+'/26 个字母音', fn:"openPhonics()"},
     {icon:'🀄', name:'拼音与识字', sub:'汉字认读 · 形近字 · 四声调', prog:'已认识 '+knownCharacterCount()+'/'+CHAR_BANK.length+' 个字', fn:"openSubject('chinese')"},
     {icon:'🧮', name:'数学小课堂', sub:'凑十法 · 破十法动画', prog:'动画讲解 + 小练习', fn:"openLessonHome()"},
+    {icon:'🧩', name:'数学操作工具', sub:'计数 · 数轴 · 钟表 · 图形', prog:'动手探索，不计答题', fn:"openMathTools()"},
     {icon:'📖', name:'绘本跟读', sub:'听一听 · 我来读', prog:'已读完 '+extraArr('books').length+' 本', fn:"openBooks()"},
     {icon:'🔬', name:'科学实验', sub:'在家能做的小实验', prog:'已完成 '+extraArr('labs').length+'/6 个', fn:"openLab()"},
     {icon:'🀄', name:'汉字主题课', sub:'分组认字 · 读音 · 组词', prog:'已学 '+extraArr('hanziLessonChars').length+' 个字', fn:"openHanziClass()"},
@@ -736,6 +737,20 @@ function renderHub(){
     + '<span class="h-name">'+c.name+'</span>'
     + '<span class="h-sub">'+c.sub+'</span>'
     + '<span class="h-prog">'+c.prog+'</span></button>').join('');
+}
+
+let mathToolReturn = null;
+function openMathTools(tab, from){
+  mathToolReturn = from || null;
+  MathTools.open(tab);
+  $('#mathToolsBack').textContent = from ? '← 返回题目' : '← 内容乐园';
+  showScreen('math-tools');
+}
+function closeMathTools(){
+  const destination = mathToolReturn;
+  mathToolReturn = null;
+  if (destination === 'game' || destination === 'lesson') showScreen(destination);
+  else openHub();
 }
 
 /* ---------- 汉字主题课 ---------- */
@@ -752,7 +767,14 @@ function renderHanziClassHome(){
   $('#hanziClassHome').style.display = 'block';
   $('#hanziClassLesson').style.display = 'none';
   const learned = new Set(extraArr('hanziLessonChars'));
-  $('#hanziClassHome').innerHTML = '<div class="hanzi-topic-grid">'
+  const seen = EXTRA.hanziSeenDates || {};
+  const revisited = EXTRA.hanziRevisited || {};
+  const revisit = Object.keys(seen).filter(character => seen[character] < todayStr() && !revisited[character]).slice(0,5);
+  $('#hanziClassHome').innerHTML = (revisit.length ? '<div class="card hanzi-revisit"><h2>🌱 今天再见面</h2><p>看看昨天或更早学过的字，在句子里找一找。</p>'
+    + revisit.map(character => hanziSceneHtml(character)).join('')
+    + '<button class="les-btn primary" id="hanziRevisitDone">看完这些字</button></div>' : '')
+    + '<button class="hub-card hanzi-mini-entry" onclick="openGame(\'chinese\',\'hanzi-shapes\')"><span class="h-name">🧩 偏旁和形近字小游戏</span><span class="h-sub">观察字的组成，选一选</span></button>'
+    + '<div class="hanzi-topic-grid">'
     + window.HANZI_LEARNING_GROUPS.map(group => {
       const characters = activeHanziCharacters(group.characters);
       const progress = characters.filter(character => learned.has(character)).length;
@@ -762,11 +784,36 @@ function renderHanziClassHome(){
         + '<span class="topic-progress">已学 '+progress+'/'+characters.length+' 个字</span></button>';
     }).join('')
     + '</div>';
+  const done = $('#hanziRevisitDone');
+  if (done) done.onclick = () => {
+    EXTRA.hanziRevisited = {...(EXTRA.hanziRevisited || {})};
+    revisit.forEach(character => { EXTRA.hanziRevisited[character] = todayStr(); });
+    saveExtra();
+    renderHanziClassHome();
+  };
+}
+function hanziSceneHtml(character){
+  const scene = window.HANZI_SCENES[character];
+  const word = window.HANZI_WORDS && window.HANZI_WORDS[character] && window.HANZI_WORDS[character][0];
+  const sentence = scene ? scene[1] : '一起读读这个词：'+(word || character)+'。';
+  return '<div class="hanzi-scene"><span aria-hidden="true">'+(scene ? scene[0] : '📖')+'</span><span>'
+    + Array.from(sentence).map(glyph => glyph === character ? '<strong>'+escapeText(glyph)+'</strong>' : escapeText(glyph)).join('')
+    + '</span></div>';
+}
+function rememberHanziCard(character){
+  if (!EXTRA.hanziSeenDates || typeof EXTRA.hanziSeenDates !== 'object') EXTRA.hanziSeenDates = {};
+  if (!EXTRA.hanziSeenDates[character]){
+    EXTRA.hanziSeenDates[character] = todayStr();
+    saveExtra();
+  }
 }
 function startHanziGroup(groupId){
   const group = window.HANZI_LEARNING_GROUPS.find(item => item.id === groupId);
   if (!group) throw new Error('Unknown hanzi lesson group: ' + groupId);
-  hanziClassState = {groupId, index:0};
+  const characters = activeHanziCharacters(group.characters);
+  const offsets = EXTRA.hanziGroupOffsets || {};
+  const start = Number.isInteger(offsets[groupId]) && offsets[groupId] < characters.length ? offsets[groupId] : 0;
+  hanziClassState = {groupId, index:start, start, end:Math.min(start + 5, characters.length)};
   renderHanziLesson();
 }
 function returnToHanziGroups(){
@@ -780,10 +827,12 @@ function renderHanziLesson(){
   const lesson = $('#hanziClassLesson');
   $('#hanziClassHome').style.display = 'none';
   lesson.style.display = 'block';
-  if (hanziClassState.index >= characters.length){
+  if (hanziClassState.index >= hanziClassState.end){
     const learned = characters.filter(character => extraArr('hanziLessonChars').includes(character)).length;
+    EXTRA.hanziGroupOffsets = {...(EXTRA.hanziGroupOffsets || {}), [group.id]:hanziClassState.end < characters.length ? hanziClassState.end : 0};
+    saveExtra();
     lesson.innerHTML = '<div class="card hanzi-class-complete">'
-      + '<div class="hanzi-class-complete-icon">🎉</div><h2>'+escapeText(group.title)+'看完啦！</h2>'
+      + '<div class="hanzi-class-complete-icon">🎉</div><h2>这一小组看完啦！</h2>'
       + '<p>你标记认识了 '+learned+'/'+characters.length+' 个字，可以再复习一遍，或者选一个新主题。</p>'
       + '<button class="les-btn primary" onclick="returnToHanziGroups()">选择新主题</button></div>';
     return;
@@ -800,27 +849,30 @@ function renderHanziLesson(){
     + '<div class="hanzi-class-character">'+escapeText(character)+'</div>'
     + '<div class="hanzi-class-pinyin">'+escapeText(entry && entry.py ? entry.py : '跟着词语读一读')+'</div>'
     + '<p class="hanzi-class-clue">'+escapeText(clue)+'</p>'
+    + hanziSceneHtml(character)
     + '<div class="hanzi-class-words">'+examples.map(word => '<span>'
       + Array.from(word).map(glyph => glyph === character
         ? '<strong>'+escapeText(glyph)+'</strong>' : escapeText(glyph)).join('')
       + '</span>').join('')+'</div>'
     + (similar.length ? '<p class="hanzi-class-similar">形近字：'+escapeText(similar.join('、'))+'</p>' : '')
     + '<div class="hanzi-class-actions">'
-    + '<button class="les-btn" id="hanziLessonPrevious" '+(hanziClassState.index===0?'disabled':'')+'>上一个</button>'
+    + '<button class="les-btn" id="hanziLessonPrevious" '+(hanziClassState.index===hanziClassState.start?'disabled':'')+'>上一个</button>'
     + '<button class="les-btn" id="hanziLessonSpeak">🔊 听读音</button>'
     + '<button class="les-btn" id="hanziLessonNext">下一个</button>'
     + '<button class="les-btn primary" id="hanziLessonKnown">'+(learned?'已认识 ✓':'我认识了')+'</button>'
     + '</div><button class="hanzi-class-back" onclick="returnToHanziGroups()">返回主题列表</button></div>';
   $('#hanziLessonPrevious').onclick = () => {
-    hanziClassState.index = Math.max(0, hanziClassState.index - 1);
+    hanziClassState.index = Math.max(hanziClassState.start, hanziClassState.index - 1);
     renderHanziLesson();
   };
   $('#hanziLessonSpeak').onclick = () => speak(character, 'zh-CN');
   $('#hanziLessonNext').onclick = () => {
+    rememberHanziCard(character);
     hanziClassState.index++;
     renderHanziLesson();
   };
   $('#hanziLessonKnown').onclick = () => {
+    rememberHanziCard(character);
     const lessonChars = extraArr('hanziLessonChars');
     let changed = false;
     if (!lessonChars.includes(character)){ lessonChars.push(character); changed = true; }
@@ -1179,13 +1231,16 @@ function showLesQuiz(){
   $('#lessonVisual').innerHTML = '<div class="les-eq">'+q.a+' '+(LES.type==='ten'?'+':'−')+' '+q.b+' = ?</div>';
   $('#lessonText').textContent = '用刚才学的方法算一算吧！';
   $('#lessonBtns').innerHTML = opts.map(v =>
-    '<button class="les-btn primary" onclick="answerLesQuiz('+v+')">'+v+'</button>').join('');
+    '<button class="les-btn primary" onclick="answerLesQuiz('+v+')">'+v+'</button>').join('')
+    + '<button class="les-btn" onclick="openMathTools(\'count\',\'lesson\')">🍎 摆苹果试试</button>'
+    + '<button class="les-btn" onclick="openMathTools(\'line\',\'lesson\')">📏 用数轴看看</button>';
   speak('用刚才学的方法算一算', 'zh-CN');
 }
 function answerLesQuiz(v){
   const ok = v === LES.quiz.ans;
   track('lesson', ok);
   if (ok){
+    $('#lessonBtns').querySelectorAll('button').forEach(button => { button.disabled = true; });
     showFeedback(true);
     grantReward(2, null, '小课堂练习全对');
     setTimeout(() => startLesson(LES.type), 1400);
@@ -1509,7 +1564,7 @@ let pinyinCourseState = null;
 
 function showScreen(name){
   if (name !== 'game' && nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
-  if (name !== 'game') reviewSession = null;
+  if (name !== 'game' && !(name === 'math-tools' && mathToolReturn === 'game')) reviewSession = null;
   $$('.screen').forEach(s => s.classList.remove('active'));
   $('#scr-' + name).classList.add('active');
   window.scrollTo(0,0);
@@ -1680,6 +1735,12 @@ SIMILAR_CHAR_PAIRS.forEach(([first, second]) => {
 });
 const GAMES = {
   chinese: [
+    {id:'hanzi-shapes', name:'偏旁和形近字', icon:'🧩', sub:'看结构 · 找不同', gen(){
+      const item = window.HANZI_MINI_GAMES[Math.floor(Math.random() * window.HANZI_MINI_GAMES.length)];
+      return {prompt:item.prompt, display:'<div class="big-emoji">🀄</div>',
+        hintSteps:[item.hint], explanation:item.hint,
+        options:shuffle(item.options.map(label => ({label, ok:label === item.answer})))};
+    }},
     {id:'py', name:'汉字认读', icon:'🔤', sub:'家长判断是否认识', gen(){
       const pool = CHAR_BANK_BY_LEVEL[hanziLevel];
       if (!pool.length) throw new Error('No hanzi characters configured for level ' + hanziLevel);
@@ -1742,6 +1803,20 @@ const GAMES = {
     }}
   ],
   math: [
+    {id:'life-tools', name:'生活数学小任务', icon:'🍎', sub:'分水果 · 比多少 · 认识半点', gen(){
+      const tasks = [
+        {prompt:'6 个苹果平均分给 2 个小朋友，每人几个？', display:'🍎🍎🍎 🍎🍎🍎', answer:'3 个', options:['2 个','3 个','4 个'], hint:'一人一个轮流分，直到分完。'},
+        {prompt:'4 个橘子平均分给 2 个小朋友，每人几个？', display:'🍊🍊 🍊🍊', answer:'2 个', options:['1 个','2 个','3 个'], hint:'一人一个轮流分，看看每人得到几个。'},
+        {prompt:'小猫有 5 条鱼，小狗有 3 条鱼，谁的多？', display:'🐱 🐟🐟🐟🐟🐟<br>🐶 🐟🐟🐟', answer:'小猫', options:['小猫','小狗','一样多'], hint:'分别数一数，再比较 5 和 3。'},
+        {prompt:'小兔有 2 根胡萝卜，小熊有 4 根，谁的多？', display:'🐰 🥕🥕<br>🐻 🥕🥕🥕🥕', answer:'小熊', options:['小兔','小熊','一样多'], hint:'分别数一数，再比较 2 和 4。'},
+        {prompt:'钟面上是几点半？', display:'🕞', answer:'3 点半', options:['3 点半','6 点半','3 点整'], hint:'长针指向 6，短针在 3 和 4 之间。'},
+        {prompt:'钟面上是几点半？', display:'🕡', answer:'6 点半', options:['6 点半','3 点半','6 点整'], hint:'长针指向 6，短针在 6 和 7 之间。'}
+      ];
+      const task = tasks[Math.floor(Math.random() * tasks.length)];
+      return {prompt:task.prompt, display:'<div class="math-life-display">'+task.display+'</div>',
+        hintSteps:[task.hint], explanation:task.hint,
+        options:shuffle(task.options.map(label => ({label, ok:label === task.answer})))};
+    }},
     {id:'word', name:'生活应用题', icon:'🛒', sub:'读题解决 20 以内问题', gen(){
       const add = Math.random() < .5;
       const difficulty = currentDifficultyLevel('word');
@@ -2045,6 +2120,36 @@ function studyDaysThisWeek(){
 /* ================= 错题与复习 ================= */
 let reviewsAvailable = true;
 let reviewFilter = 'pending';
+let reviewBatch = null;
+const REVIEW_INTERVAL_DAYS = [1,3,7];
+const REVIEW_BATCH_SIZE = 5;
+
+function reviewDateAfter(date, days){
+  const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  result.setDate(result.getDate() + days);
+  return todayStr(result);
+}
+function reviewDueDate(entry){
+  if (typeof entry.nextReviewDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.nextReviewDate)) return entry.nextReviewDate;
+  return '';
+}
+function dueReviewEntries(date){
+  return reviewEntries.filter(entry => !entry.mastered && reviewDateAfterStatus(entry, date))
+    .sort((a,b) => reviewDueDate(a).localeCompare(reviewDueDate(b)) || a.lastWrongAt.localeCompare(b.lastWrongAt));
+}
+function reviewDateAfterStatus(entry, date){
+  const due = reviewDueDate(entry);
+  return !due || due <= date;
+}
+function updateReviewSchedule(entry, correct, date){
+  const streak = Number.isInteger(entry.reviewStreak) && entry.reviewStreak > 0 ? entry.reviewStreak : 0;
+  const day = todayStr(date);
+  if (correct && (entry.lastSuccessfulReviewDate === day || (reviewDueDate(entry) && reviewDueDate(entry) > day))) return;
+  entry.reviewStreak = correct ? streak + 1 : 0;
+  entry.lastReviewDate = day;
+  entry.lastSuccessfulReviewDate = correct ? day : '';
+  entry.nextReviewDate = correct ? reviewDateAfter(date, REVIEW_INTERVAL_DAYS[Math.min(entry.reviewStreak - 1, REVIEW_INTERVAL_DAYS.length - 1)]) : day;
+}
 
 function loadReviews(){
   reviewEntries = [];
@@ -2125,6 +2230,7 @@ function recordWrong(sid, gid, question, answer){
   entry.lastWrongAt = new Date().toISOString();
   entry.wrongCount++;
   entry.mastered = false;
+  updateReviewSchedule(entry, false, new Date());
   saveReviews();
 }
 function lessonReviewQuestion(type, quiz, options){
@@ -2147,6 +2253,23 @@ function reviewGame(sid, gid){
     }};
   }
   return Array.isArray(GAMES[sid]) && GAMES[sid].find(g => g.id === gid && g.gen);
+}
+function reviewSkillKey(gameId, question){
+  if (gameId === 'word'){
+    if (/story-scene addition/.test(question.display)) return 'addition';
+    if (/story-scene subtraction/.test(question.display)) return 'subtraction';
+    return null;
+  }
+  if (gameId === 'life-tools'){
+    if (question.prompt.includes('平均分')) return 'sharing';
+    if (question.prompt.includes('谁的多')) return 'comparison';
+    if (question.prompt.includes('几点半')) return 'half-hour';
+    return null;
+  }
+  if (gameId === 'hanzi-shapes'){
+    return question.prompt;
+  }
+  return gameId;
 }
 function escapeText(value){
   return String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -2179,6 +2302,7 @@ function questionPreview(q){
   return q.knownChar ? '汉字：' + q.knownChar : q.prompt + (detail ? ' · ' + detail : (q.autoSpeech ? ' · ' + q.autoSpeech : ''));
 }
 function openReview(){
+  reviewBatch = null;
   reviewFilter = 'pending';
   renderReviews();
   showScreen('review');
@@ -2191,10 +2315,22 @@ function renderReviews(){
     : !e.mastered && (reviewFilter !== 'characters' || e.question.parentJudgment))
     .sort((a,b) => b.lastWrongAt.localeCompare(a.lastWrongAt));
   const list = $('#reviewList');
+  const today = $('#reviewToday');
   if (!reviewsAvailable){
+    today.textContent = '';
     list.innerHTML = '<div class="card review-empty">无法读取错题记录，请检查浏览器存储。</div>';
     return;
   }
+  const due = dueReviewEntries(todayStr()).filter(entry => reviewGame(entry.subject, entry.game));
+  const confirmCount = reviewEntries.filter(entry => !entry.mastered && entry.reviewStreak >= 3).length;
+  today.innerHTML = '<div class="card review-today"><b>📅 今天可以复习 '+due.length+' 项</b>'
+    + '<p>每次最多 '+REVIEW_BATCH_SIZE+' 项，答对后隔 1、3、7 天再见；连续 3 次答对后请家长确认是否掌握。</p>'
+    + (due.length ? '<ul>'+due.slice(0, REVIEW_BATCH_SIZE).map(entry => '<li>'+escapeText(questionPreview(entry.question))+'</li>').join('')+'</ul>' : '')
+    + (confirmCount ? '<p>🌱 '+confirmCount+' 项已连续答对 3 次，请家长在下方确认。</p>' : '')
+    + (due.length ? '<button class="review-action primary" id="startReviewBatch">开始今天的复习（最多 '+REVIEW_BATCH_SIZE+' 项）</button>' : '')
+    + '</div>';
+  const start = $('#startReviewBatch');
+  if (start) start.onclick = startReviewBatch;
   if (!entries.length){
     list.innerHTML = '<div class="card review-empty">' + (reviewFilter === 'mastered' ? '还没有标记已掌握的记录。' : '这里还没有需要复习的内容，加油！') + '</div>';
     return;
@@ -2209,6 +2345,7 @@ function renderReviews(){
       + '<div class="review-question">' + escapeText(questionPreview(e.question)) + '</div>'
       + '<div class="review-meta">上次回答：' + escapeText(e.wrongAnswer) + ' · 记录 ' + e.wrongCount + ' 次<br>最近一次：' + escapeText(when)
       + ' · 重做答对 ' + (Number.isFinite(e.reviewCount) ? e.reviewCount : 0) + ' 次</div>'
+      + '<div class="review-meta">'+(e.reviewStreak >= 3 && !e.mastered ? '🌱 连续答对 '+e.reviewStreak+' 次，请家长确认是否掌握' : (reviewDueDate(e) && !e.mastered ? '下次复习：'+escapeText(reviewDueDate(e))+' · 连续答对 '+(e.reviewStreak || 0)+' 次' : ''))+'</div>'
       + '<div class="review-actions">'
       + (game ? '<button class="review-action primary" data-review-action="retry">再练一次</button><button class="review-action" data-review-action="similar">类似题</button>' : '')
       + '<button class="review-action" data-review-action="master">' + (e.mastered ? '移回待复习' : '标记已掌握') + '</button>'
@@ -2219,7 +2356,26 @@ function setReviewFilter(filter){
   reviewFilter = filter;
   renderReviews();
 }
-function reviewAction(id, action){
+function startReviewBatch(){
+  const entries = dueReviewEntries(todayStr()).filter(entry => reviewGame(entry.subject, entry.game)).slice(0, REVIEW_BATCH_SIZE);
+  if (!entries.length){ toast('今天暂时没有可练习的题目'); return; }
+  reviewBatch = {ids:entries.map(entry => entry.id), index:0};
+  startNextReviewBatchItem();
+}
+function startNextReviewBatchItem(){
+  if (!reviewBatch || reviewBatch.index >= reviewBatch.ids.length){
+    reviewBatch = null;
+    renderReviews();
+    showScreen('review');
+    toast('今天这组复习完成啦！');
+    return;
+  }
+  const entry = reviewEntries.find(item => item.id === reviewBatch.ids[reviewBatch.index]);
+  if (!entry || entry.mastered){ reviewBatch.index++; startNextReviewBatchItem(); return; }
+  const similar = !entry.question.parentJudgment && (reviewBatch.index + (entry.reviewStreak || 0)) % 2 === 1;
+  reviewAction(entry.id, similar ? 'similar' : 'retry', true);
+}
+function reviewAction(id, action, batch){
   const entry = reviewEntries.find(e => e.id === id);
   if (!entry) { toast('找不到这条复习记录'); return; }
   if (action === 'master'){
@@ -2232,15 +2388,20 @@ function reviewAction(id, action){
   if (!game){ toast('原关卡不可用，暂时无法复习'); return; }
   let question = entry.question;
   if (action === 'similar'){
+    const skill = reviewSkillKey(entry.game, entry.question);
     for (let i=0; i<20; i++){
       const candidate = game.gen();
-      if (questionKey(entry.subject, entry.game, candidate) !== entry.key){ question = candidate; break; }
+      if (skill && reviewSkillKey(entry.game, candidate) === skill
+        && questionKey(entry.subject, entry.game, candidate) !== entry.key){ question = candidate; break; }
     }
-    if (question === entry.question){ toast('暂时没有不同的类似题，请试试重做原题'); return; }
+    if (question === entry.question){
+      if (!batch){ toast('暂时没有不同的类似题，请试试重做原题'); return; }
+      action = 'retry';
+    }
   }
   CUR.subject = entry.subject;
   CUR.game = entry.game;
-  reviewSession = {entryId:entry.id, similar:action === 'similar'};
+  reviewSession = {entryId:entry.id, similar:action === 'similar', batch:!!batch, hadMistake:false};
   $('#gameTitle').textContent = game.icon + ' ' + game.name + (reviewSession.similar ? ' · 类似题' : ' · 再练一次');
   updateHUD();
   showScreen('game');
@@ -2248,11 +2409,26 @@ function reviewAction(id, action){
 }
 function finishReview(correct){
   if (!reviewSession) return;
-  if (correct && !reviewSession.similar){
-    const entry = reviewEntries.find(e => e.id === reviewSession.entryId);
-    if (entry){ entry.reviewCount = (entry.reviewCount || 0) + 1; saveReviews(); }
+  const session = reviewSession;
+  const entry = reviewEntries.find(e => e.id === session.entryId);
+  if (entry){
+    if (correct && !session.similar) entry.reviewCount = (entry.reviewCount || 0) + 1;
+    updateReviewSchedule(entry, correct && !session.hadMistake, new Date());
+    saveReviews();
   }
-  nextTimer = setTimeout(() => { renderReviews(); showScreen('review'); }, 1400);
+  nextTimer = setTimeout(() => {
+    if (session.batch && reviewBatch){ reviewBatch.index++; startNextReviewBatchItem(); }
+    else { renderReviews(); showScreen('review'); }
+  }, 1400);
+}
+function recordReviewMistake(){
+  if (!reviewSession || reviewSession.hadMistake) return;
+  reviewSession.hadMistake = true;
+  const entry = reviewEntries.find(item => item.id === reviewSession.entryId);
+  if (entry){
+    updateReviewSchedule(entry, false, new Date());
+    saveReviews();
+  }
 }
 document.querySelectorAll('[data-review-filter]').forEach(button => {
   button.onclick = () => setReviewFilter(button.dataset.reviewFilter);
@@ -2355,6 +2531,7 @@ function renderSubject(sid){
 }
 function startGame(sid, gid){
   reviewSession = null;
+  reviewBatch = null;
   CUR.subject = sid; CUR.game = gid;
   if (nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
   const g = GAMES[sid].find(x => x.id === gid);
@@ -2513,6 +2690,10 @@ function renderQuestion(savedQuestion){
       + '</div>';
   }
   html += '<div class="display">'+(reviewSession ? safeQuestionDisplay(q.display) : q.display)+'</div>';
+  if (CUR.subject === 'math'){
+    html += '<div class="math-tool-actions question-tools"><button type="button" data-math-tool="count">🍎 摆苹果试试</button>'
+      + '<button type="button" data-math-tool="line">📏 用数轴看看</button></div>';
+  }
   if (q.keypad){
     html += '<div class="keypad'+(q.options.length > 15 ? ' wide' : '')+'">'
       + q.options.map((o,i)=>'<button class="opt" data-i="'+i+'">'+escapeText(o.label)+'</button>').join('')
@@ -2530,6 +2711,9 @@ function renderQuestion(savedQuestion){
       + '</div>';
   }
   box.innerHTML = html;
+  box.querySelectorAll('[data-math-tool]').forEach(button => {
+    button.onclick = () => openMathTools(button.dataset.mathTool, 'game');
+  });
   box.querySelectorAll('[data-hanzi-level]').forEach(button => {
     button.onclick = () => setHanziLevel(Number(button.dataset.hanziLevel));
   });
@@ -2552,6 +2736,7 @@ function renderQuestion(savedQuestion){
             dailyEvent('answer', CUR.subject);
           }
         } else {
+          recordReviewMistake();
           recordWrong(CUR.subject, CUR.game, q, '还不认识');
           showFeedback(false, '没关系，下次再认识这个字');
         }
@@ -2579,6 +2764,7 @@ function renderQuestion(savedQuestion){
         if (q.knownChar) markCharacterKnown(q.knownChar);
         btn.classList.add('correct');
         box.querySelectorAll('.opt').forEach(b => b.disabled = true);
+        box.querySelectorAll('[data-math-tool]').forEach(b => b.disabled = true);
         if (reviewSession){
           showFeedback(true, '可以在复习本中标记是否掌握');
         } else {
@@ -2600,6 +2786,7 @@ function renderQuestion(savedQuestion){
         if (reviewSession) finishReview(true);
         else nextTimer = setTimeout(renderQuestion, 1400);
       } else {
+        recordReviewMistake();
         recordWrong(CUR.subject, CUR.game, q, [o.emoji, o.label || o.name].filter(Boolean).join(' '));
         btn.classList.add('wrong'); btn.disabled = true;
         showFeedback(false, difficultyNote);
@@ -2833,7 +3020,7 @@ function boot(){
 }
 $('#profileChip').onclick = () => { renderProfiles(); showScreen('profiles'); };
 $('#gameBack').onclick = () => {
-  if (reviewSession){ renderReviews(); showScreen('review'); }
+  if (reviewSession){ reviewBatch = null; renderReviews(); showScreen('review'); }
   else { renderSubject(CUR.subject); showScreen('subject'); }
 };
 $('#micBtn').onclick = toggleMic;
