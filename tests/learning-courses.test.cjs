@@ -66,4 +66,7 @@ test('hanzi scenes contain their target and games have one unambiguous answer', 
     assert.equal(new Set(game.options).size, game.options.length);
     assert.ok(game.options.every(option => active.has(option)));
   }
+  assert.ok(context.window.HANZI_MINI_GAMES.length >= 40);
+  assert.equal(new Set(context.window.HANZI_MINI_GAMES.map(game => game.prompt)).size,
+    context.window.HANZI_MINI_GAMES.length);
 });

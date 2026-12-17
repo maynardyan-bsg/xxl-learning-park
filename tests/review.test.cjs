@@ -123,6 +123,8 @@ test('similar story and life tasks stay in the same skill category', () => {
   assert.equal(run(`reviewSkillKey('word', {display:'旧题'})`), null);
   assert.equal(run(`reviewSkillKey('life-tools', {prompt:'6 个苹果平均分给 2 个小朋友'})`), 'sharing');
   assert.equal(run(`reviewSkillKey('life-tools', {prompt:'钟面上是几点半？'})`), 'half-hour');
+  assert.equal(run(`reviewSkillKey('life-tools', {prompt:'篮子里有3个苹果，现在一共多少？'})`), 'addition');
+  assert.equal(run(`reviewSkillKey('life-tools', {prompt:'吃掉3块饼干，还剩多少？'})`), 'subtraction');
   assert.notEqual(
     run(`reviewSkillKey('hanzi-shapes', {prompt:'哪个字有“氵”（三点水）？'})`),
     run(`reviewSkillKey('hanzi-shapes', {prompt:'哪个字有“艹”（草字头）？'})`)

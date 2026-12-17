@@ -1252,78 +1252,183 @@ function answerLesQuiz(v){
 
 /* ---------- 绘本跟读 ---------- */
 const CN_BOOKS = [
-  {title:'太阳公公', cover:'☀️', pages:[
+  {title:'太阳公公', cover:'☀️', theme:'自然观察', parentTip:'和孩子一起找找，太阳照到了谁；也可以说说阳光照在身上是什么感觉。', picturePage:2, picturePrompt:'看看图，小花在做什么？', questions:[
+    {prompt:'太阳公公给谁带来了温暖？', options:['小鸟','小鱼','小猫'], answer:0, hint:'回头看看小鸟那一页。'}
+  ], sequence:[0,1,3], pages:[
     {e:'🌅', t:'太阳公公起床了。'},
     {e:'⛰️', t:'他慢慢地爬上了山顶。'},
     {e:'🌸', t:'他给小花照亮。'},
     {e:'🐦', t:'他给小鸟温暖。'},
     {e:'🌞', t:'大家说：谢谢你，太阳公公！'}
   ]},
-  {title:'小鸭子学游泳', cover:'🦆', pages:[
+  {title:'小鸭子学游泳', cover:'🦆', theme:'勇敢尝试', parentTip:'和孩子聊聊：遇到新事情有点害怕时，可以请谁陪伴？', picturePage:2, picturePrompt:'看看图，小鸭子正在做什么？', questions:[
+    {prompt:'谁鼓励小鸭子下水试试？', options:['妈妈','小猫','小鸟'], answer:0, hint:'想想小鸭子下水前，谁和她说了话。'}
+  ], sequence:[0,2,4], pages:[
     {e:'🏞️', t:'小鸭子来到河边。'},
     {e:'🦆💬', t:'妈妈说：别怕，下水试试。'},
     {e:'💦', t:'小鸭子扑通跳进水里。'},
     {e:'🏊', t:'她越游越快。'},
     {e:'🦆🎉', t:'她开心地说：我会游泳啦！'}
   ]},
-  {title:'大象的鼻子', cover:'🐘', pages:[
+  {title:'大象的鼻子', cover:'🐘', theme:'动物朋友', parentTip:'和孩子说说大象的鼻子能做什么，再想想其他动物的特别本领。', picturePage:2, picturePrompt:'看看图，大象可能要做什么？', questions:[
+    {prompt:'大象用鼻子摘了什么？', options:['苹果','帽子','积木'], answer:0, hint:'看看大象摘果子的那一页。'}
+  ], sequence:[1,2,3], pages:[
     {e:'🐘', t:'大象的鼻子长长的。'},
     {e:'🚿', t:'他用鼻子喝水。'},
     {e:'🍎', t:'他用鼻子摘果子。'},
     {e:'🛁', t:'他还给朋友洗洗澡。'},
     {e:'🐘❤️', t:'大家都喜欢大象的鼻子。'}
   ]},
-  {title:'下雨了', cover:'🌧️', pages:[
+  {title:'下雨了', cover:'🌧️', theme:'自然观察', parentTip:'和孩子一起观察雨前、雨中和雨后的变化，听听孩子自己的发现。', picturePage:2, picturePrompt:'看看图，小蚂蚁躲在哪里？', questions:[
+    {prompt:'下雨时，小蚂蚁躲在哪里？', options:['蘑菇下','树洞里','屋子里'], answer:0, hint:'想想那把像伞的蘑菇。'},
+    {prompt:'雨停后，天空出现了什么？', options:['彩虹','雪花','星星'], answer:0, hint:'看看故事的最后一页。'}
+  ], sequence:[0,1,4], pages:[
     {e:'☁️', t:'天空飘来了乌云。'},
     {e:'🌧️', t:'哗啦啦，下雨了。'},
     {e:'🍄', t:'小蚂蚁躲在蘑菇伞下。'},
     {e:'🐸', t:'小青蛙在雨里唱歌。'},
     {e:'🌈', t:'雨停了，彩虹出来了！'}
+  ]},
+  {title:'小兔的红围巾', cover:'🧣', theme:'温暖相伴', parentTip:'问问孩子，小兔和小熊是怎么互相照顾的，也欢迎孩子分享自己的想法。', picturePage:3, picturePrompt:'看看图，小兔和小熊在做什么？', questions:[
+    {prompt:'小熊给小兔带来了什么？', options:['落下的围巾','一把伞','一本书'], answer:0, hint:'想想小兔出门时忘记了什么。'}
+  ], sequence:[0,2,4], pages:[
+    {e:'🐰🧣', t:'小兔有一条红围巾。'},
+    {e:'🐰🚪', t:'她出门玩，忘记带围巾。'},
+    {e:'🧸🧣', t:'小熊捡起围巾，追了上来。'},
+    {e:'🐰🧸', t:'小兔说谢谢，请小熊一起玩。'},
+    {e:'🐰🧣🧸', t:'两个朋友暖暖和和地回家了。'}
+  ]},
+  {title:'种子醒来了', cover:'🌱', theme:'自然观察', parentTip:'如果方便，可以和孩子用杯子种一颗豆子，慢慢观察变化。', picturePage:2, picturePrompt:'看看图，种子发生了什么变化？', questions:[
+    {prompt:'小朋友给种子浇了什么？', options:['水','牛奶','果汁'], answer:0, hint:'想想植物平时需要什么。'}
+  ], sequence:[0,1,2], pages:[
+    {e:'🫘🪴', t:'一颗小种子住进泥土里。'},
+    {e:'🫗💧', t:'小朋友给它浇了水。'},
+    {e:'🌱', t:'过了几天，小芽钻出了土。'},
+    {e:'☀️🌱', t:'阳光照着它，小芽慢慢长高。'},
+    {e:'🌿😊', t:'小朋友每天来看它，开心极了。'}
+  ]},
+  {title:'小猫找球', cover:'🧶', theme:'动手动脑', parentTip:'邀请孩子边看边说小猫在哪里找过球，也可以一起玩藏东西的游戏。', picturePage:3, picturePrompt:'看看图，小猫在哪里发现了球？', questions:[
+    {prompt:'小猫最后在哪里找到了球？', options:['椅子下面','桌子上面','门外'], answer:0, hint:'回头看看椅子那一页。'}
+  ], sequence:[0,2,3], pages:[
+    {e:'🐱🧶', t:'小猫的毛线球滚走了。'},
+    {e:'🐱📦', t:'小猫看看箱子里，没有球。'},
+    {e:'🐱🛏️', t:'她又看看床边，还是没有。'},
+    {e:'🪑🧶', t:'咦，球躲在椅子下面！'},
+    {e:'🐱🧶🎉', t:'小猫找到球，又开心地玩起来。'}
+  ]},
+  {title:'一起搭座桥', cover:'🌉', theme:'温暖相伴', parentTip:'和孩子聊聊两个朋友怎样一起解决问题，鼓励孩子用自己的话表达。', picturePage:2, picturePrompt:'看看图，两个朋友怎样搭桥？', questions:[
+    {prompt:'小兔和小熊用什么搭了桥？', options:['积木','树叶','围巾'], answer:0, hint:'看看他们一起搬来的东西。'}
+  ], sequence:[0,2,4], pages:[
+    {e:'🐰🧸', t:'小兔和小熊想让玩具车过小河。'},
+    {e:'🚗〰️', t:'小河挡住了车的路。'},
+    {e:'🐰🧸🧱', t:'他们一起搬来积木搭了一座桥。'},
+    {e:'🚗🌉', t:'小车慢慢开上桥。'},
+    {e:'🚗🎉', t:'小车过河啦，两个朋友笑了。'}
   ]}
 ];
-const RB = { book:null, key:'', page:0, rec:null, chunks:[], blobUrl:null, recording:false };
+const RB = { book:null, key:'', page:0, rec:null, blobUrl:null, recording:false, recordingPending:false, recordingToken:0, activity:null };
 function openBooks(){
+  stopRec(true);
+  RB.activity = null;
   const done = extraArr('books');
-  $('#bookShelf').innerHTML = '<div class="book-shelf">'
-    + CN_BOOKS.map((b,i) => '<button class="book-cover" onclick="openCnBook('+i+')">'
+  const themes = [...new Set(CN_BOOKS.map(book => book.theme))];
+  $('#bookShelf').innerHTML = themes.map(theme => '<section class="book-theme"><h2>'+escapeText(theme)+'</h2><div class="book-shelf">'
+    + CN_BOOKS.map((b,i) => b.theme === theme ? '<button class="book-cover" onclick="openCnBook('+i+')">'
         + '<span class="bk-emoji">'+b.cover+'</span><span class="bk-name">'+b.title+'</span>'
         + '<span class="bk-pages">'+b.pages.length+' 页 · 跟读</span>'
         + (done.includes('cn'+i) ? '<span class="bk-done">✅ 已读完</span>' : '')
-        + '</button>').join('')
-    + '</div>'
-    + '<p class="ph-note">每页可以听一听，再点 🎤 自己读一遍，听听自己的声音。</p>';
+        + '</button>' : '').join('')
+    + '</div></section>').join('')
+    + '<p class="ph-note">每页可以听一听或录音跟读；读完可以和家长一起聊聊，互动可跳过。</p>';
   $('#bookShelf').style.display = 'block';
   $('#bookReader').style.display = 'none';
   showScreen('books');
 }
 function openCnBook(i){
-  RB.book = CN_BOOKS[i]; RB.key = 'cn'+i; RB.page = 0;
+  if (!Number.isInteger(i) || !CN_BOOKS[i]) throw new Error('Unknown picture book: ' + i);
   stopRec(true);
+  RB.book = CN_BOOKS[i]; RB.key = 'cn'+i; RB.page = 0; RB.activity = null;
   $('#bookShelf').style.display = 'none';
   $('#bookReader').style.display = 'block';
   renderBookPage();
 }
-function renderBookPage(){
+function renderBookPage(readAloud = true){
   const b = RB.book, p = b.pages[RB.page];
   $('#bookReader').innerHTML =
     '<div class="book-page">'
-    + '<div class="b-idx">'+b.title+' · 第 '+(RB.page+1)+'/'+b.pages.length+' 页</div>'
-    + '<div class="b-emoji">'+p.e+'</div>'
-    + '<div class="b-text">'+p.t+'</div>'
+    + '<button class="hanzi-class-back" onclick="openBooks()">← 返回书架</button>'
+    + '<div class="b-idx">'+escapeText(b.title)+' · 第 '+(RB.page+1)+'/'+b.pages.length+' 页</div>'
+    + '<div class="b-emoji">'+escapeText(p.e)+'</div>'
+    + '<div class="b-text">'+escapeText(p.t)+'</div>'
+    + '<p class="book-parent-tip"><b>🌱 亲子共读：</b>'+escapeText(b.parentTip)+'</p>'
     + '<div class="book-ctl">'
-    + '<button class="les-btn" onclick="speak(\''+p.t+'\',\'zh-CN\')">🔊 听一听</button>'
-    + '<button class="les-btn'+(RB.recording?' primary':'')+'" id="recBtn" onclick="toggleRec()">'
-    + (RB.recording ? '<span class="rec-dot"></span>停止' : '🎤 我来读') + '</button>'
+    + '<button class="les-btn" id="bookListen" '+(RB.recording || RB.recordingPending ? 'disabled' : '')+'>🔊 听一听</button>'
+    + '<button class="les-btn'+(RB.recording?' primary':'')+'" id="recBtn" onclick="toggleRec()" '+(RB.recordingPending?'disabled':'')+'>'
+    + (RB.recordingPending ? '正在打开麦克风…' : (RB.recording ? '<span class="rec-dot"></span>停止' : '🎤 我来读')) + '</button>'
     + (RB.blobUrl ? '<button class="les-btn" onclick="document.getElementById(\'myAudio\').play()">▶️ 听我的</button>' : '')
     + '</div>'
     + (RB.blobUrl ? '<audio id="myAudio" src="'+RB.blobUrl+'" style="width:100%;margin-top:10px;"></audio>' : '')
+    + '<button class="book-activity-entry" onclick="openBookActivity()">💬 和家长一起聊聊（可跳过）</button>'
     + '<div class="book-nav">'
     + (RB.page > 0 ? '<button class="les-btn" onclick="bookPage(-1)">⬅ 上一页</button>' : '<span></span>')
     + (RB.page < b.pages.length-1
         ? '<button class="les-btn primary" onclick="bookPage(1)">下一页 ➡</button>'
         : '<button class="les-btn primary" onclick="finishCnBook()">读完啦 🎉</button>')
     + '</div></div>';
-  speak(p.t, 'zh-CN');
+  $('#bookListen').onclick = () => speak(p.t, 'zh-CN');
+  if (readAloud) speak(p.t, 'zh-CN');
+}
+function openBookActivity(){
+  stopRec(true);
+  RB.activity = {answers:[], order:[], orderMessage:''};
+  renderBookActivity();
+}
+function renderBookActivity(){
+  const book = RB.book, activity = RB.activity;
+  const picture = book.pages[book.picturePage];
+  const options = [book.sequence[1], book.sequence[2], book.sequence[0]];
+  const remaining = options.filter(index => !activity.order.includes(index));
+  $('#bookReader').innerHTML = '<div class="book-page book-activity">'
+    + '<button class="hanzi-class-back" onclick="returnToBookPage()">← 返回故事</button>'
+    + '<h2>💬 和家长一起聊聊</h2>'
+    + '<p class="book-activity-note">可以一起说，不必记录答案；不想玩时随时返回故事。</p>'
+    + '<p class="book-parent-tip"><b>🌱 亲子共读：</b>'+escapeText(book.parentTip)+'</p>'
+    + '<section class="book-activity-section"><h3>🖼️ 看图说一句</h3><div class="book-picture">'+escapeText(picture.e)+'</div>'
+    + '<p>'+escapeText(book.picturePrompt)+'</p><p class="book-activity-note">说给家长听，说出自己的想法就好。</p></section>'
+    + book.questions.map((question,index) => '<section class="book-activity-section"><h3>🤔 想一想 '+(index+1)+'</h3><p>'+escapeText(question.prompt)+'</p>'
+      + '<div class="book-choice-list">'+question.options.map((option,optionIndex) => '<button class="les-btn" data-book-question="'+index+'" data-book-option="'+optionIndex+'">'+escapeText(option)+'</button>').join('')+'</div>'
+      + '<p class="book-activity-feedback" aria-live="polite">'+escapeText(activity.answers[index] || '')+'</p></section>').join('')
+    + '<section class="book-activity-section"><h3>🔢 故事顺序排一排</h3><p>先后点选三张故事卡片，排出故事发生的顺序。</p>'
+    + '<div class="book-order-selected" aria-live="polite">'+(activity.order.length ? activity.order.map((index,i) =>
+      '<span>'+(i+1)+'. '+escapeText(book.pages[index].e)+' '+escapeText(book.pages[index].t)+'</span>').join('') : '还没有选择卡片')+'</div>'
+    + '<div class="book-order-options">'+remaining.map(index => '<button class="book-order-card" data-book-page="'+index+'">'
+      + '<span>'+escapeText(book.pages[index].e)+'</span>'+escapeText(book.pages[index].t)+'</button>').join('')+'</div>'
+    + '<p class="book-activity-feedback" aria-live="polite">'+escapeText(activity.orderMessage)+'</p>'
+    + '<button class="les-btn" id="bookOrderReset">重新排列</button></section>'
+    + '<button class="les-btn primary" onclick="returnToBookPage()">返回故事</button></div>';
+  $('#bookReader').querySelectorAll('[data-book-question]').forEach(button => {
+    button.onclick = () => {
+      const index = Number(button.dataset.bookQuestion);
+      const question = book.questions[index];
+      activity.answers[index] = Number(button.dataset.bookOption) === question.answer ? '答对啦！一起说说你是怎么发现的。' : '再想一想：'+question.hint;
+      button.closest('.book-activity-section').querySelector('.book-activity-feedback').textContent = activity.answers[index];
+    };
+  });
+  $('#bookReader').querySelectorAll('[data-book-page]').forEach(button => {
+    button.onclick = () => {
+      activity.order.push(Number(button.dataset.bookPage));
+      if (activity.order.length === book.sequence.length){
+        activity.orderMessage = activity.order.every((index,i) => index === book.sequence[i])
+          ? '排对啦！一起讲一讲这个故事吧。' : '顺序还不太一样，可以回看故事，再重新排列。';
+      }
+      renderBookActivity();
+    };
+  });
+  $('#bookOrderReset').onclick = () => { activity.order = []; activity.orderMessage = ''; renderBookActivity(); };
+}
+function returnToBookPage(){
+  RB.activity = null;
+  renderBookPage();
 }
 function bookPage(n){
   stopRec(true);
@@ -1339,32 +1444,63 @@ function finishCnBook(){
   openBooks();
 }
 async function toggleRec(){
+  if (RB.recordingPending) return;
   if (RB.recording){ stopRec(false); return; }
+  const token = ++RB.recordingToken;
+  RB.recordingPending = true;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  renderBookPage(false);
+  let stream;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio:true });
-    RB.chunks = [];
-    RB.rec = new MediaRecorder(stream);
-    RB.rec.ondataavailable = e => RB.chunks.push(e.data);
-    RB.rec.onstop = () => {
+    stream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    if (token !== RB.recordingToken){ stream.getTracks().forEach(t => t.stop()); return; }
+    const chunks = [];
+    const recorder = new MediaRecorder(stream);
+    RB.rec = recorder;
+    recorder.ondataavailable = e => chunks.push(e.data);
+    recorder.onerror = event => {
       stream.getTracks().forEach(t => t.stop());
-      RB.blobUrl = URL.createObjectURL(new Blob(RB.chunks));
+      if (token !== RB.recordingToken) return;
+      RB.recordingToken++;
+      RB.rec = null;
       RB.recording = false;
-      renderBookPage();
+      console.error('绘本录音失败', event.error);
+      renderBookPage(false);
+      toast('录音失败，请检查麦克风后重试');
     };
-    RB.rec.start();
+    recorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      if (token !== RB.recordingToken) return;
+      if (RB.blobUrl) URL.revokeObjectURL(RB.blobUrl);
+      RB.blobUrl = URL.createObjectURL(new Blob(chunks, {type:recorder.mimeType}));
+      RB.rec = null;
+      RB.recording = false;
+      renderBookPage(false);
+    };
+    recorder.start();
+    RB.recordingPending = false;
     RB.recording = true;
-    renderBookPage();
+    renderBookPage(false);
     toast('🎤 正在录音，读完这一页再点停止');
   } catch(e){
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    if (token !== RB.recordingToken) return;
+    RB.rec = null;
+    RB.recordingPending = false;
+    renderBookPage(false);
+    console.error('绘本录音失败', e);
     toast('无法使用麦克风，请检查权限');
   }
 }
 function stopRec(silent){
+  if (silent) RB.recordingToken++;
   if (RB.rec && RB.rec.state === 'recording'){
-    try { RB.rec.stop(); } catch(e){}
+    RB.rec.stop();
   }
   RB.recording = false;
-  if (silent && RB.blobUrl){ try { URL.revokeObjectURL(RB.blobUrl); } catch(e){} RB.blobUrl = null; }
+  RB.recordingPending = false;
+  if (silent && RB.blobUrl){ URL.revokeObjectURL(RB.blobUrl); RB.blobUrl = null; }
+  if (silent) RB.rec = null;
 }
 
 /* ---------- 科学实验 ---------- */
@@ -1563,6 +1699,7 @@ let hanziClassState = null;
 let pinyinCourseState = null;
 
 function showScreen(name){
+  if (name !== 'books' && $('#scr-books').classList.contains('active')) stopRec(true);
   if (name !== 'game' && nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
   if (name !== 'game' && !(name === 'math-tools' && mathToolReturn === 'game')) reviewSession = null;
   $$('.screen').forEach(s => s.classList.remove('active'));
@@ -1593,34 +1730,130 @@ function shuffle(a){
 const SENT_BANK = [
   {s:'小鸟在___飞。', o:['天上','水里','地下'], a:0},
   {s:'鱼儿在___游。', o:['水里','树上','天上'], a:0},
-  {s:'兔子爱吃___。', o:['萝卜','骨头','小草'], a:0},
+  {s:'小狗用___看东西。', o:['眼睛','耳朵','鼻子'], a:0},
   {s:'下雨天要带___。', o:['雨伞','泳圈','墨镜'], a:0},
   {s:'我们用___听声音。', o:['耳朵','眼睛','鼻子'], a:0},
   {s:'冬天很___，要穿棉袄。', o:['冷','热','暖和'], a:0},
-  {s:'苹果是___的。', o:['红色','蓝色','黑色'], a:0},
+  {s:'红苹果的颜色是___。', o:['红色','蓝色','黑色'], a:0},
   {s:'妈妈在___做饭。', o:['厨房','卧室','厕所'], a:0},
-  {s:'太阳出来了，天气很___。', o:['晴朗','下雨','刮风'], a:0},
+  {s:'天空晴朗，阳光___。', o:['明媚','湿透','结冰'], a:0},
   {s:'小明用___写字。', o:['铅笔','杯子','枕头'], a:0},
-  {s:'小狗爱啃___。', o:['骨头','白菜','西瓜'], a:0},
-  {s:'晚上天上有___和星星。', o:['月亮','太阳','白云'], a:0}
+  {s:'小朋友用___刷牙。', o:['牙刷','毛巾','袜子'], a:0},
+  {s:'晴朗的夜晚，天上可以看到___。', o:['星星','彩虹','太阳'], a:0},
+  {s:'口渴了，我喝一杯___。', o:['水','沙子','石头'], a:0},
+  {s:'小猫用___抓住毛线球。', o:['爪子','翅膀','鱼鳍'], a:0},
+  {s:'我用___擦干净湿手。', o:['毛巾','积木','树叶'], a:0},
+  {s:'看书的时候，我轻轻翻开___。', o:['书页','鞋子','锅盖'], a:0},
+  {s:'过马路时，要看___。', o:['红绿灯','电视','冰箱'], a:0},
+  {s:'天黑了，房间里可以打开___。', o:['灯','水龙头','窗帘'], a:0},
+  {s:'小朋友坐在___上吃饭。', o:['椅子','铅笔','书包'], a:0},
+  {s:'小鸟用___在天空飞。', o:['翅膀','鱼鳍','车轮'], a:0},
+  {s:'洗完手，要关好___。', o:['水龙头','抽屉','书本'], a:0},
+  {s:'小树的叶子长在___上。', o:['树枝','石头','水杯'], a:0},
+  {s:'妈妈把米饭放进___里。', o:['碗','帽子','手套'], a:0},
+  {s:'我们用___闻花香。', o:['鼻子','耳朵','眼睛'], a:0},
+  {s:'要下雨了，出门可以穿___。', o:['雨衣','睡衣','围裙'], a:0},
+  {s:'冬天手冷，可以戴___。', o:['手套','凉鞋','泳镜'], a:0},
+  {s:'我用___给花浇水。', o:['水壶','枕头','书包'], a:0},
+  {s:'小鱼用___在水里游。', o:['鱼鳍','车轮','翅膀'], a:0},
+  {s:'要画一条直线，可以用___。', o:['尺子','毛巾','杯子'], a:0},
+  {s:'我们用___走路。', o:['脚','耳朵','头发'], a:0},
+  {s:'晚上睡觉前，我和家人说___。', o:['晚安','早上好','谢谢款待'], a:0},
+  {s:'东西掉在地上，我把它___。', o:['捡起来','扔出去','藏起来'], a:0},
+  {s:'小朋友在纸上画了一个___。', o:['圆圈','声音','香味'], a:0},
+  {s:'衣服脏了，需要把它___。', o:['洗干净','吃掉','种起来'], a:0},
+  {s:'听故事时，我们安静地用___听。', o:['耳朵','鼻子','手指'], a:0},
+  {s:'小船在___上漂。', o:['水面','天上','树枝'], a:0},
+  {s:'下雪时，雪花从___飘落。', o:['天空','地底','水杯'], a:0},
+  {s:'看完书，我把书放回___。', o:['书架','饭碗','鞋子'], a:0},
+  {s:'小朋友用___剪纸。', o:['剪刀','勺子','帽子'], a:0},
+  {s:'小树生长需要水和___。', o:['阳光','玩具','袜子'], a:0},
+  {s:'饭前要先___。', o:['洗手','睡觉','穿雨衣'], a:0},
+  {s:'妈妈给我讲了一个___。', o:['故事','桌子','苹果'], a:0}
 ];
 const MEASURE_BANK = [
   {e:'🐮', n:'牛', m:'头'}, {e:'🐟', n:'鱼', m:'条'}, {e:'🐦', n:'鸟', m:'只'},
   {e:'🌸', n:'花', m:'朵'}, {e:'📖', n:'书', m:'本'}, {e:'🚗', n:'车', m:'辆'},
   {e:'🥛', n:'牛奶', m:'杯'}, {e:'👕', n:'衣服', m:'件'}, {e:'🐴', n:'马', m:'匹'},
-  {e:'🌳', n:'树', m:'棵'}, {e:'☂️', n:'雨伞', m:'把'}, {e:'🏠', n:'房子', m:'座'}
+  {e:'🌳', n:'树', m:'棵'}, {e:'☂️', n:'雨伞', m:'把'}, {e:'🏠', n:'房子', m:'座'},
+  {e:'🐘', n:'大象', m:'头'}, {e:'🐈', n:'小猫', m:'只'}, {e:'🐍', n:'小蛇', m:'条'},
+  {e:'🌻', n:'向日葵', m:'朵'}, {e:'📗', n:'故事书', m:'本'}, {e:'🚌', n:'公交车', m:'辆'},
+  {e:'🌲', n:'松树', m:'棵'}, {e:'✂️', n:'剪刀', m:'把'}, {e:'👗', n:'裙子', m:'件'},
+  {e:'⛰️', n:'山', m:'座'}, {e:'🧊', n:'冰块', m:'块'}, {e:'✉️', n:'信', m:'封'},
+  {e:'🪑', n:'椅子', m:'把'}, {e:'🛏️', n:'床', m:'张'}, {e:'🧦', n:'袜子', m:'双'}
 ];
 const ANTONYM_BANK = [
   {a:'大', b:'小'}, {a:'多', b:'少'}, {a:'上', b:'下'}, {a:'长', b:'短'},
   {a:'高', b:'矮'}, {a:'来', b:'去'}, {a:'开', b:'关'}, {a:'黑', b:'白'},
-  {a:'快', b:'慢'}, {a:'前', b:'后'}, {a:'左', b:'右'}, {a:'哭', b:'笑'}
+  {a:'快', b:'慢'}, {a:'前', b:'后'}, {a:'左', b:'右'}, {a:'哭', b:'笑'},
+  {a:'冷', b:'热'}, {a:'早', b:'晚'}, {a:'远', b:'近'}, {a:'胖', b:'瘦'},
+  {a:'轻', b:'重'}, {a:'里', b:'外'}, {a:'新', b:'旧'}, {a:'有', b:'无'},
+  {a:'进', b:'出'}, {a:'粗', b:'细'}, {a:'高兴', b:'难过'}, {a:'明亮', b:'黑暗'}
 ];
 const PATTERN_BANK = [
   {seq:[2,4,6], a:8}, {seq:[1,3,5], a:7}, {seq:[5,10,15], a:20},
   {seq:[1,2,3], a:4}, {seq:[3,6,9], a:12}, {seq:[4,8,12], a:16},
-  {seq:[10,20], a:30}, {seq:[6,7,8], a:9}
+  {seq:[6,7,8], a:9}, {seq:[2,3,4], a:5}, {seq:[4,5,6], a:7},
+  {seq:[7,8,9], a:10}, {seq:[8,9,10], a:11}, {seq:[9,10,11], a:12},
+  {seq:[3,5,7], a:9}, {seq:[4,6,8], a:10}, {seq:[6,8,10], a:12},
+  {seq:[8,10,12], a:14}, {seq:[10,12,14], a:16}, {seq:[2,5,8], a:11},
+  {seq:[4,7,10], a:13}, {seq:[1,4,7], a:10}, {seq:[2,6,10], a:14},
+  {seq:[5,9,13], a:17}, {seq:[15,14,13], a:12}, {seq:[12,11,10], a:9},
+  {seq:[10,8,6], a:4}, {seq:[18,16,14], a:12},
+  {seq:[10,11,12], a:13}, {seq:[11,12,13], a:14},
+  {seq:[12,13,14], a:15}, {seq:[13,14,15], a:16}, {seq:[14,15,16], a:17},
+  {seq:[5,7,9], a:11}, {seq:[7,9,11], a:13}, {seq:[9,11,13], a:15},
+  {seq:[11,13,15], a:17}, {seq:[12,14,16], a:18},
+  {seq:[5,8,11], a:14}, {seq:[7,10,13], a:16},
+  {seq:[8,11,14], a:17}, {seq:[9,12,15], a:18},
+  {seq:[3,7,11], a:15}, {seq:[6,10,14], a:18}, {seq:[7,11,15], a:19},
+  {seq:[20,19,18], a:17}, {seq:[14,13,12], a:11},
+  {seq:[11,10,9], a:8}, {seq:[8,7,6], a:5}, {seq:[16,15,14], a:13},
+  {seq:[20,18,16], a:14}, {seq:[16,14,12], a:10},
+  {seq:[14,12,10], a:8}, {seq:[12,10,8], a:6}
 ];
 const CLOCK_EMOJI = {1:'🕐',2:'🕑',3:'🕒',4:'🕓',5:'🕔',6:'🕕',7:'🕖',8:'🕗',9:'🕘',10:'🕙',11:'🕚',12:'🕛'};
+const HALF_CLOCK_EMOJI = {1:'🕜',2:'🕝',3:'🕞',4:'🕟',5:'🕠',6:'🕡',7:'🕢',8:'🕣',9:'🕤',10:'🕥',11:'🕦',12:'🕧'};
+const CLOCK_QUESTION_BANK = [
+  ...Object.entries(CLOCK_EMOJI).map(([hour, emoji]) => ({
+    hour:Number(hour), minute:0, emoji, answer:hour+' 点'
+  })),
+  ...Object.entries(HALF_CLOCK_EMOJI).map(([hour, emoji]) => ({
+    hour:Number(hour), minute:30, emoji, answer:hour+' 点半'
+  }))
+];
+const LIFE_MATH_TASKS = [
+  {prompt:'6 个苹果平均分给 2 个小朋友，每人几个？', display:'🍎🍎🍎 🍎🍎🍎', answer:'3 个', options:['2 个','3 个','4 个'], hint:'一人一个轮流分，直到分完。'},
+  {prompt:'4 个橘子平均分给 2 个小朋友，每人几个？', display:'🍊🍊 🍊🍊', answer:'2 个', options:['1 个','2 个','3 个'], hint:'一人一个轮流分，看看每人得到几个。'},
+  {prompt:'8 个苹果平均分给 2 个小朋友，每人几个？', display:'🍎🍎🍎🍎 🍎🍎🍎🍎', answer:'4 个', options:['3 个','4 个','5 个'], hint:'一人一个轮流分，直到分完。'},
+  {prompt:'10 个橘子平均分给 2 个小朋友，每人几个？', display:'🍊🍊🍊🍊🍊 🍊🍊🍊🍊🍊', answer:'5 个', options:['4 个','5 个','6 个'], hint:'一人一个轮流分，直到分完。'},
+  {prompt:'小猫有 5 条鱼，小狗有 3 条鱼，谁的多？', display:'🐱 🐟🐟🐟🐟🐟<br>🐶 🐟🐟🐟', answer:'小猫', options:['小猫','小狗','一样多'], hint:'分别数一数，再比较 5 和 3。'},
+  {prompt:'小兔有 2 根胡萝卜，小熊有 4 根，谁的多？', display:'🐰 🥕🥕<br>🐻 🥕🥕🥕🥕', answer:'小熊', options:['小兔','小熊','一样多'], hint:'分别数一数，再比较 2 和 4。'},
+  {prompt:'小兔有 3 根胡萝卜，小熊有 3 根，谁的多？', display:'🐰 🥕🥕🥕<br>🐻 🥕🥕🥕', answer:'一样多', options:['小兔','小熊','一样多'], hint:'分别数一数，两个都是 3。'},
+  {prompt:'小猫有 2 条鱼，小狗有 4 条鱼，谁的多？', display:'🐱 🐟🐟<br>🐶 🐟🐟🐟🐟', answer:'小狗', options:['小猫','小狗','一样多'], hint:'分别数一数，再比较 2 和 4。'},
+  {prompt:'钟面上是几点半？', display:'🕞', answer:'3 点半', options:['3 点半','6 点半','3 点整'], hint:'长针指向 6，短针在 3 和 4 之间。'},
+  {prompt:'钟面上是几点半？', display:'🕡', answer:'6 点半', options:['6 点半','3 点半','6 点整'], hint:'长针指向 6，短针在 6 和 7 之间。'},
+  {prompt:'钟面上是几点半？', display:'🕜', answer:'1 点半', options:['1 点半','2 点半','1 点整'], hint:'长针指向 6，短针在 1 和 2 之间。'},
+  {prompt:'钟面上是几点半？', display:'🕟', answer:'4 点半', options:['4 点半','5 点半','4 点整'], hint:'长针指向 6，短针在 4 和 5 之间。'},
+  {prompt:'钟面上是几点半？', display:'🕝', answer:'2 点半', options:['2 点半','5 点半','2 点整'], hint:'长针指向 6，短针在 2 和 3 之间。'},
+  {prompt:'钟面上是几点半？', display:'🕠', answer:'5 点半', options:['5 点半','6 点半','5 点整'], hint:'长针指向 6，短针在 5 和 6 之间。'},
+  {prompt:'钟面上是几点半？', display:'🕢', answer:'7 点半', options:['7 点半','8 点半','7 点整'], hint:'长针指向 6，短针在 7 和 8 之间。'},
+  {prompt:'钟面上是几点半？', display:'🕣', answer:'8 点半', options:['8 点半','9 点半','8 点整'], hint:'长针指向 6，短针在 8 和 9 之间。'},
+  {prompt:'钟面上是几点半？', display:'🕤', answer:'9 点半', options:['9 点半','10 点半','9 点整'], hint:'长针指向 6，短针在 9 和 10 之间。'},
+  {prompt:'钟面上是几点半？', display:'🕥', answer:'10 点半', options:['10 点半','11 点半','10 点整'], hint:'长针指向 6，短针在 10 和 11 之间。'},
+  {prompt:'钟面上是几点半？', display:'🕦', answer:'11 点半', options:['11 点半','12 点半','11 点整'], hint:'长针指向 6，短针在 11 和 12 之间。'},
+  {prompt:'钟面上是几点半？', display:'🕧', answer:'12 点半', options:['12 点半','1 点半','12 点整'], hint:'长针指向 6，短针在 12 和 1 之间。'},
+  {prompt:'篮子里有 3 个苹果，又放进 2 个，现在一共多少个？', display:'🍎🍎🍎 + 🍎🍎', answer:'5 个', options:['4 个','5 个','6 个'], hint:'把原来的 3 个和新放进的 2 个合起来数。'},
+  {prompt:'桌上有 8 块饼干，吃掉 3 块，还剩多少块？', display:'🍪🍪🍪🍪🍪🍪🍪🍪 − 🍪🍪🍪', answer:'5 块', options:['4 块','5 块','6 块'], hint:'从 8 块里拿走 3 块，再数一数。'},
+  {prompt:'花瓶里有 4 朵花，再插进 3 朵，现在一共多少朵？', display:'🌸🌸🌸🌸 + 🌸🌸🌸', answer:'7 朵', options:['6 朵','7 朵','8 朵'], hint:'把原来的 4 朵和新插入的 3 朵合起来。'},
+  {prompt:'有 9 个气球，飞走 2 个，还剩多少个？', display:'🎈🎈🎈🎈🎈🎈🎈🎈🎈 − 🎈🎈', answer:'7 个', options:['6 个','7 个','8 个'], hint:'从 9 个气球里去掉飞走的 2 个。'},
+  {prompt:'小明有 6 个贝壳，又捡到 3 个，现在一共多少个？', display:'🐚🐚🐚🐚🐚🐚 + 🐚🐚🐚', answer:'9 个', options:['8 个','9 个','10 个'], hint:'把原来的 6 个和新捡到的 3 个合起来。'},
+  {prompt:'盘子里有 10 颗草莓，吃掉 4 颗，还剩多少颗？', display:'🍓🍓🍓🍓🍓🍓🍓🍓🍓🍓 − 🍓🍓🍓🍓', answer:'6 颗', options:['5 颗','6 颗','7 颗'], hint:'从 10 颗草莓里去掉吃掉的 4 颗。'},
+  {prompt:'6 个苹果平均分给 3 个小朋友，每人几个？', display:'🍎🍎🍎🍎🍎🍎', answer:'2 个', options:['1 个','2 个','3 个'], hint:'每个小朋友先分 1 个，再轮流分一次。'},
+  {prompt:'9 颗葡萄平均分给 3 个小朋友，每人几颗？', display:'🍇🍇🍇🍇🍇🍇🍇🍇🍇', answer:'3 颗', options:['2 颗','3 颗','4 颗'], hint:'一人一颗轮流分，直到分完。'},
+  {prompt:'8 块饼干平均分给 4 个小朋友，每人几块？', display:'🍪🍪🍪🍪🍪🍪🍪🍪', answer:'2 块', options:['1 块','2 块','3 块'], hint:'每个小朋友先分 1 块，再轮流分一次。'},
+  {prompt:'10 个橘子平均分给 5 个小朋友，每人几个？', display:'🍊🍊🍊🍊🍊🍊🍊🍊🍊🍊', answer:'2 个', options:['1 个','2 个','3 个'], hint:'一人一个轮流分，看看每人分到几个。'}
+];
 const LETTER_BANK = [
   {L:'A', w:'apple', e:'🍎'}, {L:'B', w:'banana', e:'🍌'}, {L:'C', w:'cat', e:'🐱'},
   {L:'D', w:'dog', e:'🐶'}, {L:'E', w:'elephant', e:'🐘'}, {L:'F', w:'fish', e:'🐟'},
@@ -1628,9 +1861,11 @@ const LETTER_BANK = [
   {L:'K', w:'kite', e:'🪁'}, {L:'L', w:'lion', e:'🦁'}, {L:'M', w:'moon', e:'🌙'},
   {L:'N', w:'nose', e:'👃'}, {L:'O', w:'orange', e:'🍊'}, {L:'P', w:'panda', e:'🐼'},
   {L:'Q', w:'queen', e:'👑'}, {L:'R', w:'rabbit', e:'🐰'}, {L:'S', w:'sun', e:'☀️'},
-  {L:'T', w:'tree', e:'🌳'}
+  {L:'T', w:'tree', e:'🌳'}, {L:'J', w:'juice', e:'🧃'}, {L:'U', w:'umbrella', e:'☂️'},
+  {L:'V', w:'violin', e:'🎻'}, {L:'W', w:'watermelon', e:'🍉'}, {L:'X', w:'xylophone', e:'🎵'},
+  {L:'Y', w:'yo-yo', e:'🪀'}, {L:'Z', w:'zebra', e:'🦓'}
 ];
-const CASE_PAIRS = ['Aa','Bb','Cc','Dd','Ee','Ff','Gg','Hh','Ii','Jj','Kk','Ll','Mm','Nn','Oo','Pp','Qq','Rr','Ss','Tt'];
+const CASE_PAIRS = ['Aa','Bb','Cc','Dd','Ee','Ff','Gg','Hh','Ii','Jj','Kk','Ll','Mm','Nn','Oo','Pp','Qq','Rr','Ss','Tt','Uu','Vv','Ww','Xx','Yy','Zz'];
 const NUMWORD_BANK = [
   {w:'one', n:1}, {w:'two', n:2}, {w:'three', n:3}, {w:'four', n:4}, {w:'five', n:5},
   {w:'six', n:6}, {w:'seven', n:7}, {w:'eight', n:8}, {w:'nine', n:9}, {w:'ten', n:10}
@@ -1639,7 +1874,10 @@ const LISTEN_BANK = [
   {w:'apple', e:'🍎'}, {w:'cat', e:'🐱'}, {w:'dog', e:'🐶'}, {w:'fish', e:'🐟'},
   {w:'bird', e:'🐦'}, {w:'car', e:'🚗'}, {w:'ball', e:'⚽'}, {w:'book', e:'📖'},
   {w:'sun', e:'☀️'}, {w:'moon', e:'🌙'}, {w:'star', e:'⭐'}, {w:'duck', e:'🦆'},
-  {w:'frog', e:'🐸'}, {w:'milk', e:'🥛'}, {w:'egg', e:'🥚'}, {w:'banana', e:'🍌'}
+  {w:'frog', e:'🐸'}, {w:'milk', e:'🥛'}, {w:'egg', e:'🥚'}, {w:'banana', e:'🍌'},
+  {w:'rabbit', e:'🐰'}, {w:'panda', e:'🐼'}, {w:'tree', e:'🌳'}, {w:'flower', e:'🌸'},
+  {w:'rain', e:'🌧️'}, {w:'hat', e:'🎩'}, {w:'boat', e:'⛵'}, {w:'cake', e:'🎂'},
+  {w:'grapes', e:'🍇'}, {w:'orange', e:'🍊'}, {w:'turtle', e:'🐢'}, {w:'bee', e:'🐝'}
 ];
 const SORT_BANK = [
   {e:'🐱', n:'小猫', live:true}, {e:'🐶', n:'小狗', live:true}, {e:'🐟', n:'小鱼', live:true},
@@ -1647,20 +1885,35 @@ const SORT_BANK = [
   {e:'🦋', n:'蝴蝶', live:true}, {e:'🐢', n:'乌龟', live:true},
   {e:'🚗', n:'汽车', live:false}, {e:'⚽', n:'皮球', live:false}, {e:'📖', n:'图书', live:false},
   {e:'🪑', n:'椅子', live:false}, {e:'🥄', n:'勺子', live:false}, {e:'🪨', n:'石头', live:false},
-  {e:'🤖', n:'机器人', live:false}, {e:'✏️', n:'铅笔', live:false}
+  {e:'🤖', n:'机器人', live:false}, {e:'✏️', n:'铅笔', live:false},
+  {e:'🐰', n:'小兔', live:true}, {e:'🐝', n:'蜜蜂', live:true}, {e:'🐸', n:'青蛙', live:true},
+  {e:'🌱', n:'小草', live:true}, {e:'🍄', n:'蘑菇', live:true}, {e:'🐘', n:'大象', live:true},
+  {e:'🚌', n:'公交车', live:false}, {e:'🧸', n:'玩具熊', live:false}, {e:'🧱', n:'积木', live:false},
+  {e:'🪁', n:'风筝', live:false}, {e:'🥣', n:'碗', live:false}, {e:'🎈', n:'气球', live:false}
 ];
 const WEATHER_BANK = [
   {w:'☀️', n:'晴天', outfit:'🩳 👕 🧢', say:'好热呀，穿短袖戴帽子'},
   {w:'🌧️', n:'雨天', outfit:'🧥 ☂️ 👢', say:'下雨了，穿雨靴带雨伞'},
   {w:'❄️', n:'雪天', outfit:'🧥 🧣 🧤', say:'好冷呀，穿上棉袄围围巾'},
-  {w:'💨', n:'大风', outfit:'🧥 👖 🎩', say:'起风了，穿上外套戴帽子'}
+  {w:'💨', n:'大风', outfit:'🧥 👖 🎩', say:'起风了，穿上外套戴帽子'},
+  {w:'☀️', q:'太阳很晒，出门保护眼睛可以戴什么？', answer:'遮阳帽', options:['遮阳帽','雨靴','围巾']},
+  {w:'🌧️', q:'下雨了，出门防雨可以带什么？', answer:'雨伞', options:['雨伞','太阳镜','扇子']},
+  {w:'❄️', q:'下雪很冷，双手保暖可以戴什么？', answer:'手套', options:['手套','凉鞋','泳镜']},
+  {w:'💨', q:'风很大，脖子冷可以戴什么？', answer:'围巾', options:['围巾','拖鞋','泳圈']},
+  {w:'🌧️', q:'地上有雨水，穿什么走路不容易湿脚？', answer:'雨靴', options:['雨靴','凉鞋','棉拖鞋']},
+  {w:'☀️', q:'天气很热，穿哪件衣服更凉快？', answer:'短袖', options:['短袖','棉袄','毛衣']}
 ];
 const SENSES_BANK = [
   {q:'闻一闻花香，用什么？', a:'鼻子', e:'👃'},
   {q:'看一看图画，用什么？', a:'眼睛', e:'👁️'},
   {q:'听一听儿歌，用什么？', a:'耳朵', e:'👂'},
   {q:'尝一尝糖果，用什么？', a:'舌头', e:'👅'},
-  {q:'摸一摸小猫，用什么？', a:'小手', e:'✋'}
+  {q:'摸一摸柔软的毛巾，用什么？', a:'小手', e:'✋'},
+  {q:'听门铃声，用什么？', a:'耳朵', e:'👂'}, {q:'看彩虹，用什么？', a:'眼睛', e:'👁️'},
+  {q:'闻橘子的香味，用什么？', a:'鼻子', e:'👃'}, {q:'尝苹果的味道，用什么？', a:'舌头', e:'👅'},
+  {q:'摸摸积木的表面，用什么？', a:'小手', e:'✋'}, {q:'听小鸟唱歌，用什么？', a:'耳朵', e:'👂'},
+  {q:'看书上的画，用什么？', a:'眼睛', e:'👁️'}, {q:'闻饭菜的香味，用什么？', a:'鼻子', e:'👃'},
+  {q:'尝一尝温水的味道，用什么？', a:'舌头', e:'👅'}, {q:'摸摸软软的玩具熊，用什么？', a:'小手', e:'✋'}
 ];
 const HOME_BANK = [
   {e:'🐟', n:'小鱼', h:'水里', he:'🌊'},
@@ -1668,7 +1921,9 @@ const HOME_BANK = [
   {e:'🐒', n:'猴子', h:'树上', he:'🌳'},
   {e:'🐝', n:'蜜蜂', h:'蜂巢', he:'🍯'},
   {e:'🐶', n:'小狗', h:'狗窝', he:'🏠'},
-  {e:'🦆', n:'鸭子', h:'水里', he:'🌊'}
+  {e:'🐰', n:'小兔', h:'兔窝', he:'🛖'}, {e:'🐔', n:'小鸡', h:'鸡窝', he:'🐓'},
+  {e:'🐷', n:'小猪', h:'猪圈', he:'🐖'}, {e:'🐴', n:'小马', h:'马厩', he:'🐎'},
+  {e:'🐜', n:'蚂蚁', h:'蚁巢', he:'🐜'}, {e:'🐌', n:'蜗牛', h:'自己的壳里', he:'🐚'}
 ];
 /* 拼音专项题库 */
 const TONE_BANK = [
@@ -1680,7 +1935,13 @@ const TONE_BANK = [
   {w:'椅', e:'🪑', t:3, py:'yǐ'}, {w:'易', e:'😊', t:4, py:'yì'},
   {w:'书', e:'📖', t:1, py:'shū'}, {w:'熟', e:'🍎', t:2, py:'shú'},
   {w:'鼠', e:'🐭', t:3, py:'shǔ'}, {w:'树', e:'🌳', t:4, py:'shù'},
-  {w:'花', e:'🌸', t:1, py:'huā'}, {w:'滑', e:'🛝', t:2, py:'huá'}, {w:'画', e:'🎨', t:4, py:'huà'}
+  {w:'花', e:'🌸', t:1, py:'huā'}, {w:'滑', e:'🛝', t:2, py:'huá'}, {w:'画', e:'🎨', t:4, py:'huà'},
+  {w:'天', e:'🌤️', t:1, py:'tiān'}, {w:'田', e:'🌾', t:2, py:'tián'},
+  {w:'米', e:'🍚', t:3, py:'mǐ'}, {w:'木', e:'🪵', t:4, py:'mù'},
+  {w:'风', e:'💨', t:1, py:'fēng'}, {w:'鱼', e:'🐟', t:2, py:'yú'},
+  {w:'雨', e:'🌧️', t:3, py:'yǔ'}, {w:'兔', e:'🐰', t:4, py:'tù'},
+  {w:'星', e:'⭐', t:1, py:'xīng'}, {w:'牛', e:'🐄', t:2, py:'niú'},
+  {w:'鸟', e:'🐦', t:3, py:'niǎo'}, {w:'月', e:'🌙', t:4, py:'yuè'}
 ];
 const ZT_BANK = [
   {py:'zhi', w:'知', e:'💡', word:'知道'}, {py:'chi', w:'吃', e:'🍜', word:'吃饭'},
@@ -1737,7 +1998,7 @@ const GAMES = {
   chinese: [
     {id:'hanzi-shapes', name:'偏旁和形近字', icon:'🧩', sub:'看结构 · 找不同', gen(){
       const item = window.HANZI_MINI_GAMES[Math.floor(Math.random() * window.HANZI_MINI_GAMES.length)];
-      return {prompt:item.prompt, display:'<div class="big-emoji">🀄</div>',
+      return {prompt:item.prompt, display:'',
         hintSteps:[item.hint], explanation:item.hint,
         options:shuffle(item.options.map(label => ({label, ok:label === item.answer})))};
     }},
@@ -1763,7 +2024,7 @@ const GAMES = {
     }},
     {id:'measure', name:'量词配对', icon:'🐄', sub:'一头牛、一条鱼', gen(){
       const t = MEASURE_BANK[Math.floor(Math.random()*MEASURE_BANK.length)];
-      const wrong = pick(MEASURE_BANK, 2, [t]).map(x => x.m);
+      const wrong = pick([...new Set(MEASURE_BANK.map(x => x.m))].filter(m => m !== t.m), 2);
       return { prompt:'一（ ）'+t.n+'，选量词', speech:'一'+t.m+t.n+'，应该选哪个量词？',
         display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:32px;font-weight:800;">一 <span style="color:#d0483e;border-bottom:4px dotted #d0483e;padding:0 14px;">？</span> '+t.n+'</div>',
         hintSteps:['先看要数的东西是什么。','想想平时怎样说“一……”。'],
@@ -1803,16 +2064,8 @@ const GAMES = {
     }}
   ],
   math: [
-    {id:'life-tools', name:'生活数学小任务', icon:'🍎', sub:'分水果 · 比多少 · 认识半点', gen(){
-      const tasks = [
-        {prompt:'6 个苹果平均分给 2 个小朋友，每人几个？', display:'🍎🍎🍎 🍎🍎🍎', answer:'3 个', options:['2 个','3 个','4 个'], hint:'一人一个轮流分，直到分完。'},
-        {prompt:'4 个橘子平均分给 2 个小朋友，每人几个？', display:'🍊🍊 🍊🍊', answer:'2 个', options:['1 个','2 个','3 个'], hint:'一人一个轮流分，看看每人得到几个。'},
-        {prompt:'小猫有 5 条鱼，小狗有 3 条鱼，谁的多？', display:'🐱 🐟🐟🐟🐟🐟<br>🐶 🐟🐟🐟', answer:'小猫', options:['小猫','小狗','一样多'], hint:'分别数一数，再比较 5 和 3。'},
-        {prompt:'小兔有 2 根胡萝卜，小熊有 4 根，谁的多？', display:'🐰 🥕🥕<br>🐻 🥕🥕🥕🥕', answer:'小熊', options:['小兔','小熊','一样多'], hint:'分别数一数，再比较 2 和 4。'},
-        {prompt:'钟面上是几点半？', display:'🕞', answer:'3 点半', options:['3 点半','6 点半','3 点整'], hint:'长针指向 6，短针在 3 和 4 之间。'},
-        {prompt:'钟面上是几点半？', display:'🕡', answer:'6 点半', options:['6 点半','3 点半','6 点整'], hint:'长针指向 6，短针在 6 和 7 之间。'}
-      ];
-      const task = tasks[Math.floor(Math.random() * tasks.length)];
+    {id:'life-tools', name:'生活数学小任务', icon:'🍎', sub:'分水果 · 比多少 · 加减 · 认识半点', gen(){
+      const task = LIFE_MATH_TASKS[Math.floor(Math.random() * LIFE_MATH_TASKS.length)];
       return {prompt:task.prompt, display:'<div class="math-life-display">'+task.display+'</div>',
         hintSteps:[task.hint], explanation:task.hint,
         options:shuffle(task.options.map(label => ({label, ok:label === task.answer})))};
@@ -1936,13 +2189,16 @@ const GAMES = {
         explanation:'这组数按相同的步数变化，下一个数是'+t.a+'。',
         options:shuffle([...set].map(v=>({label:String(v), ok:v===t.a}))) };
     }},
-    {id:'clock', name:'认识钟表', icon:'🕐', sub:'整点认知', gen(){
-      const h = 1 + Math.floor(Math.random()*12);
-      const set = new Set([h]);
-      while (set.size < 3) set.add(1 + Math.floor(Math.random()*12));
+    {id:'clock', name:'认识钟表', icon:'🕐', sub:'整点 · 半点', gen(){
+      const time = CLOCK_QUESTION_BANK[Math.floor(Math.random()*CLOCK_QUESTION_BANK.length)];
+      const set = new Set([time.answer]);
+      while (set.size < 3){
+        const choice = CLOCK_QUESTION_BANK[Math.floor(Math.random()*CLOCK_QUESTION_BANK.length)];
+        set.add(choice.answer);
+      }
       return { prompt:'钟表上是几点？', speech:'看一看，钟表上是几点？',
-        display:'<div class="big-emoji">'+CLOCK_EMOJI[h]+'</div>',
-        options:shuffle([...set].map(v=>({label:v+' 点', ok:v===h}))) };
+        display:'<div class="big-emoji">'+time.emoji+'</div>',
+        options:shuffle([...set].map(label=>({label, ok:label===time.answer}))) };
     }}
   ],
   english: [
@@ -2001,7 +2257,11 @@ const GAMES = {
     }},
     {id:'weather', name:'天气穿衣', icon:'🌦️', sub:'看天穿衣服', gen(){
       const t = WEATHER_BANK[Math.floor(Math.random()*WEATHER_BANK.length)];
-      const wrong = pick(WEATHER_BANK.filter(x=>x!==t), 2).map(x=>x.outfit);
+      if (t.q){
+        return {prompt:t.q, speech:t.q, display:'<div class="big-emoji">'+t.w+'</div>',
+          options:shuffle(t.options.map(label => ({label, ok:label === t.answer})))};
+      }
+      const wrong = pick(WEATHER_BANK.filter(x=>x.outfit && x!==t), 2).map(x=>x.outfit);
       return { prompt:'今天是'+t.n+'，该穿什么？', speech:'今天是'+t.n+'，'+t.say+'，该穿什么？',
         display:'<div class="big-emoji">'+t.w+'</div>',
         options:shuffle([{label:t.outfit, ok:true, name:'这套正合适'}, ...wrong.map(p=>({label:p, ok:false, name:'再想想哦'}))]),
@@ -2009,14 +2269,14 @@ const GAMES = {
     }},
     {id:'senses', name:'五感小侦探', icon:'👃', sub:'眼耳鼻舌手', gen(){
       const t = SENSES_BANK[Math.floor(Math.random()*SENSES_BANK.length)];
-      const wrong = pick(SENSES_BANK, 2, [t]).map(x => ({label:x.a, ok:false, emoji:x.e}));
+      const wrong = pick(SENSES_BANK.filter((x,i,bank) => x.a !== t.a && bank.findIndex(y => y.a === x.a) === i), 2).map(x => ({label:x.a, ok:false, emoji:x.e}));
       return { prompt:t.q, speech:t.q,
         display:'<div style="font-size:24px;font-weight:700;color:#8a4fd1;">🤔 想一想，用哪个感官？</div>',
         options:shuffle([{label:t.a, ok:true, emoji:t.e}, ...wrong]), optSpeech:x=>x.label };
     }},
     {id:'home', name:'动物的家', icon:'🏠', sub:'住在哪里', gen(){
       const t = HOME_BANK[Math.floor(Math.random()*HOME_BANK.length)];
-      const wrong = pick(HOME_BANK.filter(x=>x.h!==t.h), 2).map(x => ({label:x.h, ok:false, emoji:x.he}));
+      const wrong = pick(HOME_BANK.filter((x,i,bank) => x.h !== t.h && bank.findIndex(y => y.h === x.h) === i), 2).map(x => ({label:x.h, ok:false, emoji:x.he}));
       return { prompt:t.n+'住在哪里？', speech:t.n+'住在哪里？',
         display:'<div class="big-emoji">'+t.e+'</div>',
         options:shuffle([{label:t.h, ok:true, emoji:t.he}, ...wrong]), optSpeech:x=>x.label };
@@ -2264,6 +2524,8 @@ function reviewSkillKey(gameId, question){
     if (question.prompt.includes('平均分')) return 'sharing';
     if (question.prompt.includes('谁的多')) return 'comparison';
     if (question.prompt.includes('几点半')) return 'half-hour';
+    if (question.prompt.includes('一共')) return 'addition';
+    if (question.prompt.includes('还剩')) return 'subtraction';
     return null;
   }
   if (gameId === 'hanzi-shapes'){
@@ -2543,6 +2805,33 @@ function startGame(sid, gid){
 
 /* ================= 出题引擎 ================= */
 let currentQ = null;
+const recentQuestions = new Map();
+function nextFreshQuestion(game, subject, gameId){
+  const profile = P ? P.id : '';
+  const historyKey = JSON.stringify([profile, subject, gameId]);
+  const recent = recentQuestions.get(historyKey) || [];
+  let candidate, key, oldestCandidate, oldestKey, oldestIndex = Infinity;
+  for (let attempt = 0; attempt < 40; attempt++){
+    candidate = game.gen();
+    key = questionKey(subject, gameId, candidate);
+    const index = recent.lastIndexOf(key);
+    if (index < 0){ oldestCandidate = candidate; oldestKey = key; break; }
+    if (index < oldestIndex){ oldestCandidate = candidate; oldestKey = key; oldestIndex = index; }
+  }
+  recent.push(oldestKey);
+  if (recent.length > 8) recent.shift();
+  recentQuestions.set(historyKey, recent);
+  return oldestCandidate;
+}
+function questionMathTools(subject, gameId, question){
+  if (subject !== 'math') return [];
+  if (['add10','add20','sub20','word','compare','lesson-ten','lesson-po'].includes(gameId)) return ['count','line'];
+  if (gameId === 'life-tools'){
+    if (/平均分|谁的多/.test(question.prompt)) return ['count'];
+    if (/一共|还剩/.test(question.prompt)) return ['count','line'];
+  }
+  return [];
+}
 function showCharacterWordExamples(character, onContinue){
   const isCurrentCharacter = CHAR_BANK.some(entry => entry.c === character);
   const examples = isCurrentCharacter && window.HANZI_WORDS && Array.isArray(window.HANZI_WORDS[character])
@@ -2669,7 +2958,7 @@ function showQuestionHints(box, question, gameId){
 function renderQuestion(savedQuestion){
   if (nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
   const g = reviewGame(CUR.subject, CUR.game);
-  const generatedQuestion = savedQuestion || g.gen();
+  const generatedQuestion = savedQuestion || nextFreshQuestion(g, CUR.subject, CUR.game);
   const q = savedQuestion ? savedQuestion : applyQuestionDifficulty(generatedQuestion, CUR.game);
   currentQ = q;
   const box = $('#q-box');
@@ -2689,10 +2978,16 @@ function renderQuestion(savedQuestion){
       + '<div class="hanzi-level-note">进阶包含一年级拓展字和精选二年级字</div>'
       + '</div>';
   }
-  html += '<div class="display">'+(reviewSession ? safeQuestionDisplay(q.display) : q.display)+'</div>';
-  if (CUR.subject === 'math'){
-    html += '<div class="math-tool-actions question-tools"><button type="button" data-math-tool="count">🍎 摆苹果试试</button>'
-      + '<button type="button" data-math-tool="line">📏 用数轴看看</button></div>';
+  const questionDisplay = typeof q.display === 'string'
+    && !(CUR.game === 'hanzi-shapes' && q.display.includes('🀄')) ? q.display : '';
+  if (questionDisplay){
+    html += '<div class="display">'+(reviewSession ? safeQuestionDisplay(questionDisplay) : questionDisplay)+'</div>';
+  }
+  const tools = questionMathTools(CUR.subject, CUR.game, q);
+  if (tools.length){
+    html += '<div class="math-tool-actions question-tools">'
+      + (tools.includes('count') ? '<button type="button" data-math-tool="count">🍎 摆苹果试试</button>' : '')
+      + (tools.includes('line') ? '<button type="button" data-math-tool="line">📏 用数轴看看</button>' : '') + '</div>';
   }
   if (q.keypad){
     html += '<div class="keypad'+(q.options.length > 15 ? ' wide' : '')+'">'
