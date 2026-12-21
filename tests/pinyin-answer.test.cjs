@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../app.js'), 'utf8');
 const start = source.indexOf('function answerPinyinQuiz(answerIndex){');
-const end = source.indexOf('\n/* ---------- 自然拼读 ---------- */', start);
+const end = source.indexOf('\n/* ---------- 数学小课堂：凑十法 / 破十法 ---------- */', start);
 assert.ok(start >= 0 && end > start);
 
 test('wrong pinyin quiz answers cost a star, animate, and disable the chosen option', () => {

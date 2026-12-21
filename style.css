@@ -219,6 +219,42 @@ header {
 .game-card .g-stars .ui-icon { width:15px; height:15px; color:#b87824; }
 .game-card .g-stars .ui-icon path { fill:#ffe4a0; stroke:#b87824; }
 .game-card.locked { filter: grayscale(.7); opacity: .6; }
+.english-roadmap { grid-column:1/-1; display:grid; gap:16px; }
+.english-course-guide {
+  padding:18px; border-radius:24px; color:#305750;
+  background:linear-gradient(145deg,#effbf6,#e5f4fb); border:1px solid #cbe8df;
+}
+.english-course-guide h3 { font-size:20px; margin:0 0 6px; }
+.english-course-guide > p { color:#53736e; font-size:14px; line-height:1.6; margin:0 0 12px; }
+.english-routine { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.english-routine span { padding:10px; border-radius:14px; background:rgba(255,255,255,.72); font-size:14px; font-weight:800; }
+.english-routine b { display:inline-grid; place-items:center; width:22px; height:22px; margin-right:4px; border-radius:50%; background:#3a9b87; color:#fff; font-size:12px; }
+.english-routine small { display:block; margin-top:5px; color:#607b76; font-size:12px; line-height:1.45; font-weight:500; }
+.english-stage { padding:16px; border-radius:24px; background:#fff; border:1px solid #dcece8; box-shadow:0 4px 14px rgba(35,83,74,.06); }
+.english-stage-head { display:flex; align-items:flex-start; gap:12px; margin-bottom:12px; }
+.english-stage-icon { display:grid; place-items:center; width:48px; height:48px; flex:none; border-radius:16px; background:#e5f7f1; font-size:26px; }
+.english-stage-head small { color:#268672; font-size:13px; font-weight:800; }
+.english-stage-head h3 { margin:2px 0 4px; font-size:19px; color:#284d46; }
+.english-stage-head p { margin:3px 0 0; color:#617b75; font-size:13px; line-height:1.5; }
+.english-stage-games { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.english-game-card { background:#f7fcfa; box-shadow:none; border:1px solid #d9ece6; }
+.english-game-card .g-icon { font-size:25px; background:#e7f6f1; color:#267b6b; }
+.english-letter-card { display:flex; align-items:center; justify-content:center; gap:16px; padding:14px; border-radius:20px; background:#effaf6; }
+.english-letter-card b { font-size:76px; line-height:1; color:#26906f; }
+.english-letter-card span { font-size:52px; }
+.english-letter-card small { font-size:18px; color:#55736a; }
+.english-listen-card, .english-situation { display:flex; flex-direction:column; align-items:center; gap:8px; padding:12px; border-radius:20px; background:#f1f9fd; }
+.english-listen-card .speak-btn, .english-situation .speak-btn { margin:0; }
+.english-listen-card small, .english-situation small { color:#607c86; font-size:13px; font-weight:600; }
+.english-situation > span { font-size:58px; line-height:1.1; }
+.english-picture-question { display:flex; flex-direction:column; align-items:center; padding:12px; border-radius:20px; background:#fff8e8; }
+.english-picture-question span { font-size:76px; line-height:1.15; }
+.english-picture-question small { color:#8a6a31; font-size:19px; font-weight:800; }
+.english-phonics-card { display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px; border-radius:20px; background:#f5f1ff; }
+.english-phonics-card > span { font-size:58px; line-height:1.1; }
+.english-phonics-card b { font-size:37px; letter-spacing:7px; color:#6e50b1; }
+.english-phonics-card small { color:#715f94; font-size:16px; font-weight:700; }
+.english-phonics-card .speak-btn { margin-top:4px; transform:scale(.82); }
 .game-card .lock-badge {
   position: absolute; top: 10px; right: 12px; font-size: 16px;
 }
@@ -578,12 +614,12 @@ footer b { color: #7a6a50; }
 .dressup-stage-card {
   display:flex; flex-direction:column; align-items:center; gap:10px;
   padding:18px 16px 14px; border:1px solid var(--color-border); border-radius:24px;
-  background:#fff;
+  background:linear-gradient(180deg,#fff7fb 0%,#fff 72%);
 }
 .dressup-stage-info { text-align:center; }
 .dressup-stage-info h2 { font-size:18px; color:var(--color-ink); }
 .dressup-stage-info p { margin-top:4px; color:var(--color-muted); font-size:14px; line-height:1.5; }
-.virtual-character-frame { position:relative; display:grid; place-items:center; width:264px; height:350px; overflow:hidden; border-radius:24px; background:#f7f2e8; }
+.virtual-character-frame { position:relative; display:grid; place-items:center; width:264px; height:350px; overflow:hidden; border-radius:24px; background:radial-gradient(circle at 50% 38%,#fff 0%,#fff0f7 58%,#f8d9ea 100%); }
 .virtual-character-motion { width:240px; height:340px; transform-origin:50% 92%; animation:virtual-character-bounce .42s ease-out, virtual-character-breathe 4.8s ease-in-out .42s infinite; }
 .virtual-character { display:block; width:240px; height:340px; overflow:visible; }
 @keyframes virtual-character-bounce { 0%,100% { transform:scale(1); } 35% { transform:scale(1.04,.96) translateY(2px); } 65% { transform:scale(.98,1.03) translateY(-3px); } }
@@ -600,8 +636,8 @@ footer b { color: #7a6a50; }
   font:inherit; font-size:15px; font-weight:700; cursor:pointer;
 }
 .dressup-tab span { font-size:13px; color:#9a9185; font-weight:700; }
-.dressup-tab.active { border-color:#b98a4e; background:#f8ecd6; color:#6b4a1c; }
-.dressup-tab.active span { color:#8a6428; }
+.dressup-tab.active { border-color:#e88caf; background:#fff0f6; color:#9f3561; }
+.dressup-tab.active span { color:#b4517a; }
 .dressup-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .dressup-card {
   display:flex; flex-direction:column; gap:8px; min-width:0; padding:10px; text-align:left;
@@ -609,32 +645,32 @@ footer b { color: #7a6a50; }
   font:inherit; cursor:pointer; transition:transform .15s, border-color .15s, box-shadow .15s;
 }
 .dressup-card:hover { transform:translateY(-2px); }
-.dressup-card.equipped { border-color:#9cc7a8; background:#f6fbf6; }
+.dressup-card.equipped { border-color:#ef9fbe; background:#fff4f8; }
 .dressup-card.previewing { border-color:#b29ad9; background:#faf7ff; }
-.dressup-card.selected { box-shadow:0 0 0 3px rgba(185,138,78,.22); }
-.dressup-thumb { position:relative; display:block; width:100%; aspect-ratio:1/1; border-radius:14px; background:#f3ede2; overflow:hidden; }
+.dressup-card.selected { box-shadow:0 0 0 3px rgba(232,92,150,.22); }
+.dressup-thumb { position:relative; display:block; width:100%; aspect-ratio:1/1; border-radius:14px; background:linear-gradient(145deg,#fff7fb,#ffe8f2); overflow:hidden; }
 .dressup-thumb .dressup-item-art { display:block; width:100%; height:100%; }
 .dressup-badge {
   position:absolute; top:6px; left:6px; z-index:2; display:inline-flex; align-items:center; gap:4px;
   padding:3px 8px 3px 6px; border-radius:999px; font-size:12.5px; font-weight:800; line-height:1.4;
 }
 .dressup-badge svg { width:14px; height:14px; flex:none; }
-.dressup-badge.equipped { background:#dff0e3; color:#2f6b43; }
+.dressup-badge.equipped { background:#ffe0ed; color:#982f5d; }
 .dressup-badge.previewing { background:#ece2fb; color:#5d4390; }
 .dressup-badge.owned { background:#f0ebe1; color:#6b6258; }
 .dressup-card-body { display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0; }
 .dressup-card b { font-size:15.5px; line-height:1.3; }
 .dressup-theme { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12.5px; font-weight:700; }
-.dressup-theme.theme-explorer { background:#e6f1e5; color:#3f7350; }
-.dressup-theme.theme-scientist { background:#e4f0f6; color:#3b6f86; }
-.dressup-theme.theme-starry { background:#eee9fa; color:#5f4c9b; }
+.dressup-theme.theme-princess { background:#ffe0ed; color:#a63868; }
+.dressup-theme.theme-fairy { background:#eee3ff; color:#6c4ca6; }
+.dressup-theme.theme-sweet { background:#fff0e2; color:#ae5471; }
 .dressup-card small { color:var(--color-muted); font-size:13px; line-height:1.45; }
 .dressup-cost { display:inline-flex; align-items:center; gap:4px; margin-top:2px; color:#8a5b16; font-size:13.5px; font-weight:800; }
 .dressup-cost .ui-icon { width:15px; height:15px; color:#b87824; }
 .dressup-cost .ui-icon path { fill:#ffe4a0; stroke:#b87824; }
 .dressup-action-bar {
   position:sticky; bottom:12px; z-index:12; display:flex; align-items:center; gap:12px;
-  margin-top:12px; padding:10px 12px; border:1px solid #e9e0d2; border-radius:20px;
+  margin-top:12px; padding:10px 12px; border:1px solid #f0cedc; border-radius:20px;
   background:#fff; box-shadow:0 8px 22px rgba(58,45,36,.16);
 }
 .dressup-action-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
@@ -642,7 +678,7 @@ footer b { color: #7a6a50; }
 .dressup-action-info small { font-size:13px; color:var(--color-muted); line-height:1.35; }
 .dressup-primary {
   flex:none; min-height:48px; padding:0 16px; border:0; border-radius:16px;
-  background:#f2c56b; color:#5a3d10; font:inherit; font-size:15.5px; font-weight:800;
+  background:#f78eb8; color:#64233e; font:inherit; font-size:15.5px; font-weight:800;
   cursor:pointer; white-space:nowrap;
 }
 .dressup-primary:active { transform:scale(.97); }
@@ -777,10 +813,7 @@ footer b { color: #7a6a50; }
 .les-btn.wrong { background:#fdeaea; color:#b03030; }
 .les-btn:active { transform:scale(.95); }
 
-/* 数学操作工具 */
-.math-tools-intro { margin-bottom:12px; color:#746b63; font-size:14px; line-height:1.6; }
-.math-practice-entry { display:block; margin:0 auto 12px; }
-.question-tools { margin:12px 0; }
+/* 数学小任务与互动钟表 */
 .math-life-display { font-size:30px; line-height:1.7; overflow-wrap:anywhere; }
 .review-today { margin:12px 0; padding:16px; text-align:left; }
 .review-today p, .review-today ul { margin:8px 0; color:#746b63; font-size:14px; line-height:1.6; }
@@ -792,46 +825,21 @@ footer b { color: #7a6a50; }
 .hanzi-scene { display:flex; gap:10px; align-items:center; justify-content:center; padding:10px; margin:10px 0; border-radius:14px; background:#fff8e9; font-size:17px; line-height:1.5; }
 .hanzi-scene > span:first-child { font-size:29px; }
 .hanzi-scene strong { color:#c53b32; }
-.math-tool-tabs, .math-tool-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
-.math-tool-tabs { margin-bottom:12px; }
-.question-tools button { display:flex; align-items:center; justify-content:center; gap:6px; }
-.math-tool-button-icon { display:inline-grid; place-items:center; }
-.math-tool-button-icon .ui-icon { width:20px; height:20px; color:#6f7a7f; }
-.math-tool-tabs button, .math-tool-actions button, .math-number-line button {
-  min-height:44px; border:2px solid transparent; border-radius:14px; padding:8px 13px;
-  background:#f0ece4; color:#594b3b; font:inherit; font-weight:700; cursor:pointer;
+.clock-task-display { max-width:520px; margin:10px auto 14px; padding:14px; border-radius:22px; background:linear-gradient(180deg,#fffdf5,#fff3dc); }
+.clock-practice { text-align:center; }
+.math-clock { display:block; width:min(280px, 78vw); height:auto; margin:0 auto 8px; filter:drop-shadow(0 6px 8px rgba(118,83,45,.12)); }
+.math-life-clock { margin:6px auto 14px; padding:14px 8px 4px; border-radius:20px; background:linear-gradient(180deg,#fffdf5,#fff3dc); }
+.math-life-clock .math-clock { margin-bottom:0; }
+.clock-practice-readout { margin:4px 0 10px; color:#715f4a; font-size:15px; font-weight:600; line-height:1.5; }
+.clock-practice-readout b { color:#b44920; font-size:19px; }
+.clock-practice-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+.clock-practice-actions button {
+  min-height:42px; padding:7px 11px; border:2px solid #eed4af; border-radius:13px;
+  background:#fff; color:#67472f; font:inherit; font-size:13px; font-weight:800; cursor:pointer;
 }
-.math-tool-tabs button { background:#fff; }
-.math-tool-tabs button[aria-pressed="true"], .math-tool-actions button[aria-pressed="true"],
-.math-number-line button[aria-pressed="true"] { border-color:#c37b1b; background:#fff0c8; color:#704600; }
-.math-tool-actions button:disabled { opacity:.45; cursor:not-allowed; }
-.math-tool-panel { padding:20px; border-radius:22px; background:#fff; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,.07); }
-.math-tool-panel[hidden] { display:none; }
-.math-tool-panel h2 { font-size:20px; margin-bottom:8px; }
-.math-tool-panel > p:not(.math-result) { margin:8px 0 16px; color:#7a6a50; font-size:14px; line-height:1.6; }
-.math-count-group { margin:12px 0; padding:12px; border-radius:16px; background:#fff8e9; text-align:left; }
-.math-count-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.math-count-heading .math-tool-actions button { min-width:48px; font-size:20px; }
-.math-apples { min-height:48px; padding-top:8px; font-size:27px; line-height:1.4; overflow-wrap:anywhere; }
-.math-result { min-height:36px; margin:14px 0; color:#28678d; font-size:21px; font-weight:800; line-height:1.5; }
-.math-number-line { position:relative; display:flex; gap:5px; overflow-x:auto; padding:12px 4px; background:#eef7ff; border-radius:14px; }
-.math-number-line button { flex:0 0 48px; background:#fff; }
-.math-clock { display:block; width:min(240px, 85%); height:auto; margin:12px auto; }
-.math-shape-palette button { display:flex; align-items:center; justify-content:center; gap:6px; }
-.math-shape { display:inline-block; flex:none; width:27px; height:27px; background:#ef7b64; }
-.math-shape.circle { border-radius:50%; background:#ef7b64; }
-.math-shape.square { background:#6b9ce7; }
-.math-shape.triangle { background:#eeb93a; clip-path:polygon(50% 0, 100% 100%, 0 100%); }
-.math-shape.rectangle { width:32px; height:20px; background:#75b783; }
-.math-shape-example { margin:12px auto; padding:12px; border-radius:14px; background:#fff8e9; color:#6f5940; font-size:14px; }
-.math-shape-example b, .math-shape-example > span { display:block; }
-.math-example-car { position:relative; width:132px; height:64px; margin:8px auto; }
-.car-body { position:absolute; top:5px; left:5px; width:122px; height:36px; border-radius:4px; background:#75b783; }
-.car-wheel { position:absolute; top:34px; width:28px; height:28px; border-radius:50%; background:#ef7b64; }
-.car-wheel.left { left:18px; } .car-wheel.right { right:18px; }
-.math-shape-board { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:4px; max-width:360px; margin:18px auto 0; }
-.math-shape-board button { display:flex; justify-content:center; align-items:center; min-width:0; aspect-ratio:1; border:1px solid #d6e3eb; border-radius:7px; background:#f3f9fc; cursor:pointer; }
-.math-shape-board button:focus-visible, .math-tool-tabs button:focus-visible, .math-tool-actions button:focus-visible, .math-number-line button:focus-visible { outline:3px solid #2e7dd1; outline-offset:2px; }
+.clock-practice-actions button:active { transform:scale(.96); }
+.clock-practice-actions button:disabled { opacity:.45; cursor:not-allowed; }
+.clock-practice-actions button:focus-visible { outline:3px solid #2e7dd1; outline-offset:2px; }
 
 /* 绘本 */
 .book-theme { margin-bottom:18px; }
@@ -932,6 +940,14 @@ footer b { color: #7a6a50; }
   .my-tool-card, .parent-center-card { gap:7px; padding:9px; }
   .my-tool-copy b, .parent-center-card b { font-size:14px; }
   .bottom-nav button { font-size:14px; }
+}
+@media (max-width:600px) {
+  .english-routine { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .english-stage { padding:12px; }
+  .english-stage-games { grid-template-columns:1fr; }
+  .english-letter-card { gap:10px; }
+  .english-letter-card b { font-size:62px; }
+  .english-letter-card small { font-size:15px; }
 }
 @media (max-width:380px) {
   header { padding-right:8px; padding-left:8px; }

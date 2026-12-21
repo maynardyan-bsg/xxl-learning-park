@@ -1,0 +1,104 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.join(__dirname, '..');
+const moduleSource = fs.readFileSync(path.join(root, 'clock-practice.js'), 'utf8');
+const context = vm.createContext({window:{}});
+vm.runInContext(moduleSource, context);
+const ClockPractice = context.window.ClockPractice;
+const model = ClockPractice.model;
+
+test('clock model handles whole hours, half hours, and wrapping across 12', () => {
+  assert.equal(model.changeTime(0, -30), 690);
+  assert.equal(model.changeTime(690, 30), 0);
+  assert.equal(model.changeTime(690, 60), 30);
+  for (let minutes = 0; minutes < 720; minutes += 30){
+    const angles = model.clockAngles(minutes);
+    assert.equal(angles.hour, minutes / 2);
+    assert.equal(angles.minute, (minutes % 60) * 6);
+  }
+  const plain = value => JSON.parse(JSON.stringify(value));
+  assert.deepEqual(plain(model.clockAngles(90)), {hour:45, minute:180});
+  assert.deepEqual(plain(model.formatTime(0)), {label:'12 点整', digital:'12:00'});
+  assert.deepEqual(plain(model.formatTime(690)), {label:'11 点半', digital:'11:30'});
+});
+
+test('interactive clock markup and controls update hands, readout, and state', () => {
+  const html = ClockPractice.markup(90);
+  assert.match(html, /data-clock-practice/);
+  assert.match(html, /钟表显示 1 点半/);
+  assert.match(html, /1:30/);
+  assert.equal((html.match(/<text /g) || []).length, 12);
+  const staticClock = ClockPractice.markup(90, {controls:false, readout:false});
+  assert.match(staticClock, /data-clock-practice/);
+  assert.match(staticClock, /data-clock-face/);
+  assert.doesNotMatch(staticClock, /data-clock-action|data-clock-readout|1 点半/);
+
+  function element(attributes = {}){
+    return {
+      attributes, dataset:{}, innerHTML:'',
+      setAttribute(name, value){ this.attributes[name] = String(value); }
+    };
+  }
+  const face = element();
+  const hour = element();
+  const minute = element();
+  const readout = element();
+  const actions = ['hour-minus','hour-plus','minute-minus','minute-plus']
+    .map(name => Object.assign(element(), {dataset:{clockAction:name}}));
+  const container = {
+    dataset:{},
+    querySelector(selector){
+      return {
+        '[data-clock-face]':face, '[data-clock-hour]':hour,
+        '[data-clock-minute]':minute, '[data-clock-readout]':readout
+      }[selector] || null;
+    },
+    querySelectorAll(selector){ return selector === '[data-clock-action]' ? actions : []; }
+  };
+  const changes = [];
+  const control = ClockPractice.bind(container, 0, value => changes.push(value));
+  assert.equal(control.getMinutes(), 0);
+  assert.equal(control.getLabel(), '12 点整');
+  assert.match(readout.innerHTML, /12 点整/);
+  assert.equal(hour.attributes.transform, 'rotate(0 120 120)');
+
+  actions[2].onclick();
+  assert.equal(control.getMinutes(), 690);
+  assert.equal(control.getLabel(), '11 点半');
+  assert.match(readout.innerHTML, /11 点半/);
+  assert.equal(hour.attributes.transform, 'rotate(345 120 120)');
+  assert.equal(minute.attributes.transform, 'rotate(180 120 120)');
+  assert.equal(container.dataset.minutes, '690');
+  assert.equal(changes.at(-1), 690);
+
+  actions[1].onclick();
+  assert.equal(control.getLabel(), '12 点半');
+  control.setMinutes(90);
+  assert.equal(control.getLabel(), '1 点半');
+  assert.equal(hour.attributes.transform, 'rotate(45 120 120)');
+  actions[0].disabled = true;
+  const before = control.getMinutes();
+  actions[0].onclick();
+  assert.equal(control.getMinutes(), before);
+});
+
+test('clock is moved into the math game and removed math tools stay gone', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const worker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.doesNotMatch(html, /id="scr-math-tools"|data-tab="(?:count|line|clock|shapes)"|data-panel="(?:count|line|clock|shapes)"/);
+  assert.doesNotMatch(html, /数轴跳一跳|图形拼摆|数一数|src="math-tools\.js"/);
+  assert.match(html, /src="clock-practice\.js"/);
+  assert.equal(fs.existsSync(path.join(root, 'math-tools.js')), false);
+  assert.doesNotMatch(app, /openMathTools|closeMathTools|MathTools|questionMathTools|data-math-tool|摆苹果试试|用数轴看看|数学操作工具/);
+  assert.match(app, /\{id:'clock', name:'认识钟表'/);
+  assert.match(app, /window\.ClockPractice\.bind\(box\.querySelector\('\[data-clock-practice\]'\)/);
+  assert.match(app, /clockControl\.getMinutes\(\) === q\.clockTask\.targetMinutes/);
+  assert.match(app, /clockTask:q\.clockTask \? \{/);
+  assert.match(worker, /'clock-practice\.js'/);
+  assert.doesNotMatch(worker, /'math-tools\.js'/);
+});

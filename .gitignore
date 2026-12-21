@@ -1,0 +1,4 @@
+.DS_Store
+.venv/
+.tts-cache/
+__pycache__/

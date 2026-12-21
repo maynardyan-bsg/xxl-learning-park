@@ -6,22 +6,88 @@
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 
-/* ================= 朗读 ================= */
+/* ================= 朗读（在线神经语音，失败时回退到浏览器语音） ================= */
 let voices = [];
 function loadVoices(){ if ('speechSynthesis' in window) voices = speechSynthesis.getVoices() || []; }
 if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
-function speak(text, lang){
-  if (!('speechSynthesis' in window) || !text) return;
+let speechAudio = null;
+let speechRequestId = 0;
+let speechResolve = null;
+function speechUrl(text, lang){
+  return '/api/tts?text=' + encodeURIComponent(text)
+    + '&lang=' + encodeURIComponent(lang || 'zh-CN') + '&v=1';
+}
+function prefetchSpeech(text, lang){
+  if (!text || typeof fetch !== 'function') return;
   try {
-    speechSynthesis.cancel();
+    const request = fetch(speechUrl(text, lang));
+    if (request && request.catch) request.catch(() => {});
+  } catch(e){}
+}
+function stopSpeech(){
+  speechRequestId++;
+  if (speechResolve){
+    const resolve = speechResolve;
+    speechResolve = null;
+    resolve('stopped');
+  }
+  if (speechAudio){
+    try { speechAudio.pause(); speechAudio.currentTime = 0; } catch(e){}
+    speechAudio = null;
+  }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+function speakFallback(text, lang, requestId, finish){
+  if (requestId !== speechRequestId || !('speechSynthesis' in window)){
+    finish('unavailable');
+    return;
+  }
+  try {
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang || 'zh-CN';
+    u.lang = lang;
     u.rate = 0.82;
-    const key = (lang || 'zh-CN').slice(0,2).toLowerCase();
+    const key = lang.slice(0,2).toLowerCase();
     const v = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(key));
     if (v) u.voice = v;
+    u.onend = () => finish('fallback-ended');
+    u.onerror = () => finish('fallback-error');
     speechSynthesis.speak(u);
-  } catch(e){}
+  } catch(e){ finish('fallback-error'); }
+}
+function speak(text, lang){
+  if (!text) return Promise.resolve('empty');
+  stopSpeech();
+  const requestId = speechRequestId;
+  const language = lang || 'zh-CN';
+  const audio = new Audio();
+  speechAudio = audio;
+  audio.preload = 'auto';
+  audio.src = speechUrl(text, language);
+  return new Promise(resolve => {
+    let settled = false;
+    let switchingToFallback = false;
+    speechResolve = resolve;
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      if (speechResolve === resolve) speechResolve = null;
+      resolve(value);
+    };
+    const fallback = () => {
+      if (settled || switchingToFallback) return;
+      if (requestId !== speechRequestId){ finish('stopped'); return; }
+      switchingToFallback = true;
+      speakFallback(text, language, requestId, finish);
+    };
+    audio.addEventListener('ended', () => finish('online-ended'), {once:true});
+    audio.addEventListener('error', fallback, {once:true});
+    const playing = audio.play();
+    if (playing && playing.catch){
+      playing.catch(err => {
+        if (!err || err.name !== 'AbortError') fallback();
+      });
+    }
+  });
 }
 
 /* ================= 音效（Web Audio 合成，无需音频文件） ================= */
@@ -636,9 +702,9 @@ const BADGES = [
   {id:'add20',   icon:'🚀', name:'计算小火箭', desc:'20以内加法获得 10 颗星', test:()=>gameStars('add20')>=10},
   {id:'sub20',   icon:'⚔️', name:'减法小勇士', desc:'20以内减法获得 10 颗星', test:()=>gameStars('sub20')>=10},
   {id:'clock',   icon:'🕐', name:'时间小主人', desc:'认识钟表获得 10 颗星', test:()=>gameStars('clock')>=10},
-  {id:'letter',  icon:'🔠', name:'字母之星',   desc:'字母屋获得 10 颗星',   test:()=>gameStars('letter')>=10},
-  {id:'listen',  icon:'👂', name:'听力小达人', desc:'听音选图获得 10 颗星', test:()=>gameStars('listen')>=10},
-  {id:'speak',   icon:'🗣️', name:'口语勇敢星', desc:'和 Foxy 对话获得 10 颗星', test:()=>gameStars('speak')>=10},
+  {id:'letter',  icon:'🔠', name:'字母启蒙星', desc:'字母 A–Z 关卡累计获得 10 颗星', test:()=>gameStars('en-letters-am')+gameStars('en-letters-nz')>=10},
+  {id:'listen',  icon:'👂', name:'听词小达人', desc:'看图听词关卡累计获得 10 颗星', test:()=>gameStars('en-colors')+gameStars('en-animals')+gameStars('en-daily')>=10},
+  {id:'speak',   icon:'🗣️', name:'英语小勇士', desc:'英语学科累计获得 15 颗星', test:()=>subjectStars('english')>=15},
   {id:'science', icon:'🔬', name:'科学小侦探', desc:'科学关卡累计 15 颗星', test:()=>subjectStars('science')>=15},
   {id:'streak3', icon:'🔥', name:'坚持三天',   desc:'连续打卡 3 天', test:()=>currentStreak()>=3},
   {id:'streak7', icon:'🏆', name:'七日之星',   desc:'连续打卡 7 天', test:()=>currentStreak()>=7}
@@ -766,12 +832,12 @@ const TASK_POOL = [
   {id:'en3',    name:'答对 3 道英语题',    target:3,  type:'subject', sid:'english'},
   {id:'sci3',   name:'答对 3 道科学题',    target:3,  type:'subject', sid:'science'},
   {id:'star10', name:'收集 10 颗星星',     target:10, type:'stars'},
-  {id:'speak3', name:'和 Foxy 答对 3 句',  target:3,  type:'speak'},
   {id:'two',    name:'学习 2 个不同学科',  target:2,  type:'subjects'}
 ];
 function ensureDaily(){
   const t = todayStr();
-  if (daily && daily.date === t){
+  if (daily && daily.date === t
+      && Array.isArray(daily.tasks) && daily.tasks.every(task => TASK_POOL.some(def => def.id === task.id))){
     if (!Number.isFinite(daily.answers)) daily.answers = 0;
     return;
   }
@@ -958,28 +1024,37 @@ function renderRewardTicket(id){
     + '</svg>';
 }
 const DRESSUP_THEMES = {
-  explorer:{name:'自然探险家'},
-  scientist:{name:'小小科学家'},
-  starry:{name:'星空梦想家'}
+  princess:{name:'粉粉公主'},
+  fairy:{name:'梦幻仙子'},
+  sweet:{name:'甜美蝴蝶结'}
 };
 const DRESSUP_CATEGORIES = [
   {id:'head', name:'头饰'},
+  {id:'hairstyle', name:'发型'},
   {id:'outfit', name:'服装'},
   {id:'face', name:'脸饰'},
+  {id:'sticker', name:'可爱贴纸'},
   {id:'hand', name:'手持'},
   {id:'shoesbag', name:'鞋包'}
 ];
 const DRESSUP_ITEMS = [
-  {id:'hairclip', slot:'hair', name:'星星发卡', desc:'一颗软软的星星别在发间', cost:50, category:'head', theme:'starry'},
-  {id:'necklace', slot:'neck', name:'月光项链', desc:'弯弯的月牙挂在胸前', cost:80, category:'face', theme:'starry'},
-  {id:'earrings', slot:'ears', name:'月牙耳坠', desc:'轻轻摇晃的小月牙', cost:60, category:'face', theme:'starry'},
-  {id:'glasses', slot:'face', name:'实验护目镜', desc:'圆圆镜片的科学护目镜', cost:70, category:'face', theme:'scientist'},
-  {id:'shoes', slot:'shoes', name:'科技鞋', desc:'厚底带蓝色光条的科技鞋', cost:100, category:'shoesbag', theme:'scientist'},
-  {id:'bag', slot:'bag', name:'探险小背包', desc:'方方正正的绿色小背包', cost:90, category:'shoesbag', theme:'explorer'},
-  {id:'wand', slot:'hand', name:'探险望远镜', desc:'长长的单筒望远镜，看看远方', cost:120, category:'hand', theme:'explorer'},
-  {id:'cape', slot:'back', name:'白色实验外套', desc:'像小小科学家一样的白大褂', cost:180, category:'outfit', theme:'scientist'},
-  {id:'crown', slot:'head', name:'探险渔夫帽', desc:'宽宽帽檐的卡其色渔夫帽', cost:150, category:'head', theme:'explorer'},
-  {id:'dress', slot:'dress', name:'探险背心套装', desc:'绿色背心搭配卡其短裤的整套探险服', cost:200, category:'outfit', theme:'explorer'}
+  {id:'hairclip', slot:'hair', name:'草莓蝴蝶结', desc:'粉粉的大蝴蝶结，别上就是小公主', cost:50, category:'head', theme:'sweet'},
+  {id:'necklace', slot:'neck', name:'爱心宝石项链', desc:'粉红爱心吊坠，闪着小星光', cost:80, category:'face', theme:'princess'},
+  {id:'earrings', slot:'ears', name:'樱花耳坠', desc:'耳边轻轻摇晃的樱花花瓣', cost:60, category:'face', theme:'fairy'},
+  {id:'glasses', slot:'face', name:'爱心公主眼镜', desc:'粉红爱心镜框，甜甜的公主风', cost:70, category:'face', theme:'sweet'},
+  {id:'shoes', slot:'shoes', name:'水晶芭蕾鞋', desc:'带蝴蝶结的粉色芭蕾舞鞋', cost:100, category:'shoesbag', theme:'princess'},
+  {id:'bag', slot:'bag', name:'甜心蝴蝶结手提包', desc:'捧着粉红小包，装满闪亮魔法', cost:90, category:'shoesbag', theme:'sweet'},
+  {id:'wand', slot:'hand', name:'星星魔法棒', desc:'挥一挥魔法棒，让小小愿望发光', cost:120, category:'hand', theme:'fairy'},
+  {id:'cape', slot:'back', name:'星光仙子翅膀', desc:'粉紫色的透明仙子翅膀', cost:180, category:'outfit', theme:'fairy'},
+  {id:'crown', slot:'head', name:'水晶公主皇冠', desc:'亮晶晶的粉色水晶小皇冠', cost:150, category:'head', theme:'princess'},
+  {id:'dress', slot:'dress', name:'樱花公主裙', desc:'层叠粉色裙摆和大蝴蝶结的公主礼服', cost:200, category:'outfit', theme:'princess'},
+  {id:'long-curl', slot:'hairstyle', name:'公主长卷发', desc:'像童话公主一样柔顺的棕色长卷发', cost:110, category:'hairstyle', theme:'princess'},
+  {id:'twin-tails', slot:'hairstyle', name:'甜美双马尾', desc:'扎着粉色蝴蝶结的俏皮双马尾', cost:90, category:'hairstyle', theme:'sweet'},
+  {id:'bun-princess', slot:'hairstyle', name:'花苞丸子头', desc:'头顶两个圆圆的小花苞，俏皮又可爱', cost:140, category:'hairstyle', theme:'fairy'},
+  {id:'heart-blush', slot:'cheekSticker', name:'爱心腮红贴', desc:'脸颊上两枚粉粉的爱心', cost:35, category:'sticker', theme:'sweet'},
+  {id:'star-sparkles', slot:'eyeSticker', name:'星星亮片贴', desc:'眼角闪闪发光的小星星', cost:40, category:'sticker', theme:'fairy'},
+  {id:'rainbow-sticker', slot:'templeSticker', name:'小彩虹贴纸', desc:'把一道粉彩小彩虹贴在脸上', cost:45, category:'sticker', theme:'princess'},
+  {id:'flower-sticker', slot:'foreheadSticker', name:'樱花贴纸', desc:'额角盛开一朵粉粉的小樱花', cost:50, category:'sticker', theme:'sweet'}
 ];
 const DRESSUP_THUMB_CROPS = {
   hairclip:'102 22 118 118',
@@ -991,7 +1066,14 @@ const DRESSUP_THUMB_CROPS = {
   cape:'32 153 176 176',
   wand:'153 140 112 112',
   bag:'0 188 116 116',
-  shoes:'64 250 112 112'
+  shoes:'64 250 112 112',
+  'long-curl':'18 24 204 204',
+  'twin-tails':'12 26 216 216',
+  'bun-princess':'34 6 190 190',
+  'heart-blush':'62 92 116 116',
+  'star-sparkles':'52 80 136 136',
+  'rainbow-sticker':'54 78 122 122',
+  'flower-sticker':'116 84 100 100'
 };
 let dressupSelectedId = null;
 let dressupCategory = 'head';
@@ -1005,104 +1087,197 @@ function getDressupState(){
   return EXTRA.dressup;
 }
 function renderCharacterBody(outfit){
-  const outline = '#5b4650';
+  const outline = '#6a4056';
   const eq = outfit && outfit.equipped ? outfit.equipped : {};
-  const cape = eq.back === 'cape'
+  const wings = eq.back === 'cape'
     ? '<g class="virtual-layer back">'
-      + '<path d="M72 192 Q120 178 168 192 L196 288 Q120 306 44 288 Z" fill="#f4f9fc" stroke="#4a627a" stroke-width="4" stroke-linejoin="round"/>'
-      + '<path d="M82 208 Q66 224 54 236" fill="none" stroke="#4a627a" stroke-width="28" stroke-linecap="round"/>'
-      + '<path d="M82 208 Q66 224 54 236" fill="none" stroke="#f4f9fc" stroke-width="20" stroke-linecap="round"/>'
-      + '<path d="M158 208 Q174 224 186 236" fill="none" stroke="#4a627a" stroke-width="28" stroke-linecap="round"/>'
-      + '<path d="M158 208 Q174 224 186 236" fill="none" stroke="#f4f9fc" stroke-width="20" stroke-linecap="round"/>'
-      + '<circle cx="48" cy="240" r="9" fill="#ffdfc0" stroke="#5b4650" stroke-width="4"/>'
-      + '<circle cx="192" cy="240" r="9" fill="#ffdfc0" stroke="#5b4650" stroke-width="4"/>'
-      + '<path d="M100 190 L120 216 L109 228 L92 198 Z" fill="#e3eff6" stroke="#4a627a" stroke-width="3.5" stroke-linejoin="round"/>'
-      + '<path d="M140 190 L120 216 L131 228 L148 198 Z" fill="#e3eff6" stroke="#4a627a" stroke-width="3.5" stroke-linejoin="round"/>'
-      + '<path d="M120 216 L120 296" stroke="#4a627a" stroke-width="3" stroke-linecap="round"/>'
-      + '<circle cx="120" cy="238" r="3.5" fill="#6fc3d9" stroke="#4a627a" stroke-width="2"/>'
-      + '<circle cx="120" cy="258" r="3.5" fill="#6fc3d9" stroke="#4a627a" stroke-width="2"/>'
-      + '<circle cx="120" cy="278" r="3.5" fill="#6fc3d9" stroke="#4a627a" stroke-width="2"/>'
-      + '<rect x="62" y="254" width="30" height="22" rx="5" fill="#e3eff6" stroke="#4a627a" stroke-width="3"/>'
-      + '<rect x="148" y="254" width="30" height="22" rx="5" fill="#e3eff6" stroke="#4a627a" stroke-width="3"/>'
-      + '<circle cx="90" cy="230" r="10" fill="#eaf3f7" stroke="#4a627a" stroke-width="3"/>'
-      + '<path d="M90 222 Q96 226 94 235 L86 235 Q84 226 90 222 Z" fill="#f2a65a" stroke="#4a627a" stroke-width="2" stroke-linejoin="round"/>'
-      + '<circle cx="90" cy="228" r="2" fill="#eaf3f7"/>'
+      + '<path d="M102 204 C82 175 54 143 29 154 C8 164 19 193 43 206 C62 217 84 214 103 213 Z" fill="#ffc7df" fill-opacity=".9" stroke="#ad5f91" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<path d="M138 204 C158 175 186 143 211 154 C232 164 221 193 197 206 C178 217 156 214 137 213 Z" fill="#ffc7df" fill-opacity=".9" stroke="#ad5f91" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<path d="M104 213 C83 216 38 231 34 256 C32 277 56 281 70 262 C86 242 95 223 104 213 Z" fill="#e7d3ff" fill-opacity=".92" stroke="#8466ab" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<path d="M136 213 C157 216 202 231 206 256 C208 277 184 281 170 262 C154 242 145 223 136 213 Z" fill="#e7d3ff" fill-opacity=".92" stroke="#8466ab" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<path d="M99 207 Q57 175 30 167 M98 211 Q59 197 31 194 M101 218 Q65 234 45 258" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>'
+      + '<path d="M141 207 Q183 175 210 167 M142 211 Q181 197 209 194 M139 218 Q175 234 195 258" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>'
+      + '<circle cx="39" cy="185" r="5" fill="#fff" opacity=".8"/><circle cx="62" cy="200" r="3" fill="#fff" opacity=".85"/>'
+      + '<circle cx="201" cy="185" r="5" fill="#fff" opacity=".8"/><circle cx="178" cy="200" r="3" fill="#fff" opacity=".85"/>'
+      + '<path d="M48 240 L51 247 L58 250 L51 253 L48 260 L45 253 L38 250 L45 247 Z" fill="#fff4a9" stroke="#b07771" stroke-width="1.5"/>'
+      + '<path d="M192 240 L195 247 L202 250 L195 253 L192 260 L189 253 L182 250 L189 247 Z" fill="#fff4a9" stroke="#b07771" stroke-width="1.5"/>'
+      + '<circle cx="57" cy="164" r="2.5" fill="#fff"/><circle cx="183" cy="164" r="2.5" fill="#fff"/>'
       + '</g>'
     : '';
+  const hairstyleBack = eq.hairstyle === 'long-curl'
+    ? '<g class="virtual-layer hairstyle">'
+      + '<path d="M64 88 C34 110 28 154 42 188 C49 207 72 208 83 191 C65 174 64 137 83 108 Z" fill="#76526a" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+      + '<path d="M176 88 C206 110 212 154 198 188 C191 207 168 208 157 191 C175 174 176 137 157 108 Z" fill="#76526a" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+      + '<path d="M49 129 Q39 158 51 184 Q61 193 68 184 M191 129 Q201 158 189 184 Q179 193 172 184" fill="none" stroke="#a36d8c" stroke-width="4" stroke-linecap="round"/>'
+      + '<circle cx="46" cy="184" r="4" fill="#ff9fc4"/><circle cx="194" cy="184" r="4" fill="#ff9fc4"/>'
+      + '</g>'
+    : eq.hairstyle === 'twin-tails'
+      ? '<g class="virtual-layer hairstyle">'
+        + '<path d="M55 113 C31 99 9 118 14 146 C18 172 40 184 54 166 C39 157 37 136 61 132 Z" fill="#76526a" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+        + '<path d="M185 113 C209 99 231 118 226 146 C222 172 200 184 186 166 C201 157 203 136 179 132 Z" fill="#76526a" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+        + '<path d="M24 132 Q18 150 29 165 M216 132 Q222 150 211 165" fill="none" stroke="#a36d8c" stroke-width="4" stroke-linecap="round"/>'
+        + '<path d="M35 124 C20 115 15 121 21 130 C25 136 32 131 35 128 Z M35 124 C50 113 56 120 50 129 C46 135 39 131 35 128 Z" fill="#ff8fbd" stroke="'+outline+'" stroke-width="3" stroke-linejoin="round"/>'
+        + '<path d="M205 124 C220 115 225 121 219 130 C215 136 208 131 205 128 Z M205 124 C190 113 184 120 190 129 C194 135 201 131 205 128 Z" fill="#ff8fbd" stroke="'+outline+'" stroke-width="3" stroke-linejoin="round"/>'
+        + '<circle cx="35" cy="126" r="5" fill="#ffe28a" stroke="'+outline+'" stroke-width="2.5"/>'
+        + '<circle cx="205" cy="126" r="5" fill="#ffe28a" stroke="'+outline+'" stroke-width="2.5"/>'
+        + '</g>'
+      : eq.hairstyle === 'bun-princess'
+        ? '<g class="virtual-layer hairstyle">'
+          + '<circle cx="84" cy="47" r="21" fill="#76526a" stroke="'+outline+'" stroke-width="4"/>'
+          + '<circle cx="156" cy="47" r="21" fill="#76526a" stroke="'+outline+'" stroke-width="4"/>'
+          + '<path d="M75 49 Q74 37 86 36 Q96 38 93 48 M165 49 Q166 37 154 36 Q144 38 147 48" fill="none" stroke="#a36d8c" stroke-width="3.5" stroke-linecap="round"/>'
+          + '<circle cx="76" cy="38" r="4" fill="#ff9fc4"/><circle cx="164" cy="38" r="4" fill="#ff9fc4"/>'
+          + '<circle cx="91" cy="54" r="3" fill="#ffe28a"/><circle cx="149" cy="54" r="3" fill="#ffe28a"/>'
+          + '</g>'
+        : '';
   const dress = eq.dress === 'dress'
     ? '<g class="virtual-layer dress">'
-      + '<path d="M82 196 Q120 184 158 196 L174 262 Q120 282 66 262 Z" fill="#f4e6c8" stroke="#5b4650" stroke-width="4" stroke-linejoin="round"/>'
-      + '<path d="M84 197 Q102 190 114 196 L119 252 Q96 260 72 250 Z" fill="#6fae7b" stroke="#5b4650" stroke-width="4" stroke-linejoin="round"/>'
-      + '<path d="M156 197 Q138 190 126 196 L121 252 Q144 260 168 250 Z" fill="#6fae7b" stroke="#5b4650" stroke-width="4" stroke-linejoin="round"/>'
-      + '<rect x="80" y="224" width="20" height="16" rx="4" fill="#8bc49a" stroke="#5b4650" stroke-width="3"/>'
-      + '<rect x="140" y="224" width="20" height="16" rx="4" fill="#8bc49a" stroke="#5b4650" stroke-width="3"/>'
-      + '<path d="M74 250 Q120 264 166 250" fill="none" stroke="#8a6547" stroke-width="8" stroke-linecap="round"/>'
-      + '<rect x="112" y="253" width="16" height="10" rx="3" fill="#ffe28a" stroke="#5b4650" stroke-width="2.5"/>'
-      + '<path d="M72 260 Q120 274 168 260 L168 282 Q150 288 130 284 L120 270 L110 284 Q90 288 72 282 Z" fill="#c9a76a" stroke="#5b4650" stroke-width="4" stroke-linejoin="round"/>'
-      + '<path d="M94 208 Q100 204 104 210 Q98 214 94 208 Z" fill="#ffe28a" stroke="#5b4650" stroke-width="2"/>'
+      + '<path d="M55 278 Q120 296 185 278 L198 295 Q161 313 120 307 Q79 313 42 295 Z" fill="#fff0f8" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+      + '<path d="M82 218 Q120 207 158 218 Q173 246 197 291 Q162 304 120 298 Q78 304 43 291 Q67 246 82 218 Z" fill="#f58db8" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+      + '<path d="M84 220 Q68 250 43 291 Q77 301 105 298 Q97 262 104 222 Z" fill="#ffaccb" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<path d="M156 220 Q172 250 197 291 Q163 301 135 298 Q143 262 136 222 Z" fill="#ffaccb" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<path d="M104 222 Q96 267 105 298 Q120 301 135 298 Q144 267 136 222 Q120 234 104 222 Z" fill="#ffd9e9" stroke="'+outline+'" stroke-width="3" stroke-linejoin="round"/>'
+      + '<path d="M104 235 Q94 266 82 293 M136 235 Q146 266 158 293 M120 238 L120 296" fill="none" stroke="#d65b90" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>'
+      + '<path d="M72 289 Q78 295 85 290 M91 295 Q98 301 105 295 M118 298 Q125 303 132 297 M143 296 Q151 301 158 294 M168 290 Q175 295 182 288" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>'
+      + '<circle cx="58" cy="202" r="12" fill="#ffb4d0" stroke="'+outline+'" stroke-width="4"/>'
+      + '<circle cx="182" cy="202" r="12" fill="#ffb4d0" stroke="'+outline+'" stroke-width="4"/>'
+      + '<path d="M83 193 Q120 184 157 193 L154 224 Q120 238 86 224 Z" fill="#ff9fc4" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+      + '<path d="M89 192 Q102 210 120 199 Q138 210 151 192 Q135 183 120 183 Q105 183 89 192 Z" fill="#ffdfc0" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<path d="M107 202 Q120 210 133 202 M108 209 Q120 216 132 209 M109 216 Q120 222 131 216" fill="none" stroke="#fff0f6" stroke-width="2.5" stroke-linecap="round"/>'
+      + '<path d="M86 221 Q120 233 154 221 L155 231 Q120 244 85 231 Z" fill="#ffd56b" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<path d="M120 231 C101 217 91 234 108 238 C114 239 119 235 120 231 Z" fill="#ff69a5" stroke="'+outline+'" stroke-width="3" stroke-linejoin="round"/>'
+      + '<path d="M120 231 C139 217 149 234 132 238 C126 239 121 235 120 231 Z" fill="#ff69a5" stroke="'+outline+'" stroke-width="3" stroke-linejoin="round"/>'
+      + '<circle cx="120" cy="232" r="6" fill="#ffe48f" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<path d="M60 268 L63 275 L70 278 L63 281 L60 288 L57 281 L50 278 L57 275 Z" fill="#fff3a6" stroke="#c27a68" stroke-width="1.5"/>'
+      + '<path d="M178 263 L181 270 L188 273 L181 276 L178 283 L175 276 L168 273 L175 270 Z" fill="#fff3a6" stroke="#c27a68" stroke-width="1.5"/>'
+      + '<circle cx="88" cy="272" r="4" fill="#fff" opacity=".9"/><circle cx="151" cy="255" r="3.5" fill="#fff" opacity=".9"/>'
+      + '<circle cx="165" cy="284" r="3" fill="#fff" opacity=".9"/><circle cx="75" cy="254" r="3" fill="#fff" opacity=".9"/>'
+      + '<path d="M94 210 C99 202 108 202 111 210 C107 207 101 207 94 210 Z" fill="#ff6da6" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
       + '</g>'
-    : '<path class="virtual-base-dress" d="M82 196 Q120 184 158 196 L188 258 Q120 280 52 258 Z" fill="#a9cdf6" stroke="#5c80ae" stroke-width="4" stroke-linejoin="round"/>'
-      + '<path d="M62 252 Q120 270 178 252" fill="none" stroke="#e7f3ff" stroke-width="6" stroke-linecap="round"/>';
+    : '<path class="virtual-base-dress" d="M82 196 Q120 184 158 196 L188 258 Q120 280 52 258 Z" fill="#ffd3e3" stroke="#bd6d91" stroke-width="4" stroke-linejoin="round"/>'
+      + '<path d="M62 252 Q120 270 178 252" fill="none" stroke="#fff8fb" stroke-width="6" stroke-linecap="round"/>';
   const hairclip = eq.hair === 'hairclip'
     ? '<g class="virtual-layer hairclip">'
-      + '<path d="M164 56 L168.7 67.5 L181.1 68.4 L171.6 76.5 L174.6 88.6 L164 82 L153.4 88.6 L156.4 76.5 L146.9 68.4 L159.3 67.5 Z" fill="#ffe28a" stroke="#6d5a9c" stroke-width="3.5" stroke-linejoin="round"/>'
-      + '<circle cx="160" cy="67" r="2.5" fill="#fff"/>'
+      + '<path d="M166 68 C149 50 138 58 144 73 C148 84 159 78 166 72 Z" fill="#ff8fbd" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<path d="M170 68 C187 50 198 58 192 73 C188 84 177 78 170 72 Z" fill="#ff8fbd" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<path d="M163 74 Q157 86 150 92 M173 74 Q179 86 186 92" fill="none" stroke="'+outline+'" stroke-width="7" stroke-linecap="round"/>'
+      + '<path d="M163 74 Q157 86 150 92 M173 74 Q179 86 186 92" fill="none" stroke="#ffabc9" stroke-width="3.5" stroke-linecap="round"/>'
+      + '<circle cx="168" cy="69" r="8" fill="#ffd56b" stroke="'+outline+'" stroke-width="3"/>'
+      + '<path d="M150 63 Q156 59 161 65 M184 63 Q178 59 173 65" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>'
+      + '<circle cx="163" cy="67" r="2.2" fill="#fff"/>'
       + '</g>' : '';
   const crown = eq.head === 'crown'
     ? '<g class="virtual-layer crown">'
-      + '<path d="M74 76 Q72 30 120 26 Q168 30 166 76 Z" fill="#e6c98f" stroke="#5b4650" stroke-width="4" stroke-linejoin="round"/>'
-      + '<path d="M76 64 Q120 74 164 64 L166 78 Q120 88 74 78 Z" fill="#6fae7b" stroke="#5b4650" stroke-width="4" stroke-linejoin="round"/>'
-      + '<path d="M40 86 Q120 64 200 86 Q210 98 192 104 Q120 118 48 104 Q30 98 40 86 Z" fill="#d9b77a" stroke="#5b4650" stroke-width="4" stroke-linejoin="round"/>'
-      + '<circle cx="120" cy="69" r="5" fill="#ffe28a" stroke="#5b4650" stroke-width="2.5"/>'
+      + '<path d="M74 94 L70 60 L92 77 L105 42 L120 68 L135 42 L148 77 L170 60 L166 94 Q120 109 74 94 Z" fill="#ffc4dd" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+      + '<path d="M105 48 L112 80 M135 48 L128 80 M93 80 L103 91 M147 80 L137 91" fill="none" stroke="#fff4fa" stroke-width="4" stroke-linecap="round"/>'
+      + '<path d="M70 90 Q120 105 170 90 L172 102 Q120 118 68 102 Z" fill="#ffd56b" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+      + '<circle cx="105" cy="44" r="5" fill="#fff" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<circle cx="135" cy="44" r="5" fill="#fff" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<path d="M120 72 L126.2 84.2 L139.6 86.1 L129.8 95.7 L132.1 109 L120 102.6 L107.9 109 L110.2 95.7 L100.4 86.1 L113.8 84.2 Z" fill="#ff69a5" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
+      + '<circle cx="120" cy="102" r="4" fill="#fff" stroke="'+outline+'" stroke-width="2"/>'
+      + '<circle cx="84" cy="100" r="3.5" fill="#fff"/><circle cx="156" cy="100" r="3.5" fill="#fff"/>'
       + '</g>' : '';
   const shoes = eq.shoes === 'shoes'
     ? '<g class="virtual-layer shoes">'
-      + '<rect x="79" y="288" width="43" height="26" rx="12" fill="#e8f1f7" stroke="#4a627a" stroke-width="4"/>'
-      + '<rect x="118" y="288" width="43" height="26" rx="12" fill="#e8f1f7" stroke="#4a627a" stroke-width="4"/>'
-      + '<path d="M86 307 H116 M124 307 H154" fill="none" stroke="#6fc3d9" stroke-width="6" stroke-linecap="round"/>'
-      + '<path d="M91 297 H106 M133 297 H148" fill="none" stroke="#4a627a" stroke-width="3" stroke-linecap="round"/>'
+      + '<ellipse cx="101" cy="302" rx="22" ry="12" fill="#f989b8" stroke="'+outline+'" stroke-width="4"/>'
+      + '<ellipse cx="139" cy="302" rx="22" ry="12" fill="#f989b8" stroke="'+outline+'" stroke-width="4"/>'
+      + '<path d="M81 304 Q101 311 121 303 M119 304 Q139 311 159 303" fill="none" stroke="#fff0f7" stroke-width="4" stroke-linecap="round"/>'
+      + '<path d="M91 292 Q101 286 111 292 M129 292 Q139 286 149 292" fill="none" stroke="#ffe08a" stroke-width="4" stroke-linecap="round"/>'
+      + '<path d="M101 290 C91 280 84 285 89 292 C92 296 97 294 101 292 Z M101 290 C111 280 118 285 113 292 C110 296 105 294 101 292 Z" fill="#fff0f7" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
+      + '<path d="M139 290 C129 280 122 285 127 292 C130 296 135 294 139 292 Z M139 290 C149 280 156 285 151 292 C148 296 143 294 139 292 Z" fill="#fff0f7" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
+      + '<circle cx="101" cy="291" r="3.5" fill="#ffd56b" stroke="'+outline+'" stroke-width="2"/>'
+      + '<circle cx="139" cy="291" r="3.5" fill="#ffd56b" stroke="'+outline+'" stroke-width="2"/>'
       + '</g>' : '';
   const necklace = eq.neck === 'necklace'
     ? '<g class="virtual-layer necklace">'
-      + '<path d="M102 190 Q120 206 138 190" fill="none" stroke="#6d5a9c" stroke-width="4" stroke-linecap="round"/>'
-      + '<path d="M121 200 C110 203 110 219 121 222 C116 216 116 206 121 200 Z" fill="#ffe28a" stroke="#6d5a9c" stroke-width="3" stroke-linejoin="round"/>'
-      + '<circle cx="127" cy="207" r="3" fill="#fff3bd" stroke="#6d5a9c" stroke-width="2"/>'
+      + '<path d="M100 191 Q120 211 140 191" fill="none" stroke="'+outline+'" stroke-width="6" stroke-linecap="round"/>'
+      + '<path d="M100 191 Q120 211 140 191" fill="none" stroke="#ffd56b" stroke-width="3" stroke-linecap="round"/>'
+      + '<path d="M120 225 C111 218 103 210 110 204 C114 200 118 202 120 207 C122 202 126 200 130 204 C137 210 129 218 120 225 Z" fill="#ff5e9e" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<path d="M111 207 Q115 204 117 209" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>'
+      + '<circle cx="104" cy="195" r="2.5" fill="#fff"/><circle cx="136" cy="195" r="2.5" fill="#fff"/>'
       + '</g>' : '';
   const earrings = eq.ears === 'earrings'
     ? '<g class="virtual-layer earrings">'
-      + '<path d="M56 146 L58 150 M184 146 L186 150" fill="none" stroke="#6d5a9c" stroke-width="3" stroke-linecap="round"/>'
-      + '<path d="M58 150 C44 153 44 167 58 170 C53 164 53 156 58 150 Z" fill="#ffe28a" stroke="#6d5a9c" stroke-width="3" stroke-linejoin="round"/>'
-      + '<path d="M186 150 C172 153 172 167 186 170 C181 164 181 156 186 150 Z" fill="#ffe28a" stroke="#6d5a9c" stroke-width="3" stroke-linejoin="round"/>'
+      + '<path d="M56 146 L57 153 M184 146 L183 153" fill="none" stroke="#c94d86" stroke-width="3" stroke-linecap="round"/>'
+      + '<circle cx="57" cy="161" r="6" fill="#ff82b4" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<circle cx="46" cy="157" r="6" fill="#ffd3e4" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<circle cx="68" cy="157" r="6" fill="#ffd3e4" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<circle cx="49" cy="169" r="6" fill="#ffabc9" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<circle cx="65" cy="169" r="6" fill="#ffabc9" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<circle cx="183" cy="161" r="6" fill="#ff82b4" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<circle cx="172" cy="157" r="6" fill="#ffd3e4" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<circle cx="194" cy="157" r="6" fill="#ffd3e4" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<circle cx="175" cy="169" r="6" fill="#ffabc9" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<circle cx="191" cy="169" r="6" fill="#ffabc9" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<circle cx="57" cy="161" r="2.5" fill="#ffe28a"/><circle cx="183" cy="161" r="2.5" fill="#ffe28a"/>'
       + '</g>' : '';
   const glasses = eq.face === 'glasses'
     ? '<g class="virtual-layer glasses">'
-      + '<path d="M80 124 L64 120 M160 124 L176 120" fill="none" stroke="#4a7f96" stroke-width="5" stroke-linecap="round"/>'
-      + '<circle cx="96" cy="128" r="17" fill="#eaf7fb" fill-opacity=".85" stroke="#4a7f96" stroke-width="5"/>'
-      + '<circle cx="144" cy="128" r="17" fill="#eaf7fb" fill-opacity=".85" stroke="#4a7f96" stroke-width="5"/>'
-      + '<path d="M113 126 Q120 120 127 126" fill="none" stroke="#4a7f96" stroke-width="5" stroke-linecap="round"/>'
-      + '<path d="M87 121 Q92 116 98 116 M135 121 Q140 116 146 116" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'
+      + '<path d="M78 126 L64 121 M162 126 L176 121" fill="none" stroke="#cf4d84" stroke-width="5" stroke-linecap="round"/>'
+      + '<path d="M96 111 C85 111 78 119 78 128 C78 140 96 151 96 151 C96 151 114 140 114 128 C114 119 107 111 96 111 Z" fill="#ffd9e8" fill-opacity=".42" stroke="#d7548b" stroke-width="5" stroke-linejoin="round"/>'
+      + '<path d="M144 111 C133 111 126 119 126 128 C126 140 144 151 144 151 C144 151 162 140 162 128 C162 119 155 111 144 111 Z" fill="#ffd9e8" fill-opacity=".42" stroke="#d7548b" stroke-width="5" stroke-linejoin="round"/>'
+      + '<path d="M113 124 Q120 118 127 124" fill="none" stroke="#d7548b" stroke-width="5" stroke-linecap="round"/>'
+      + '<path d="M85 123 Q90 117 98 116 M133 123 Q138 117 146 116" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'
+      + '<path d="M78 118 C69 110 65 113 68 120 C71 125 75 122 78 119 Z M78 118 C85 108 89 112 86 119 C84 123 81 121 78 119 Z" fill="#ff7eae" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
       + '</g>' : '';
   const bag = eq.bag === 'bag'
     ? '<g class="virtual-layer bag">'
-      + '<path d="M60 248 Q70 222 84 202" fill="none" stroke="#5b4650" stroke-width="10" stroke-linecap="round"/>'
-      + '<path d="M60 248 Q70 222 84 202" fill="none" stroke="#8a6547" stroke-width="4" stroke-linecap="round"/>'
-      + '<rect x="16" y="244" width="50" height="48" rx="11" fill="#6fae7b" stroke="#5b4650" stroke-width="4"/>'
-      + '<path d="M16 258 Q41 246 66 258 L66 268 Q41 258 16 268 Z" fill="#8bc49a" stroke="#5b4650" stroke-width="3.5" stroke-linejoin="round"/>'
-      + '<rect x="26" y="270" width="30" height="16" rx="5" fill="#e6c98f" stroke="#5b4650" stroke-width="3"/>'
-      + '<circle cx="41" cy="263" r="3.5" fill="#ffe28a" stroke="#5b4650" stroke-width="2.5"/>'
+      + '<path d="M60 250 Q70 224 84 202" fill="none" stroke="'+outline+'" stroke-width="9" stroke-linecap="round"/>'
+      + '<path d="M60 250 Q70 224 84 202" fill="none" stroke="#ffd56b" stroke-width="4" stroke-linecap="round"/>'
+      + '<path d="M39 250 Q23 245 29 232 Q35 236 43 244 M43 244 Q59 245 53 232 Q47 236 39 244" fill="none" stroke="'+outline+'" stroke-width="6" stroke-linecap="round"/>'
+      + '<path d="M39 250 Q23 245 29 232 Q35 236 43 244 M43 244 Q59 245 53 232 Q47 236 39 244" fill="none" stroke="#ffe28a" stroke-width="2.5" stroke-linecap="round"/>'
+      + '<rect x="14" y="246" width="54" height="46" rx="13" fill="#ff83b3" stroke="'+outline+'" stroke-width="4"/>'
+      + '<path d="M15 258 Q41 243 67 258 L67 269 Q41 258 15 269 Z" fill="#ffd0e2" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<path d="M41 266 C31 257 25 262 29 268 C32 272 37 269 41 267 Z M41 266 C51 257 57 262 53 268 C50 272 45 269 41 267 Z" fill="#fff0f7" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
+      + '<circle cx="41" cy="267" r="4.5" fill="#ffd56b" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<circle cx="27" cy="279" r="3" fill="#fff" opacity=".85"/><circle cx="55" cy="279" r="3" fill="#fff" opacity=".85"/>'
       + '</g>' : '';
   const wand = eq.hand === 'wand'
     ? '<g class="virtual-layer wand">'
-      + '<path d="M190 242 L224 154" fill="none" stroke="#5b4650" stroke-width="20" stroke-linecap="round"/>'
-      + '<path d="M190 242 L224 154" fill="none" stroke="#d9b77a" stroke-width="12" stroke-linecap="round"/>'
-      + '<path d="M190.1 223.2 L206.9 216.8" fill="none" stroke="#5b4650" stroke-width="21" stroke-linecap="round"/>'
-      + '<path d="M190.1 223.2 L206.9 216.8" fill="none" stroke="#6fae7b" stroke-width="13" stroke-linecap="round"/>'
-      + '<path d="M203.7 188 L220.5 181.6" fill="none" stroke="#5b4650" stroke-width="21" stroke-linecap="round"/>'
-      + '<path d="M203.7 188 L220.5 181.6" fill="none" stroke="#6fae7b" stroke-width="13" stroke-linecap="round"/>'
-      + '<circle cx="224" cy="154" r="11" fill="#eaf7fb" stroke="#5b4650" stroke-width="4"/>'
-      + '<circle cx="190" cy="242" r="7" fill="#8a6547" stroke="#5b4650" stroke-width="4"/>'
+      + '<path d="M190 243 L216 169" fill="none" stroke="'+outline+'" stroke-width="17" stroke-linecap="round"/>'
+      + '<path d="M190 243 L216 169" fill="none" stroke="#fff0f7" stroke-width="9" stroke-linecap="round"/>'
+      + '<path d="M190 235 L203 229 M194 222 L207 216 M198 209 L211 203 M203 196 L215 191" fill="none" stroke="#ff6ca6" stroke-width="4" stroke-linecap="round"/>'
+      + '<path d="M220 126 L225.9 139.9 L240.9 141.2 L229.5 151.1 L232.9 165.8 L220 158 L207.1 165.8 L210.5 151.1 L199.1 141.2 L214.1 139.9 Z" fill="#ffe08a" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+      + '<circle cx="220" cy="147" r="8" fill="#ff69a5" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<circle cx="217" cy="144" r="2.5" fill="#fff"/>'
+      + '<path d="M217 162 Q203 168 194 180 Q207 180 217 172 Z M222 162 Q236 168 244 180 Q231 180 222 172 Z" fill="#ff8fbd" stroke="'+outline+'" stroke-width="3" stroke-linejoin="round"/>'
+      + '<circle cx="220" cy="166" r="5" fill="#fff0f7" stroke="'+outline+'" stroke-width="2.5"/>'
+      + '<path d="M184 178 L186 184 L192 186 L186 188 L184 194 L182 188 L176 186 L182 184 Z" fill="#fff3a6" stroke="#c27a68" stroke-width="1.5"/>'
+      + '<path d="M242 195 L244 201 L250 203 L244 205 L242 211 L240 205 L234 203 L240 201 Z" fill="#ffd0e2" stroke="#b97094" stroke-width="1.5"/>'
+      + '<circle cx="188" cy="205" r="2.5" fill="#fff"/><circle cx="235" cy="178" r="2.5" fill="#fff3a6"/>'
       + '</g>' : '';
-  return '<ellipse cx="120" cy="316" rx="62" ry="10" fill="#f0e0c4"/>'
+  const stickers = (eq.cheekSticker === 'heart-blush'
+    ? '<g class="virtual-layer cheekSticker">'
+      + '<path d="M80 163 C74 158 72 154 75 151 C78 148 80 151 80 153 C80 151 82 148 85 151 C88 154 86 158 80 163 Z" fill="#ff5f9d" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>'
+      + '<path d="M160 163 C154 158 152 154 155 151 C158 148 160 151 160 153 C160 151 162 148 165 151 C168 154 166 158 160 163 Z" fill="#ff5f9d" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>'
+      + '<circle cx="77" cy="152" r="1.5" fill="#fff"/><circle cx="157" cy="152" r="1.5" fill="#fff"/>'
+      + '</g>' : '')
+    + (eq.eyeSticker === 'star-sparkles'
+      ? '<g class="virtual-layer eyeSticker">'
+        + '<path d="M65 117 L68.5 125.5 L77 129 L68.5 132.5 L65 141 L61.5 132.5 L53 129 L61.5 125.5 Z" fill="#ffe17c" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>'
+        + '<path d="M166 117 L169.5 125.5 L178 129 L169.5 132.5 L166 141 L162.5 132.5 L154 129 L162.5 125.5 Z" fill="#ffe17c" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>'
+        + '<circle cx="65" cy="129" r="2.5" fill="#ff7eae"/><circle cx="166" cy="129" r="2.5" fill="#ff7eae"/>'
+        + '<circle cx="72" cy="112" r="1.8" fill="#fff"/><circle cx="168" cy="111" r="1.8" fill="#fff"/>'
+        + '</g>' : '')
+    + (eq.templeSticker === 'rainbow-sticker'
+      ? '<g class="virtual-layer templeSticker">'
+        + '<path d="M84 107 A12 12 0 0 1 108 107" fill="none" stroke="#ff6f9f" stroke-width="3.2" stroke-linecap="round"/>'
+        + '<path d="M87 107 A9 9 0 0 1 105 107" fill="none" stroke="#ffd76a" stroke-width="3.2" stroke-linecap="round"/>'
+        + '<path d="M90 107 A6 6 0 0 1 102 107" fill="none" stroke="#77b9ef" stroke-width="3.2" stroke-linecap="round"/>'
+        + '<circle cx="84" cy="108" r="3.5" fill="#fff"/><circle cx="108" cy="108" r="3.5" fill="#fff"/>'
+        + '</g>' : '')
+    + (eq.foreheadSticker === 'flower-sticker'
+      ? '<g class="virtual-layer foreheadSticker">'
+        + '<circle cx="145" cy="98" r="5" fill="#ff9fc5" stroke="#fff" stroke-width="1.6"/>'
+        + '<circle cx="152" cy="102" r="5" fill="#ffb4d2" stroke="#fff" stroke-width="1.6"/>'
+        + '<circle cx="149" cy="110" r="5" fill="#ff9fc5" stroke="#fff" stroke-width="1.6"/>'
+        + '<circle cx="141" cy="110" r="5" fill="#ffb4d2" stroke="#fff" stroke-width="1.6"/>'
+        + '<circle cx="138" cy="102" r="5" fill="#ff9fc5" stroke="#fff" stroke-width="1.6"/>'
+        + '<circle cx="145" cy="104" r="4" fill="#ffe078" stroke="'+outline+'" stroke-width="1.6"/>'
+        + '</g>' : '');
+  return '<ellipse cx="120" cy="316" rx="62" ry="10" fill="#f0d7e4"/>'
+    + wings
+    + hairstyleBack
     + '<path d="M82 208 Q64 224 48 240" fill="none" stroke="'+outline+'" stroke-width="26" stroke-linecap="round"/>'
     + '<path d="M82 208 Q64 224 48 240" fill="none" stroke="#ffdfc0" stroke-width="18" stroke-linecap="round"/>'
     + '<path d="M158 208 Q176 224 192 240" fill="none" stroke="'+outline+'" stroke-width="26" stroke-linecap="round"/>'
@@ -1112,10 +1287,9 @@ function renderCharacterBody(outfit){
     + '<path d="M136 252 L136 284" fill="none" stroke="'+outline+'" stroke-width="26" stroke-linecap="round"/>'
     + '<path d="M136 252 L136 284" fill="none" stroke="#ffdfc0" stroke-width="18" stroke-linecap="round"/>'
     + '<rect x="108" y="176" width="24" height="22" rx="10" fill="#ffdfc0" stroke="'+outline+'" stroke-width="4"/>'
+    + '<ellipse cx="102" cy="301" rx="21" ry="11" fill="#eaa3ba" stroke="'+outline+'" stroke-width="4"/>'
+    + '<ellipse cx="138" cy="301" rx="21" ry="11" fill="#eaa3ba" stroke="'+outline+'" stroke-width="4"/>'
     + dress
-    + '<ellipse cx="102" cy="301" rx="21" ry="11" fill="#f7b267" stroke="'+outline+'" stroke-width="4"/>'
-    + '<ellipse cx="138" cy="301" rx="21" ry="11" fill="#f7b267" stroke="'+outline+'" stroke-width="4"/>'
-    + cape
     + '<path d="M48 118 Q44 54 120 42 Q196 54 192 118 Q192 154 174 174 L66 174 Q48 154 48 118 Z" fill="#6b4e5c" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
     + '<circle cx="56" cy="126" r="20" fill="#ffdfc0" stroke="'+outline+'" stroke-width="4"/>'
     + '<circle cx="184" cy="126" r="20" fill="#ffdfc0" stroke="'+outline+'" stroke-width="4"/>'
@@ -1123,9 +1297,9 @@ function renderCharacterBody(outfit){
     + '<path d="M62 112 Q58 62 120 50 Q182 62 178 112 Q166 96 152 100 Q144 82 128 96 Q116 80 100 98 Q82 94 62 112 Z" fill="#6b4e5c" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
     + '<circle cx="96" cy="128" r="8" fill="#3d3038"/><circle cx="144" cy="128" r="8" fill="#3d3038"/>'
     + '<circle cx="98.5" cy="125" r="2.8" fill="#fff"/><circle cx="146.5" cy="125" r="2.8" fill="#fff"/>'
-    + '<circle cx="80" cy="148" r="9" fill="#ffb3b0" opacity=".7"/><circle cx="160" cy="148" r="9" fill="#ffb3b0" opacity=".7"/>'
+    + '<circle cx="80" cy="148" r="9" fill="#ff9fba" opacity=".72"/><circle cx="160" cy="148" r="9" fill="#ff9fba" opacity=".72"/>'
     + '<path d="M112 152 Q120 160 128 152" fill="none" stroke="#a35c50" stroke-width="4" stroke-linecap="round"/>'
-    + bag+necklace+earrings+glasses+hairclip+crown+wand+shoes;
+    + bag+necklace+earrings+glasses+hairclip+crown+stickers+wand+shoes;
 }
 function renderDressupItemIcon(item){
   const crop = DRESSUP_THUMB_CROPS[item.id] || '0 0 240 340';
@@ -1366,10 +1540,9 @@ function closeShop(){ $('#shopOverlay').classList.remove('show'); }
 function openHub(){ renderHub(); showScreen('hub'); }
 function renderHub(){
   $('#hubGrid').innerHTML = [
-    {icon:'english', name:'自然拼读', sub:'字母音 → CVC → 小绘本', prog:'已学 '+extraArr('phonoLetters').length+'/26 个字母音', fn:"openPhonics()"},
+    {icon:'english', name:'英语启蒙课', sub:'字母 → 核心词 → 短句 → 拼读', prog:'零基础路线 · 已获得 '+subjectStars('english')+' 颗星', fn:"openSubject('english','home')"},
     {icon:'chinese', name:'拼音与识字', sub:'汉字认读 · 形近字 · 四声调', prog:'已认识 '+knownCharacterCount()+'/'+CHAR_BANK.length+' 个字', fn:"openSubject('chinese','my')"},
     {icon:'math', name:'数学小课堂', sub:'凑十法 · 破十法动画', prog:'动画讲解 + 小练习', fn:"openLessonHome()"},
-    {icon:'shapes', name:'数学操作工具', sub:'计数 · 数轴 · 钟表 · 图形', prog:'动手探索，不计答题', fn:"openMathTools()"},
     {icon:'learn', name:'绘本跟读', sub:'听一听 · 我来读', prog:'已读完 '+extraArr('books').length+' 本', fn:"openBooks()"},
     {icon:'science', name:'科学实验', sub:'在家能做的小实验', prog:'已完成 '+extraArr('labs').length+'/6 个', fn:"openLab()"},
     {icon:'chinese', name:'汉字主题课', sub:'分组认字 · 读音 · 组词', prog:'已学 '+extraArr('hanziLessonChars').length+' 个字', fn:"openHanziClass()"},
@@ -1379,20 +1552,6 @@ function renderHub(){
     + '<span class="h-name">'+c.name+'</span>'
     + '<span class="h-sub">'+c.sub+'</span>'
     + '<span class="h-prog">'+c.prog+'</span></button>').join('');
-}
-
-let mathToolReturn = null;
-function openMathTools(tab, from){
-  mathToolReturn = from || null;
-  MathTools.open(tab);
-  $('#mathToolsBack').textContent = from ? '← 返回题目' : '← 内容乐园';
-  showScreen('math-tools');
-}
-function closeMathTools(){
-  const destination = mathToolReturn;
-  mathToolReturn = null;
-  if (destination === 'game' || destination === 'lesson') showScreen(destination);
-  else openHub();
 }
 
 /* ---------- 汉字主题课 ---------- */
@@ -1675,128 +1834,6 @@ function answerPinyinQuiz(answerIndex){
   else renderPinyinCourseUnit();
 }
 
-/* ---------- 自然拼读 ---------- */
-const PH_LETTERS = [
-  {L:'A', w:'apple', e:'🍎'}, {L:'B', w:'ball', e:'⚽'}, {L:'C', w:'cat', e:'🐱'},
-  {L:'D', w:'dog', e:'🐶'}, {L:'E', w:'egg', e:'🥚'}, {L:'F', w:'fish', e:'🐟'},
-  {L:'G', w:'grapes', e:'🍇'}, {L:'H', w:'hat', e:'🎩'}, {L:'I', w:'ice cream', e:'🍦'},
-  {L:'J', w:'juice', e:'🧃'}, {L:'K', w:'kite', e:'🪁'}, {L:'L', w:'lion', e:'🦁'},
-  {L:'M', w:'moon', e:'🌙'}, {L:'N', w:'nose', e:'👃'}, {L:'O', w:'orange', e:'🍊'},
-  {L:'P', w:'panda', e:'🐼'}, {L:'Q', w:'queen', e:'👑'}, {L:'R', w:'rabbit', e:'🐰'},
-  {L:'S', w:'sun', e:'☀️'}, {L:'T', w:'tree', e:'🌳'}, {L:'U', w:'umbrella', e:'☂️'},
-  {L:'V', w:'violin', e:'🎻'}, {L:'W', w:'watermelon', e:'🍉'}, {L:'X', w:'fox', e:'🦊'},
-  {L:'Y', w:'yo-yo', e:'🪀'}, {L:'Z', w:'zebra', e:'🦓'}
-];
-const CVC_WORDS = [
-  {w:'cat', e:'🐱'}, {w:'dog', e:'🐶'}, {w:'pig', e:'🐷'}, {w:'sun', e:'☀️'},
-  {w:'hat', e:'🎩'}, {w:'cup', e:'🍵'}, {w:'pen', e:'🖊️'}, {w:'bed', e:'🛏️'},
-  {w:'bus', e:'🚌'}, {w:'map', e:'🗺️'}, {w:'box', e:'📦'}, {w:'fox', e:'🦊'},
-  {w:'hen', e:'🐔'}, {w:'egg', e:'🥚'}, {w:'red', e:'🔴'}, {w:'ten', e:'🔟'},
-  {w:'bug', e:'🐛'}, {w:'mug', e:'☕'}, {w:'run', e:'🏃'}, {w:'hop', e:'🐇'}
-];
-const PH_BOOKS = [
-  {title:'Cat and Dog', cover:'🐱🐶', lang:'en-US', pages:[
-    {e:'🐱🎩', t:'Cat has a hat.'},
-    {e:'🐶⚽', t:'Dog has a ball.'},
-    {e:'🐱🟩', t:'Cat sits on the mat.'},
-    {e:'🐶☀️', t:'Dog runs in the sun.'},
-    {e:'🐱🐶', t:'Cat and dog have fun!'}
-  ]},
-  {title:'Pig and Hen', cover:'🐷🐔', lang:'en-US', pages:[
-    {e:'🐷', t:'Pig is big.'},
-    {e:'🐔🥚', t:'Hen has ten eggs.'},
-    {e:'🐷🟤', t:'Pig digs in the mud.'},
-    {e:'🐔', t:'Hen sits on the eggs.'},
-    {e:'🐣🐣🐣', t:'Ten chicks pop out!'}
-  ]}
-];
-const PH = { tab:'letters', cvc:null, book:null, page:0 };
-function openPhonics(){ PH.tab = 'letters'; PH.cvc = null; renderPh(); showScreen('phonics'); }
-function setPhTab(t){ PH.tab = t; PH.cvc = null; renderPh(); }
-function renderPh(){
-  $$('.ph-tab').forEach(b => b.classList.toggle('active', b.dataset.ph === PH.tab));
-  const box = $('#phBody');
-  if (PH.tab === 'letters'){
-    const done = extraArr('phonoLetters');
-    box.innerHTML = '<div class="ph-note">点一点，听字母音。学过的会变绿哦！（'+done.length+'/26）</div>'
-      + '<div class="ph-letter-grid">'
-      + PH_LETTERS.map(l => {
-        const isDone = done.includes(l.L);
-        return '<button class="ph-letter'+(isDone?' done':'')+'" onclick="tapPhLetter(\''+l.L+'\')">'
-          + '<span class="pl">'+l.L+'</span><span class="pe">'+l.e+'</span><span class="pw">'+l.w+'</span></button>';
-      }).join('') + '</div>';
-  } else if (PH.tab === 'cvc'){
-    if (!PH.cvc) PH.cvc = CVC_WORDS[Math.floor(Math.random()*CVC_WORDS.length)];
-    const c = PH.cvc;
-    box.innerHTML = '<div class="ph-note">先点每个字母听声音，再点「拼一拼」！</div>'
-      + '<div class="cvc-emoji">'+c.e+'</div>'
-      + c.w.split('').map(ch => '<button class="tile" onclick="speak(\''+ch+'\',\'en-US\')">'+ch+'</button>').join('')
-      + '<div class="cvc-word" id="cvcWord"></div>'
-      + '<div class="les-btns">'
-      + '<button class="les-btn primary" onclick="blendCVC()">🔊 拼一拼</button>'
-      + '<button class="les-btn" onclick="PH.cvc=null;renderPh()">换一个 ➡</button></div>';
-  } else {
-    const doneBooks = extraArr('books');
-    box.innerHTML = '<div class="ph-note">简单的英语小绘本，点开一句一句读。</div>'
-      + '<div class="book-shelf">'
-      + PH_BOOKS.map((b,i) => '<button class="book-cover" onclick="openPhBook('+i+')">'
-          + '<span class="bk-emoji">'+b.cover+'</span><span class="bk-name">'+b.title+'</span>'
-          + '<span class="bk-pages">'+b.pages.length+' 页 · '+(doneBooks.includes('ph'+i)?'✅ 已读':'未读')+'</span></button>').join('')
-      + '</div>';
-  }
-}
-function tapPhLetter(L){
-  const l = PH_LETTERS.find(x => x.L === L);
-  speak(L + '. ' + l.w, 'en-US');
-  const arr = extraArr('phonoLetters');
-  if (!arr.includes(L)){
-    arr.push(L); saveExtra();
-    if (arr.length === 26) grantReward(5, null, '学完全部 26 个字母音');
-  }
-  renderPh();
-}
-function blendCVC(){
-  const c = PH.cvc;
-  $('#cvcWord').textContent = c.w;
-  speak(c.w.split('').join(', ') + '. ' + c.w, 'en-US');
-  const arr = extraArr('cvc');
-  if (!arr.includes(c.w)){
-    arr.push(c.w); saveExtra();
-    grantReward(1, null, '拼出新单词 ' + c.w);
-  }
-}
-function openPhBook(i){
-  PH.book = PH_BOOKS[i];
-  PH.page = 0;
-  PH.bookKey = 'ph' + i;
-  renderPhBook();
-}
-function renderPhBook(){
-  const b = PH.book, p = b.pages[PH.page];
-  $('#phBody').innerHTML =
-    '<div class="book-page">'
-    + '<div class="b-idx">'+b.title+' · 第 '+(PH.page+1)+'/'+b.pages.length+' 页</div>'
-    + '<div class="b-emoji">'+p.e+'</div>'
-    + '<div class="b-text">'+p.t+'</div>'
-    + '<div class="book-ctl"><button class="les-btn" onclick="speak(\''+p.t+'\',\'en-US\')">🔊 听一听</button>'
-    + (PH.page < b.pages.length-1
-        ? '<button class="les-btn primary" onclick="phNextPage()">下一页 ➡</button>'
-        : '<button class="les-btn primary" onclick="phFinishBook()">读完啦 🎉</button>')
-    + '</div></div>';
-  speak(p.t, 'en-US');
-}
-function phNextPage(){ PH.page++; renderPhBook(); }
-function phFinishBook(){
-  const arr = extraArr('books');
-  if (!arr.includes(PH.bookKey)){
-    arr.push(PH.bookKey); saveExtra();
-    grantReward(3, null, '读完绘本《'+PH.book.title+'》');
-  }
-  PH.book = null;
-  PH.tab = 'books';
-  renderPh();
-}
-
 /* ---------- 数学小课堂：凑十法 / 破十法 ---------- */
 const LES = { type:null, step:0, steps:[], quiz:null };
 function openLessonHome(){
@@ -1885,9 +1922,7 @@ function showLesQuiz(){
   $('#lessonVisual').innerHTML = '<div class="les-eq">'+q.a+' '+(LES.type==='ten'?'+':'−')+' '+q.b+' = ?</div>';
   $('#lessonText').textContent = '用刚才学的方法算一算吧！';
   $('#lessonBtns').innerHTML = opts.map(v =>
-    '<button class="les-btn primary" onclick="answerLesQuiz('+v+')">'+v+'</button>').join('')
-    + '<button class="les-btn" onclick="openMathTools(\'count\',\'lesson\')">🍎 摆苹果试试</button>'
-    + '<button class="les-btn" onclick="openMathTools(\'line\',\'lesson\')">📏 用数轴看看</button>';
+    '<button class="les-btn primary" onclick="answerLesQuiz('+v+')">'+v+'</button>').join('');
   speak('用刚才学的方法算一算', 'zh-CN');
 }
 function answerLesQuiz(v){
@@ -2108,7 +2143,8 @@ async function toggleRec(){
   if (RB.recording){ stopRec(false); return; }
   const token = ++RB.recordingToken;
   RB.recordingPending = true;
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (typeof stopSpeech === 'function') stopSpeech();
+  else if ('speechSynthesis' in window) speechSynthesis.cancel();
   renderBookPage(false);
   let stream;
   try {
@@ -2256,7 +2292,7 @@ function applyQuestionDifficulty(question, gid){
   const correct = question.options.filter(option => option.ok === true);
   const wrong = question.options.filter(option => option.ok !== true);
   if (correct.length !== 1 || !wrong.length) return {...question, difficultyLevel:level};
-  if (gid === 'compare') return {...question, difficultyLevel:level};
+  if (gid === 'compare' || gid === 'sort') return {...question, difficultyLevel:level};
   if (!question.keypad && question.options.length <= 2) return question;
 
   if (question.keypad){
@@ -2378,13 +2414,14 @@ let pinyinCourseState = null;
 let subjectReturnTab = 'home';
 
 function showScreen(name){
+  if (name !== 'game') questionRenderId++;
   if (name !== 'shop'){
     if (Object.keys(dressupPreview).length) dressupPreview = {};
     dressupSelectedId = null;
   }
   if (name !== 'books' && $('#scr-books').classList.contains('active')) stopRec(true);
   if (name !== 'game' && nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
-  if (name !== 'game' && !(name === 'math-tools' && mathToolReturn === 'game')) reviewSession = null;
+  if (name !== 'game') reviewSession = null;
   $$('.screen').forEach(s => s.classList.remove('active'));
   $('#scr-' + name).classList.add('active');
   const nav = $('#bottomNav');
@@ -2466,7 +2503,36 @@ const SENT_BANK = [
   {s:'小朋友用___剪纸。', o:['剪刀','勺子','帽子'], a:0},
   {s:'小树生长需要水和___。', o:['阳光','玩具','袜子'], a:0},
   {s:'饭前要先___。', o:['洗手','睡觉','穿雨衣'], a:0},
-  {s:'妈妈给我讲了一个___。', o:['故事','桌子','苹果'], a:0}
+  {s:'妈妈给我讲了一个___。', o:['故事','桌子','苹果'], a:0},
+  {s:'小鱼在池塘里___。', o:['游来游去','跑来跑去','飞来飞去'], a:0},
+  {s:'春天来了，小草___。', o:['发芽了','落叶了','结冰了'], a:0},
+  {s:'蜜蜂在花丛里___。', o:['采蜜','织网','冬眠'], a:0},
+  {s:'太阳每天从___升起。', o:['东方','西方','床底下'], a:0},
+  {s:'月亮在___发出柔和的光。', o:['夜晚','中午','早晨'], a:0},
+  {s:'发现着火时，可以拨打火警电话___。', o:['119','114','12315'], a:0},
+  {s:'遇到危险需要警察帮助时，可以拨打___。', o:['110','119','114'], a:0},
+  {s:'小蝌蚪长大以后会变成___。', o:['青蛙','小鱼','蜻蜓'], a:0},
+  {s:'毛毛虫长大以后会变成___。', o:['蝴蝶','蜜蜂','小鸟'], a:0},
+  {s:'蜘蛛会吐出___来织网。', o:['蛛丝','树叶','棉花'], a:0},
+  {s:'冬天，很多地方会下___。', o:['雪','芒果','荷花'], a:0},
+  {s:'出门前，要记得检查电器___。', o:['有没有关好','有没有开花','会不会唱歌'], a:0},
+  {s:'打开一本新书，先看到的是___。', o:['封面','鞋带','窗户'], a:0},
+  {s:'地震时在教室里，应该先___。', o:['躲到坚固的桌子下','坐电梯下楼','从窗户跳出去'], a:0},
+  {s:'多吃蔬菜和水果，对身体___。', o:['有好处','有坏处','没有影响'], a:0},
+  {s:'过马路要走___。', o:['斑马线','快车道','水坑里'], a:0},
+  {s:'用过的纸巾要扔进___。', o:['垃圾桶','花盆','书架'], a:0},
+  {s:'植物生长需要___。', o:['水和阳光','糖果和玩具','电视和手机'], a:0},
+  {s:'小树苗要___，才能长得更壮。', o:['经常浇水','每天摇晃','拔出来看看'], a:0},
+  {s:'我们呼吸需要___。', o:['新鲜空气','塑料袋','小石头'], a:0},
+  {s:'风筝需要借着___才能飞上天空。', o:['风','雨伞','树枝'], a:0},
+  {s:'冰块放在太阳下会慢慢___。', o:['融化','长大','变重'], a:0},
+  {s:'水烧开以后会冒出___。', o:['水蒸气','雪花','沙子'], a:0},
+  {s:'妈妈把切好的水果放进___里。', o:['果盘','文具盒','鞋柜'], a:0},
+  {s:'用电脑打字时，双手放在___上。', o:['键盘','水杯','窗帘'], a:0},
+  {s:'太阳很大时，出门可以戴___。', o:['遮阳帽','棉手套','游泳圈'], a:0},
+  {s:'秋天到了，很多树叶会慢慢___。', o:['变黄','发芽','结冰'], a:0},
+  {s:'小鸟的窝常常搭在___。', o:['树上','水底','地底下'], a:0},
+  {s:'上课想回答问题时，要先___。', o:['举手','跑出教室','大声喊叫'], a:0}
 ];
 const MEASURE_BANK = [
   {e:'🐮', n:'牛', m:'头'}, {e:'🐟', n:'鱼', m:'条'}, {e:'🐦', n:'鸟', m:'只'},
@@ -2485,7 +2551,12 @@ const ANTONYM_BANK = [
   {a:'快', b:'慢'}, {a:'前', b:'后'}, {a:'左', b:'右'}, {a:'哭', b:'笑'},
   {a:'冷', b:'热'}, {a:'早', b:'晚'}, {a:'远', b:'近'}, {a:'胖', b:'瘦'},
   {a:'轻', b:'重'}, {a:'里', b:'外'}, {a:'新', b:'旧'}, {a:'有', b:'无'},
-  {a:'进', b:'出'}, {a:'粗', b:'细'}, {a:'高兴', b:'难过'}, {a:'明亮', b:'黑暗'}
+  {a:'进', b:'出'}, {a:'粗', b:'细'}, {a:'高兴', b:'难过'}, {a:'明亮', b:'黑暗'},
+  {a:'呼', b:'吸'}, {a:'真', b:'假'}, {a:'对', b:'错'}, {a:'软', b:'硬'},
+  {a:'甜', b:'苦'}, {a:'厚', b:'薄'}, {a:'深', b:'浅'}, {a:'宽', b:'窄'},
+  {a:'松', b:'紧'}, {a:'满', b:'空'}, {a:'升', b:'降'}, {a:'起', b:'落'},
+  {a:'忙', b:'闲'}, {a:'静', b:'闹'}, {a:'勇敢', b:'胆小'}, {a:'仔细', b:'粗心'},
+  {a:'干净', b:'肮脏'}, {a:'漂亮', b:'难看'}
 ];
 const PATTERN_BANK = [
   {seq:[2,4,6], a:8}, {seq:[1,3,5], a:7}, {seq:[5,10,15], a:20},
@@ -2507,7 +2578,16 @@ const PATTERN_BANK = [
   {seq:[20,19,18], a:17}, {seq:[14,13,12], a:11},
   {seq:[11,10,9], a:8}, {seq:[8,7,6], a:5}, {seq:[16,15,14], a:13},
   {seq:[20,18,16], a:14}, {seq:[16,14,12], a:10},
-  {seq:[14,12,10], a:8}, {seq:[12,10,8], a:6}
+  {seq:[14,12,10], a:8}, {seq:[12,10,8], a:6},
+  {seq:[3,4,5], a:6}, {seq:[5,6,7], a:8},
+  {seq:[13,15,17], a:19}, {seq:[14,16,18], a:20},
+  {seq:[10,13,16], a:19}, {seq:[11,14,17], a:20},
+  {seq:[1,5,9], a:13}, {seq:[8,12,16], a:20},
+  {seq:[1,6,11], a:16}, {seq:[2,7,12], a:17}, {seq:[3,8,13], a:18},
+  {seq:[4,9,14], a:19}, {seq:[2,8,14], a:20},
+  {seq:[13,12,11], a:10}, {seq:[9,8,7], a:6},
+  {seq:[19,17,15], a:13}, {seq:[15,13,11], a:9}, {seq:[13,11,9], a:7},
+  {seq:[11,9,7], a:5}, {seq:[9,7,5], a:3}
 ];
 const CLOCK_EMOJI = {1:'🕐',2:'🕑',3:'🕒',4:'🕓',5:'🕔',6:'🕕',7:'🕖',8:'🕗',9:'🕘',10:'🕙',11:'🕚',12:'🕛'};
 const HALF_CLOCK_EMOJI = {1:'🕜',2:'🕝',3:'🕞',4:'🕟',5:'🕠',6:'🕡',7:'🕢',8:'🕣',9:'🕤',10:'🕥',11:'🕦',12:'🕧'};
@@ -2549,45 +2629,59 @@ const LIFE_MATH_TASKS = [
   {prompt:'6 个苹果平均分给 3 个小朋友，每人几个？', display:'🍎🍎🍎🍎🍎🍎', answer:'2 个', options:['1 个','2 个','3 个'], hint:'每个小朋友先分 1 个，再轮流分一次。'},
   {prompt:'9 颗葡萄平均分给 3 个小朋友，每人几颗？', display:'🍇🍇🍇🍇🍇🍇🍇🍇🍇', answer:'3 颗', options:['2 颗','3 颗','4 颗'], hint:'一人一颗轮流分，直到分完。'},
   {prompt:'8 块饼干平均分给 4 个小朋友，每人几块？', display:'🍪🍪🍪🍪🍪🍪🍪🍪', answer:'2 块', options:['1 块','2 块','3 块'], hint:'每个小朋友先分 1 块，再轮流分一次。'},
-  {prompt:'10 个橘子平均分给 5 个小朋友，每人几个？', display:'🍊🍊🍊🍊🍊🍊🍊🍊🍊🍊', answer:'2 个', options:['1 个','2 个','3 个'], hint:'一人一个轮流分，看看每人分到几个。'}
-];
-const LETTER_BANK = [
-  {L:'A', w:'apple', e:'🍎'}, {L:'B', w:'banana', e:'🍌'}, {L:'C', w:'cat', e:'🐱'},
-  {L:'D', w:'dog', e:'🐶'}, {L:'E', w:'elephant', e:'🐘'}, {L:'F', w:'fish', e:'🐟'},
-  {L:'G', w:'grapes', e:'🍇'}, {L:'H', w:'hat', e:'🎩'}, {L:'I', w:'ice cream', e:'🍦'},
-  {L:'K', w:'kite', e:'🪁'}, {L:'L', w:'lion', e:'🦁'}, {L:'M', w:'moon', e:'🌙'},
-  {L:'N', w:'nose', e:'👃'}, {L:'O', w:'orange', e:'🍊'}, {L:'P', w:'panda', e:'🐼'},
-  {L:'Q', w:'queen', e:'👑'}, {L:'R', w:'rabbit', e:'🐰'}, {L:'S', w:'sun', e:'☀️'},
-  {L:'T', w:'tree', e:'🌳'}, {L:'J', w:'juice', e:'🧃'}, {L:'U', w:'umbrella', e:'☂️'},
-  {L:'V', w:'violin', e:'🎻'}, {L:'W', w:'watermelon', e:'🍉'}, {L:'X', w:'xylophone', e:'🎵'},
-  {L:'Y', w:'yo-yo', e:'🪀'}, {L:'Z', w:'zebra', e:'🦓'}
-];
-const CASE_PAIRS = ['Aa','Bb','Cc','Dd','Ee','Ff','Gg','Hh','Ii','Jj','Kk','Ll','Mm','Nn','Oo','Pp','Qq','Rr','Ss','Tt','Uu','Vv','Ww','Xx','Yy','Zz'];
-const NUMWORD_BANK = [
-  {w:'one', n:1}, {w:'two', n:2}, {w:'three', n:3}, {w:'four', n:4}, {w:'five', n:5},
-  {w:'six', n:6}, {w:'seven', n:7}, {w:'eight', n:8}, {w:'nine', n:9}, {w:'ten', n:10}
-];
-const LISTEN_BANK = [
-  {w:'apple', e:'🍎'}, {w:'cat', e:'🐱'}, {w:'dog', e:'🐶'}, {w:'fish', e:'🐟'},
-  {w:'bird', e:'🐦'}, {w:'car', e:'🚗'}, {w:'ball', e:'⚽'}, {w:'book', e:'📖'},
-  {w:'sun', e:'☀️'}, {w:'moon', e:'🌙'}, {w:'star', e:'⭐'}, {w:'duck', e:'🦆'},
-  {w:'frog', e:'🐸'}, {w:'milk', e:'🥛'}, {w:'egg', e:'🥚'}, {w:'banana', e:'🍌'},
-  {w:'rabbit', e:'🐰'}, {w:'panda', e:'🐼'}, {w:'tree', e:'🌳'}, {w:'flower', e:'🌸'},
-  {w:'rain', e:'🌧️'}, {w:'hat', e:'🎩'}, {w:'boat', e:'⛵'}, {w:'cake', e:'🎂'},
-  {w:'grapes', e:'🍇'}, {w:'orange', e:'🍊'}, {w:'turtle', e:'🐢'}, {w:'bee', e:'🐝'}
+  {prompt:'10 个橘子平均分给 5 个小朋友，每人几个？', display:'🍊🍊🍊🍊🍊🍊🍊🍊🍊🍊', answer:'2 个', options:['1 个','2 个','3 个'], hint:'一人一个轮流分，看看每人分到几个。'},
+  {prompt:'12 个苹果平均分给 3 个小朋友，每人几个？', display:'🍎🍎🍎🍎 🍎🍎🍎🍎 🍎🍎🍎🍎', answer:'4 个', options:['3 个','4 个','5 个'], hint:'先给每人分 3 个，再把剩下的苹果轮流分完。'},
+  {prompt:'12 块饼干平均分给 4 个小朋友，每人几块？', display:'🍪🍪🍪 🍪🍪🍪 🍪🍪🍪 🍪🍪🍪', answer:'3 块', options:['2 块','3 块','4 块'], hint:'先每人分 2 块，再把剩下的 4 块一人分一块。'},
+  {prompt:'15 颗草莓平均分给 3 个小朋友，每人几颗？', display:'🍓🍓🍓🍓🍓 🍓🍓🍓🍓🍓 🍓🍓🍓🍓🍓', answer:'5 颗', options:['4 颗','5 颗','6 颗'], hint:'三个小朋友先各分 3 颗，再把剩下的轮流分完。'},
+  {prompt:'16 块积木平均分给 4 个小朋友，每人几块？', display:'🧱🧱🧱🧱 🧱🧱🧱🧱 🧱🧱🧱🧱 🧱🧱🧱🧱', answer:'4 块', options:['3 块','4 块','5 块'], hint:'把 16 每 4 块分成一组，看看能分成几组。'},
+  {prompt:'小猫有 7 条鱼，小狗有 9 条鱼，谁的多？', display:'🐱 🐟🐟🐟🐟🐟🐟🐟<br>🐶 🐟🐟🐟🐟🐟🐟🐟🐟🐟', answer:'小狗', options:['小猫','小狗','一样多'], hint:'分别数出 7 和 9，再比较大小。'},
+  {prompt:'小兔有 6 根胡萝卜，小熊有 8 根，谁的多？', display:'🐰 🥕🥕🥕🥕🥕🥕<br>🐻 🥕🥕🥕🥕🥕🥕🥕🥕', answer:'小熊', options:['小兔','小熊','一样多'], hint:'6 根比 8 根少，所以小熊的多。'},
+  {prompt:'小华有 10 张贴纸，小丽有 7 张贴纸，谁的贴纸多？', display:'⭐×10　🌟×7', answer:'小华', options:['小华','小丽','一样多'], hint:'10 比 7 大，所以小华的贴纸多。'},
+  {prompt:'小猴摘了 6 个桃子，又摘了 6 个，现在一共有多少个？', display:'🍑🍑🍑🍑🍑🍑 + 🍑🍑🍑🍑🍑🍑', answer:'12 个', options:['11 个','12 个','13 个'], hint:'6 和 6 合起来，可以想成 6 + 4 + 2。'},
+  {prompt:'书架上有 7 本故事书，又放进 5 本，现在一共有几本？', display:'📚📚📚📚📚📚📚 + 📚📚📚📚📚', answer:'12 本', options:['11 本','12 本','13 本'], hint:'从 7 开始往后数 5 个数。'},
+  {prompt:'花瓶里有 9 朵花，妈妈又插进 4 朵，现在一共有几朵？', display:'🌷🌷🌷🌷🌷🌷🌷🌷🌷 + 🌷🌷🌷🌷', answer:'13 朵', options:['12 朵','13 朵','14 朵'], hint:'把 4 拆成 1 和 3，9 + 1 = 10，再加 3。'},
+  {prompt:'池塘里有 6 只小鸭，又游来 8 只，现在一共有几只？', display:'🦆🦆🦆🦆🦆🦆 + 🦆🦆🦆🦆🦆🦆🦆🦆', answer:'14 只', options:['13 只','14 只','15 只'], hint:'把 8 拆成 4 和 4，6 + 4 = 10，再加 4。'},
+  {prompt:'小红得了 7 颗星，又得了 7 颗，现在一共有几颗？', display:'⭐⭐⭐⭐⭐⭐⭐ + ⭐⭐⭐⭐⭐⭐⭐', answer:'14 颗', options:['13 颗','14 颗','15 颗'], hint:'7 + 7 可以想成两个 7 合起来。'},
+  {prompt:'笔盒里有 10 支铅笔，又放进 5 支，现在一共有几支？', display:'✏️×10 + ✏️×5', answer:'15 支', options:['14 支','15 支','16 支'], hint:'10 再加 5，就是 15。'},
+  {prompt:'篮子里有 15 个苹果，拿走 6 个，还剩多少个？', display:'🍎×15 − 🍎×6', answer:'9 个', options:['8 个','9 个','10 个'], hint:'把 15 看成 10 和 5，先算 10 − 6 = 4，再算 4 + 5。'},
+  {prompt:'树上有 13 只小鸟，飞走 5 只，还剩多少只？', display:'🐦×13 − 🐦×5', answer:'8 只', options:['7 只','8 只','9 只'], hint:'把 13 看成 10 和 3，先算 10 − 5 = 5，再加 3。'},
+  {prompt:'池塘里有 14 只青蛙，跳走 7 只，还剩多少只？', display:'🐸×14 − 🐸×7', answer:'7 只', options:['6 只','7 只','8 只'], hint:'14 可以分成 7 和 7，去掉一个 7 还剩 7。'},
+  {prompt:'盘里有 12 块饼干，吃掉 9 块，还剩多少块？', display:'🍪×12 − 🍪×9', answer:'3 块', options:['2 块','3 块','4 块'], hint:'把 12 看成 10 和 2，先算 10 − 9 = 1，再加 2。'},
+  {prompt:'有 11 个气球，飞走 4 个，还剩多少个？', display:'🎈×11 − 🎈×4', answer:'7 个', options:['6 个','7 个','8 个'], hint:'把 11 看成 10 和 1，先算 10 − 4 = 6，再加 1。'},
+  {prompt:'盒子里有 16 颗糖，吃掉 8 颗，还剩多少颗？', display:'🍬×16 − 🍬×8', answer:'8 颗', options:['7 颗','8 颗','9 颗'], hint:'16 可以分成 8 和 8，去掉 8 还剩 8。'},
+  {prompt:'钟面上是几点半？', display:'🕦', answer:'11 点半', options:['10 点半','11 点半','11 点整'], hint:'长针指向 6，短针在 11 和 12 中间。'},
+  {prompt:'钟面上是几点半？', display:'🕧', answer:'12 点半', options:['12 点半','1 点半','12 点整'], hint:'长针指向 6，短针在 12 和 1 中间。'},
+  {prompt:'钟面上是几点半？', display:'🕤', answer:'9 点半', options:['8 点半','9 点半','9 点整'], hint:'长针指向 6，短针在 9 和 10 中间。'},
+  {prompt:'钟面上是几点半？', display:'🕢', answer:'7 点半', options:['7 点半','8 点半','7 点整'], hint:'长针指向 6，短针在 7 和 8 中间。'},
+  {prompt:'18 个橘子平均分给 3 个小朋友，每人几个？', display:'🍊×18', answer:'6 个', options:['5 个','6 个','7 个'], hint:'一人先分 5 个，还剩 3 个，再一人分 1 个。'}
 ];
 const SORT_BANK = [
-  {e:'🐱', n:'小猫', live:true}, {e:'🐶', n:'小狗', live:true}, {e:'🐟', n:'小鱼', live:true},
-  {e:'🌳', n:'大树', live:true}, {e:'🌸', n:'花朵', live:true}, {e:'🐦', n:'小鸟', live:true},
-  {e:'🦋', n:'蝴蝶', live:true}, {e:'🐢', n:'乌龟', live:true},
-  {e:'🚗', n:'汽车', live:false}, {e:'⚽', n:'皮球', live:false}, {e:'📖', n:'图书', live:false},
-  {e:'🪑', n:'椅子', live:false}, {e:'🥄', n:'勺子', live:false}, {e:'🪨', n:'石头', live:false},
-  {e:'🤖', n:'机器人', live:false}, {e:'✏️', n:'铅笔', live:false},
-  {e:'🐰', n:'小兔', live:true}, {e:'🐝', n:'蜜蜂', live:true}, {e:'🐸', n:'青蛙', live:true},
-  {e:'🌱', n:'小草', live:true}, {e:'🍄', n:'蘑菇', live:true}, {e:'🐘', n:'大象', live:true},
-  {e:'🚌', n:'公交车', live:false}, {e:'🧸', n:'玩具熊', live:false}, {e:'🧱', n:'积木', live:false},
-  {e:'🪁', n:'风筝', live:false}, {e:'🥣', n:'碗', live:false}, {e:'🎈', n:'气球', live:false}
+  {e:'🐱', n:'小猫', kind:'animal'}, {e:'🐶', n:'小狗', kind:'animal'}, {e:'🐟', n:'小鱼', kind:'animal'},
+  {e:'🐦', n:'小鸟', kind:'animal'}, {e:'🦋', n:'蝴蝶', kind:'animal'}, {e:'🐢', n:'乌龟', kind:'animal'},
+  {e:'🐰', n:'小兔', kind:'animal'}, {e:'🐝', n:'蜜蜂', kind:'animal'}, {e:'🐸', n:'青蛙', kind:'animal'},
+  {e:'🐘', n:'大象', kind:'animal'}, {e:'🐼', n:'熊猫', kind:'animal'}, {e:'🦁', n:'狮子', kind:'animal'},
+  {e:'🐯', n:'老虎', kind:'animal'}, {e:'🐵', n:'猴子', kind:'animal'}, {e:'🐧', n:'企鹅', kind:'animal'},
+  {e:'🐬', n:'海豚', kind:'animal'}, {e:'🐴', n:'小马', kind:'animal'}, {e:'🐑', n:'绵羊', kind:'animal'},
+  {e:'🦒', n:'长颈鹿', kind:'animal'}, {e:'🐿️', n:'松鼠', kind:'animal'},
+  {e:'🌳', n:'大树', kind:'plant'}, {e:'🌸', n:'花朵', kind:'plant'}, {e:'🌱', n:'小草', kind:'plant'},
+  {e:'🌻', n:'向日葵', kind:'plant'}, {e:'🌵', n:'仙人掌', kind:'plant'}, {e:'🎋', n:'竹子', kind:'plant'},
+  {e:'🌷', n:'郁金香', kind:'plant'}, {e:'🌹', n:'玫瑰', kind:'plant'}, {e:'🍀', n:'四叶草', kind:'plant'},
+  {e:'🪴', n:'盆栽', kind:'plant'}, {e:'🌲', n:'松树', kind:'plant'}, {e:'🌴', n:'椰子树', kind:'plant'},
+  {e:'🌾', n:'水稻', kind:'plant'}, {e:'🌽', n:'玉米', kind:'plant'}, {e:'🪷', n:'荷花', kind:'plant'},
+  {e:'🌼', n:'小雏菊', kind:'plant'},
+  {e:'🚗', n:'汽车', kind:'object'}, {e:'⚽', n:'皮球', kind:'object'}, {e:'📖', n:'图书', kind:'object'},
+  {e:'🪑', n:'椅子', kind:'object'}, {e:'🥄', n:'勺子', kind:'object'}, {e:'🪨', n:'石头', kind:'object'},
+  {e:'🤖', n:'机器人', kind:'object'}, {e:'✏️', n:'铅笔', kind:'object'}, {e:'🚌', n:'公交车', kind:'object'},
+  {e:'🧸', n:'玩具熊', kind:'object'}, {e:'🧱', n:'积木', kind:'object'}, {e:'🪁', n:'风筝', kind:'object'},
+  {e:'🥣', n:'碗', kind:'object'}, {e:'🎈', n:'气球', kind:'object'}, {e:'⌚', n:'手表', kind:'object'},
+  {e:'📱', n:'手机', kind:'object'}, {e:'🚲', n:'自行车', kind:'object'}, {e:'☂️', n:'雨伞', kind:'object'},
+  {e:'🔑', n:'钥匙', kind:'object'}
 ];
+const SORT_KINDS = {
+  animal:{name:'动物', emoji:'🐾'},
+  plant:{name:'植物', emoji:'🌱'},
+  object:{name:'非生物', emoji:'🪨'}
+};
 const WEATHER_BANK = [
   {w:'☀️', n:'晴天', outfit:'🩳 👕 🧢', say:'好热呀，穿短袖戴帽子'},
   {w:'🌧️', n:'雨天', outfit:'🧥 ☂️ 👢', say:'下雨了，穿雨靴带雨伞'},
@@ -2598,7 +2692,27 @@ const WEATHER_BANK = [
   {w:'❄️', q:'下雪很冷，双手保暖可以戴什么？', answer:'手套', options:['手套','凉鞋','泳镜']},
   {w:'💨', q:'风很大，脖子冷可以戴什么？', answer:'围巾', options:['围巾','拖鞋','泳圈']},
   {w:'🌧️', q:'地上有雨水，穿什么走路不容易湿脚？', answer:'雨靴', options:['雨靴','凉鞋','棉拖鞋']},
-  {w:'☀️', q:'天气很热，穿哪件衣服更凉快？', answer:'短袖', options:['短袖','棉袄','毛衣']}
+  {w:'☀️', q:'天气很热，穿哪件衣服更凉快？', answer:'短袖', options:['短袖','棉袄','毛衣']},
+  {w:'☁️', n:'阴天', outfit:'🧥 👖 👟', say:'太阳躲起来了，天气有点凉'},
+  {w:'🌤️', n:'温暖', outfit:'👕 👖 👟', say:'不冷也不热，穿轻薄的长袖长裤'},
+  {w:'🌧️', n:'小雨', outfit:'🧥 👖 👢', say:'下着小雨，穿上外套和雨靴'},
+  {w:'🌫️', q:'雾天看不清远处的路，走路应该怎样？', answer:'慢慢走', options:['慢慢走','闭上眼睛跑','倒着跑']},
+  {w:'⛈️', q:'打雷下雨时，在哪里躲雨更安全？', answer:'坚固的室内', options:['坚固的室内','大树下面','空旷的草地上']},
+  {w:'❄️', q:'雪后路面结冰，走路应该怎样？', answer:'小步慢慢走', options:['小步慢慢走','飞快地跑','一边滑一边跳']},
+  {w:'🥵', q:'夏天运动后出了很多汗，应该怎么做？', answer:'到阴凉处休息并喝温水', options:['到阴凉处休息并喝温水','马上吃很多冰','继续在太阳下暴晒']},
+  {w:'💨', q:'刮大风时，阳台上的花盆应该怎么办？', answer:'搬进室内', options:['搬进室内','放到窗台外沿','挂在树枝上']},
+  {w:'😷', q:'空气质量不好、雾霾较重时，外出可以戴什么？', answer:'口罩', options:['口罩','游泳镜','草帽']},
+  {w:'☀️', q:'在太阳下玩很久，除了戴帽子还可以怎样保护皮肤？', answer:'涂儿童防晒霜', options:['涂儿童防晒霜','穿厚棉袄','用热水洗脸']},
+  {w:'☀️', q:'早晨面向太阳站着，你的前面大约是什么方向？', answer:'东方', options:['东方','西方','北方']},
+  {w:'❄️', q:'雪花通常是什么颜色的？', answer:'白色', options:['白色','黑色','紫色']},
+  {w:'☁️', q:'天空乌云密布，空气很闷，接下来最可能发生什么？', answer:'快要下雨了', options:['快要下雨了','一定会下雪','马上变成晴天']},
+  {w:'🌡️', q:'用温度计测量天气冷热，读数越高通常表示怎样？', answer:'天气越热', options:['天气越热','天气越冷','风越大']},
+  {w:'🌬️', q:'风向标可以帮助我们观察什么？', answer:'风从哪里吹来', options:['风从哪里吹来','今天几月几日','月亮圆不圆']},
+  {w:'🌈', q:'雨后彩虹通常出现在什么天气变化之后？', answer:'雨停后太阳出来时', options:['雨停后太阳出来时','半夜关灯时','下大雪时']},
+  {w:'🧊', q:'冬天很冷时，室外水坑里的水可能会怎样？', answer:'结成冰', options:['结成冰','马上烧开','变成沙子']},
+  {w:'🌱', q:'春天天气变暖，大自然常常会出现什么变化？', answer:'小草发芽、花儿开放', options:['小草发芽、花儿开放','到处结冰下雪','树叶全都落光']},
+  {w:'☀️', q:'晴天在户外活动，怎样做更合适？', answer:'戴帽子、及时喝水', options:['戴帽子、及时喝水','裹着厚棉被','一直盯着太阳看']},
+  {w:'🌧️', q:'雨天骑车或走路，怎样更安全？', answer:'减速慢行、避开积水', options:['减速慢行、避开积水','加快速度冲过水坑','撑伞挡住眼睛']}
 ];
 const SENSES_BANK = [
   {q:'闻一闻花香，用什么？', a:'鼻子', e:'👃'},
@@ -2610,7 +2724,22 @@ const SENSES_BANK = [
   {q:'闻橘子的香味，用什么？', a:'鼻子', e:'👃'}, {q:'尝苹果的味道，用什么？', a:'舌头', e:'👅'},
   {q:'摸摸积木的表面，用什么？', a:'小手', e:'✋'}, {q:'听小鸟唱歌，用什么？', a:'耳朵', e:'👂'},
   {q:'看书上的画，用什么？', a:'眼睛', e:'👁️'}, {q:'闻饭菜的香味，用什么？', a:'鼻子', e:'👃'},
-  {q:'尝一尝温水的味道，用什么？', a:'舌头', e:'👅'}, {q:'摸摸软软的玩具熊，用什么？', a:'小手', e:'✋'}
+  {q:'尝一尝温水的味道，用什么？', a:'舌头', e:'👅'}, {q:'摸摸软软的玩具熊，用什么？', a:'小手', e:'✋'},
+  {q:'摸一摸冰块，感觉凉凉的，用什么？', a:'小手', e:'✋'},
+  {q:'听雨点敲打窗户的声音，用什么？', a:'耳朵', e:'👂'},
+  {q:'尝一尝蜂蜜甜甜的味道，用什么？', a:'舌头', e:'👅'},
+  {q:'闻一闻刚烤好的面包香，用什么？', a:'鼻子', e:'👃'},
+  {q:'观察天上的云朵像什么，用什么？', a:'眼睛', e:'👁️'},
+  {q:'摸一摸粗糙的树皮，用什么？', a:'小手', e:'✋'},
+  {q:'听救护车发出的声音，用什么？', a:'耳朵', e:'👂'},
+  {q:'尝一尝西瓜甜不甜，用什么？', a:'舌头', e:'👅'},
+  {q:'闻一闻薄荷叶清凉的气味，用什么？', a:'鼻子', e:'👃'},
+  {q:'感受沙子在手心里的粗细，用什么？', a:'小手', e:'✋'},
+  {q:'看钟表上现在是几点，用什么？', a:'眼睛', e:'👁️'},
+  {q:'听风呼呼吹过的声音，用什么？', a:'耳朵', e:'👂'},
+  {q:'尝一尝酸奶的味道，用什么？', a:'舌头', e:'👅'},
+  {q:'闻一闻香皂的香味，用什么？', a:'鼻子', e:'👃'},
+  {q:'摸一摸羽毛是不是很光滑，用什么？', a:'小手', e:'✋'}
 ];
 const HOME_BANK = [
   {e:'🐟', n:'小鱼', h:'水里', he:'🌊'},
@@ -2620,7 +2749,14 @@ const HOME_BANK = [
   {e:'🐶', n:'小狗', h:'狗窝', he:'🏠'},
   {e:'🐰', n:'小兔', h:'兔窝', he:'🛖'}, {e:'🐔', n:'小鸡', h:'鸡窝', he:'🐓'},
   {e:'🐷', n:'小猪', h:'猪圈', he:'🐖'}, {e:'🐴', n:'小马', h:'马厩', he:'🐎'},
-  {e:'🐜', n:'蚂蚁', h:'蚁巢', he:'🐜'}, {e:'🐌', n:'蜗牛', h:'自己的壳里', he:'🐚'}
+  {e:'🐜', n:'蚂蚁', h:'蚁巢', he:'🐜'}, {e:'🐌', n:'蜗牛', h:'自己的壳里', he:'🐚'},
+  {e:'🦀', n:'螃蟹', h:'水边', he:'🌊'}, {e:'🪱', n:'蚯蚓', h:'泥土里', he:'🟫'},
+  {e:'🐿️', n:'松鼠', h:'树洞里', he:'🌳'}, {e:'🦇', n:'蝙蝠', h:'山洞里', he:'🕳️'},
+  {e:'🐪', n:'骆驼', h:'沙漠里', he:'🏜️'}, {e:'🐬', n:'海豚', h:'海里', he:'🌊'},
+  {e:'🦛', n:'河马', h:'河边', he:'🏞️'}, {e:'🦅', n:'老鹰', h:'悬崖上', he:'⛰️'},
+  {e:'🐸', n:'青蛙', h:'池塘里', he:'🪷'}, {e:'🐠', n:'金鱼', h:'鱼缸里', he:'🏠'},
+  {e:'🐄', n:'奶牛', h:'牛棚里', he:'🏠'}, {e:'🦉', n:'猫头鹰', h:'树洞里', he:'🌳'},
+  {e:'🦓', n:'斑马', h:'草原上', he:'🌾'}
 ];
 /* 拼音专项题库 */
 const TONE_BANK = [
@@ -2638,7 +2774,17 @@ const TONE_BANK = [
   {w:'风', e:'💨', t:1, py:'fēng'}, {w:'鱼', e:'🐟', t:2, py:'yú'},
   {w:'雨', e:'🌧️', t:3, py:'yǔ'}, {w:'兔', e:'🐰', t:4, py:'tù'},
   {w:'星', e:'⭐', t:1, py:'xīng'}, {w:'牛', e:'🐄', t:2, py:'niú'},
-  {w:'鸟', e:'🐦', t:3, py:'niǎo'}, {w:'月', e:'🌙', t:4, py:'yuè'}
+  {w:'鸟', e:'🐦', t:3, py:'niǎo'}, {w:'月', e:'🌙', t:4, py:'yuè'},
+  {w:'青', e:'🌿', t:1, py:'qīng'}, {w:'晴', e:'☀️', t:2, py:'qíng'},
+  {w:'请', e:'🙏', t:3, py:'qǐng'}, {w:'庆', e:'🎉', t:4, py:'qìng'},
+  {w:'通', e:'🛣️', t:1, py:'tōng'}, {w:'同', e:'👫', t:2, py:'tóng'},
+  {w:'桶', e:'🪣', t:3, py:'tǒng'}, {w:'痛', e:'🤕', t:4, py:'tòng'},
+  {w:'弯', e:'🌙', t:1, py:'wān'}, {w:'玩', e:'🪁', t:2, py:'wán'},
+  {w:'碗', e:'🥣', t:3, py:'wǎn'}, {w:'万', e:'🔢', t:4, py:'wàn'},
+  {w:'西', e:'🌅', t:1, py:'xī'}, {w:'习', e:'📚', t:2, py:'xí'},
+  {w:'洗', e:'🧼', t:3, py:'xǐ'}, {w:'细', e:'🧵', t:4, py:'xì'},
+  {w:'猪', e:'🐷', t:1, py:'zhū'}, {w:'竹', e:'🎋', t:2, py:'zhú'},
+  {w:'主', e:'👑', t:3, py:'zhǔ'}, {w:'住', e:'🏠', t:4, py:'zhù'}
 ];
 const ZT_BANK = [
   {py:'zhi', w:'知', e:'💡', word:'知道'}, {py:'chi', w:'吃', e:'🍜', word:'吃饭'},
@@ -2648,36 +2794,16 @@ const ZT_BANK = [
   {py:'wu', w:'五', e:'5️⃣', word:'五'}, {py:'yu', w:'鱼', e:'🐟', word:'鱼'},
   {py:'ye', w:'叶', e:'🍃', word:'叶子'}, {py:'yue', w:'月', e:'🌙', word:'月亮'},
   {py:'yuan', w:'圆', e:'⭕', word:'圆形'}, {py:'yin', w:'音', e:'🎵', word:'音乐'},
-  {py:'yun', w:'云', e:'☁️', word:'白云'}, {py:'ying', w:'鹰', e:'🦅', word:'老鹰'}
+  {py:'yun', w:'云', e:'☁️', word:'白云'}, {py:'ying', w:'鹰', e:'🦅', word:'老鹰'},
+  {py:'zhi', w:'纸', e:'📄', word:'纸张'}, {py:'chi', w:'尺', e:'📏', word:'尺子'},
+  {py:'shi', w:'师', e:'👩‍🏫', word:'老师'}, {py:'zi', w:'子', e:'👶', word:'孩子'},
+  {py:'ci', w:'词', e:'🔤', word:'词语'}, {py:'si', w:'丝', e:'🧣', word:'丝巾'},
+  {py:'yi', w:'衣', e:'👕', word:'衣服'}, {py:'wu', w:'屋', e:'🏠', word:'屋子'},
+  {py:'yu', w:'雨', e:'🌧️', word:'下雨'}, {py:'ye', w:'夜', e:'🌃', word:'夜晚'},
+  {py:'yue', w:'乐', e:'🎶', word:'音乐'}, {py:'yuan', w:'园', e:'🏡', word:'花园'},
+  {py:'yin', w:'印', e:'👣', word:'脚印'}, {py:'yun', w:'运', e:'🏃', word:'运动'},
+  {py:'ying', w:'影', e:'🌑', word:'影子'}
 ];
-/* AI 口语场景 */
-const SPEAK_SCENES = [
-  {id:'greet', name:'打招呼', icon:'👋', sub:'Hello! How are you?', qs:[
-    {bot:'Hello! I am Foxy. How are you today?', hints:['I am fine!','I am happy!','I am good!'], keys:['fine','good','happy','great'], ok:'That is wonderful!'},
-    {bot:'Nice to meet you! What is your name?', hints:['My name is Mimi.','I am Mimi.'], keys:['my name','i am'], ok:'What a lovely name!'},
-    {bot:'Do you like ice cream?', hints:['Yes, I do!','No, I do not.'], keys:['yes','no'], ok:'Yum! Me too!'},
-    {bot:'OK! See you later! Bye bye!', hints:['Goodbye!','Bye bye!','See you!'], keys:['bye','goodbye','see you'], ok:'Bye bye! You did great!'}
-  ]},
-  {id:'color', name:'认颜色', icon:'🎨', sub:'red yellow blue', qs:[
-    {bot:'Look! What color is the apple?', show:'🍎', hints:['It is red.','Red!'], keys:['red'], ok:'Yes! The apple is red!'},
-    {bot:'What color is the banana?', show:'🍌', hints:['It is yellow.','Yellow!'], keys:['yellow'], ok:'Right! A yellow banana!'},
-    {bot:'What color is the sky?', show:'🌤️', hints:['It is blue.','Blue!'], keys:['blue'], ok:'Yes! The sky is blue!'},
-    {bot:'What color is the grass?', show:'🌱', hints:['It is green.','Green!'], keys:['green'], ok:'Great! Green grass!'}
-  ]},
-  {id:'animals', name:'小动物', icon:'🐾', sub:'cat dog fish', qs:[
-    {bot:'What is this? It says meow meow.', show:'🐱', hints:['It is a cat.','A cat!'], keys:['cat'], ok:'Yes! A cute cat!'},
-    {bot:'What is this? It says woof woof.', show:'🐶', hints:['It is a dog.','A dog!'], keys:['dog'], ok:'Yes! A big dog!'},
-    {bot:'What is this? It can swim in water.', show:'🐟', hints:['It is a fish.','A fish!'], keys:['fish'], ok:'Right! A little fish!'},
-    {bot:'What is this? It has long ears.', show:'🐰', hints:['It is a rabbit.','A rabbit!'], keys:['rabbit','bunny'], ok:'Yes! A hopping rabbit!'}
-  ]},
-  {id:'numbers', name:'数一数', icon:'🔢', sub:'one two three', qs:[
-    {bot:'How many apples? Count them!', show:'🍎🍎🍎', hints:['Three!','It is three.'], keys:['three','3'], ok:'Yes! Three apples!'},
-    {bot:'How many stars?', show:'⭐⭐', hints:['Two!','It is two.'], keys:['two','2'], ok:'Right! Two stars!'},
-    {bot:'How many ducks?', show:'🦆🦆🦆🦆', hints:['Four!','It is four.'], keys:['four','4'], ok:'Yes! Four ducks!'},
-    {bot:'How many balloons?', show:'🎈🎈🎈🎈🎈', hints:['Five!','It is five.'], keys:['five','5'], ok:'Great! Five balloons!'}
-  ]}
-];
-
 /* ================= 游戏定义 ================= */
 const SIMILAR_CHAR_PAIRS = [
   ['捡','脸'], ['未','末'], ['土','士'], ['人','入'], ['日','目'], ['大','太'],
@@ -2732,19 +2858,24 @@ const GAMES = {
     }},
     {id:'zhengti', name:'整体认读', icon:'🧩', sub:'zhi chi shi yi wu yu', gen(){
       const t = ZT_BANK[Math.floor(Math.random()*ZT_BANK.length)];
-      const wrong = pick(ZT_BANK, 2, [t]).map(x => x.py);
+      const wrong = pick([...new Set(ZT_BANK.map(x => x.py))], 2, [t.py]);
       return { prompt:'听一听，选出拼音', autoSpeech:t.word, autoSpeechLang:'zh-CN',
         display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:26px;font-weight:700;">'+t.word+'</div>',
         hintSteps:['先完整听这个音节，不要拆开。','比较每个拼音的开头和结尾。'],
         explanation:'“'+t.word+'”的整体认读音节是“'+t.py+'”。',
-        options:shuffle([{label:t.py, ok:true}, ...wrong.map(p=>({label:p, ok:false}))]),
-        optSpeech:x=>x.label };
+        options:shuffle([{label:t.py, ok:true}, ...wrong.map(p=>({label:p, ok:false}))]) };
     }}
   ],
   math: [
     {id:'life-tools', name:'生活数学小任务', icon:'🍎', sub:'分水果 · 比多少 · 加减 · 认识半点', gen(){
       const task = LIFE_MATH_TASKS[Math.floor(Math.random() * LIFE_MATH_TASKS.length)];
-      return {prompt:task.prompt, display:'<div class="math-life-display">'+task.display+'</div>',
+      const clockTime = task.answer.match(/^(\d+) 点半$/);
+      const display = clockTime && window.ClockPractice
+        ? '<div class="math-life-clock">'+window.ClockPractice.markup(
+          (Number(clockTime[1]) % 12) * 60 + 30, {controls:false, readout:false}
+        )+'</div>'
+        : '<div class="math-life-display">'+task.display+'</div>';
+      return {prompt:task.prompt, display,
         hintSteps:[task.hint], explanation:task.hint,
         options:shuffle(task.options.map(label => ({label, ok:label === task.answer})))};
     }},
@@ -2802,15 +2933,20 @@ const GAMES = {
         explanation:a+' '+operation+' '+b+' = '+answer+'。',
         options:shuffle([...values].map(v=>({label:String(v), ok:v===answer}))) };
     }},
-    {id:'add10', name:'10以内加法', icon:'➕', sub:'看图计算', gen(){
+    {id:'add10', name:'10以内加法', icon:'➕', sub:'一位数进位 · 和超过10', gen(){
       const difficulty = currentDifficultyLevel('add10');
-      const maxA = [3,6,9][difficulty-1];
-      const maxB = [4,7,9][difficulty-1];
-      const a = 1 + Math.floor(Math.random()*maxA);
-      const b = 1 + Math.floor(Math.random()*Math.min(maxB, 10-a));
+      const minSum = [11, 12, 13][difficulty-1];
+      const minOperand = [2, 3, 4][difficulty-1];
+      const pairs = [];
+      for (let first = minOperand; first <= 9; first++){
+        for (let second = minOperand; second <= 9; second++){
+          if (first + second >= minSum) pairs.push([first, second]);
+        }
+      }
+      const [a, b] = pairs[Math.floor(Math.random()*pairs.length)];
       const e1 = ['🍎','🐥','⭐','🎈','🍋'][Math.floor(Math.random()*5)];
       const e2 = ['🔵','🍪','🌟','🧸','🌸'][Math.floor(Math.random()*5)];
-      const opts = []; for (let v=0; v<=10; v++) opts.push({label:String(v), ok:v===a+b});
+      const opts = []; for (let v=0; v<=18; v++) opts.push({label:String(v), ok:v===a+b});
       return { prompt:a+' + '+b+' = ?', speech:a+'加'+b+'等于几？',
         display:'<div class="emoji-row">'+e1.repeat(a)+'</div><div style="font-size:26px;font-weight:800;margin:4px 0;">+</div><div class="emoji-row">'+e2.repeat(b)+'</div>',
         options:opts, keypad:true };
@@ -2870,71 +3006,184 @@ const GAMES = {
         explanation:'这组数按相同的步数变化，下一个数是'+t.a+'。',
         options:shuffle([...set].map(v=>({label:String(v), ok:v===t.a}))) };
     }},
-    {id:'clock', name:'认识钟表', icon:'🕐', sub:'整点 · 半点', gen(){
-      const time = CLOCK_QUESTION_BANK[Math.floor(Math.random()*CLOCK_QUESTION_BANK.length)];
-      const set = new Set([time.answer]);
-      while (set.size < 3){
-        const choice = CLOCK_QUESTION_BANK[Math.floor(Math.random()*CLOCK_QUESTION_BANK.length)];
-        set.add(choice.answer);
-      }
-      return { prompt:'钟表上是几点？', speech:'看一看，钟表上是几点？',
-        display:'<div class="big-emoji">'+time.emoji+'</div>',
-        options:shuffle([...set].map(label=>({label, ok:label===time.answer}))) };
+    {id:'clock', name:'认识钟表', icon:'🕐', sub:'动手拨钟 · 整点与半点', gen(){
+      const difficulty = currentDifficultyLevel('clock');
+      const pool = difficulty === 1
+        ? CLOCK_QUESTION_BANK.filter(item => item.minute === 0)
+        : CLOCK_QUESTION_BANK;
+      const time = pool[Math.floor(Math.random()*pool.length)];
+      const targetMinutes = (time.hour % 12) * 60 + time.minute;
+      const shifts = [60, -60, 120, -120, 180, -180];
+      const initialMinutes = window.ClockPractice.model.normalize(
+        targetMinutes + shifts[Math.floor(Math.random()*shifts.length)]
+      );
+      const nextHour = time.hour % 12 + 1;
+      return {
+        prompt:'拨一拨：请把钟表拨到 '+time.answer,
+        speech:'请把钟表拨到'+time.answer,
+        display:'',
+        clockTask:{targetMinutes, targetLabel:time.answer, initialMinutes},
+        hintSteps:time.minute === 0
+          ? ['长针（分针）指向 12 时，表示整点。','短针（时针）指向 '+time.hour+'，就是 '+time.answer+'。']
+          : ['长针（分针）指向 6 时，表示半小时。','短针（时针）在 '+time.hour+' 和 '+nextHour+' 中间，就是 '+time.answer+'。'],
+        explanation:'钟面显示 '+time.answer+'，也可以写成 '+(time.hour % 12 || 12)+':'+(time.minute === 0 ? '00' : '30')+'。',
+        options:[{label:'我拨好了', emoji:'✅', ok:true}],
+        optSpeech:()=>time.answer
+      };
     }}
   ],
   english: [
-    {id:'letter', name:'字母屋', icon:'🔠', sub:'字母开头单词', gen(){
-      const t = LETTER_BANK[Math.floor(Math.random()*LETTER_BANK.length)];
-      const wrong = pick(LETTER_BANK, 3, [t]);
-      return { prompt:'哪个单词以 '+t.L+' 开头？', speech:'Which word starts with '+t.L+'?', speechLang:'en-US',
-        display:'<div style="font-size:72px;font-weight:800;color:#2ea44f;">'+t.L+t.L.toLowerCase()+'</div>',
-        options:shuffle([{label:t.w, emoji:t.e, ok:true}, ...wrong.map(x=>({label:x.w, emoji:x.e, ok:false}))]),
-        optSpeech:x=>x.label+', '+x.label.charAt(0), optSpeechLang:'en-US' };
+    {id:'en-letters-am', stage:'letters', name:'字母 A–M', icon:'🔠', sub:'听字母名 · 大写找小写', gen(){
+      const pool = window.ENGLISH_COURSE.alphabet.slice(0, 13);
+      const t = pool[Math.floor(Math.random()*pool.length)];
+      const wrong = pick(pool, 2, [t]);
+      return {
+        prompt:'大写 '+t.L+' 的小写朋友是哪一个？',
+        speech:'大写字母 '+t.L+' 的小写朋友是哪一个？', speechLang:'zh-CN',
+        autoSpeech:t.L+'. '+t.word, autoSpeechLang:'en-US',
+        display:'<div class="english-letter-card"><b>'+t.L+'</b><span>'+t.emoji+'</span><small>'+t.word+' · '+t.zh+'</small></div>',
+        hintSteps:['先听一听字母名，再看看大写字母的样子。','在下面找一找形状相同、个子小一点的字母。'],
+        explanation:'大写 '+t.L+' 的小写是 '+t.l+'，'+t.word+' 是“'+t.zh+'”。',
+        options:shuffle([{label:t.l, ok:true, name:t.l}, ...wrong.map(x => ({label:x.l, ok:false, name:x.l}))]),
+        optSpeech:x => x.name, optSpeechLang:'en-US'
+      };
     }},
-    {id:'listen', name:'听音选图', icon:'👂', sub:'听单词选图片', gen(){
-      const t = LISTEN_BANK[Math.floor(Math.random()*LISTEN_BANK.length)];
-      const wrong = pick(LISTEN_BANK, 3, [t]);
-      return { prompt:'听一听，是什么？', autoSpeech:t.w, autoSpeechLang:'en-US',
-        display:'<div class="speak-btn" style="width:72px;height:72px;font-size:34px;margin:0 auto 12px;" onclick="speak(\''+t.w+'\',\'en-US\')">🔊</div>',
-        options:shuffle([{label:'', emoji:t.e, ok:true, name:t.w}, ...wrong.map(x=>({label:'', emoji:x.e, ok:false, name:x.w}))]),
-        showWordAfter:true, optSpeech:x=>x.name, optSpeechLang:'en-US' };
+    {id:'en-letters-nz', stage:'letters', name:'字母 N–Z', icon:'🔤', sub:'听字母名 · 认小写', gen(){
+      const pool = window.ENGLISH_COURSE.alphabet.slice(13);
+      const t = pool[Math.floor(Math.random()*pool.length)];
+      const wrong = pick(pool, 2, [t]);
+      return {
+        prompt:'大写 '+t.L+' 的小写朋友是哪一个？',
+        speech:'大写字母 '+t.L+' 的小写朋友是哪一个？', speechLang:'zh-CN',
+        autoSpeech:t.L+'. '+t.word, autoSpeechLang:'en-US',
+        display:'<div class="english-letter-card"><b>'+t.L+'</b><span>'+t.emoji+'</span><small>'+t.word+' · '+t.zh+'</small></div>',
+        hintSteps:['先听一听字母名，再看看大写字母的样子。','在下面找一找形状相同、个子小一点的字母。'],
+        explanation:'大写 '+t.L+' 的小写是 '+t.l+'，'+t.word+' 是“'+t.zh+'”。',
+        options:shuffle([{label:t.l, ok:true, name:t.l}, ...wrong.map(x => ({label:x.l, ok:false, name:x.l}))]),
+        optSpeech:x => x.name, optSpeechLang:'en-US'
+      };
     }},
-    {id:'case', name:'大小写配对', icon:'🔤', sub:'A↔a 找朋友', gen(){
-      const pair = CASE_PAIRS[Math.floor(Math.random()*CASE_PAIRS.length)];
-      const upper = pair[0], lower = pair[1];
-      const askUpper = Math.random() < .5;
-      const ask = askUpper ? lower : upper, ans = askUpper ? upper : lower;
-      const wrong = pick(CASE_PAIRS.filter(p => p !== pair), 2).map(p => askUpper ? p[0] : p[1]);
-      return { prompt: askUpper ? '小写 '+lower+' 的大写是？' : '大写 '+upper+' 的小写是？',
-        speech: askUpper ? '大写的 '+upper+' 怎么写？' : '小写的 '+lower+' 怎么写？', speechLang:'en-US',
-        display:'<div style="font-size:72px;font-weight:800;color:#2ea44f;">'+ask+'</div>',
-        options:shuffle([{label:ans, ok:true}, ...wrong.map(w=>({label:w, ok:false}))]),
-        optSpeech:x=>x.label, optSpeechLang:'en-US' };
+    {id:'en-colors', stage:'words', name:'颜色与数字', icon:'🌈', sub:'听英语 · 选图片', gen(){
+      const theme = window.ENGLISH_COURSE.wordThemes.find(item => item.id === 'basics');
+      const t = theme.words[Math.floor(Math.random()*theme.words.length)];
+      const wrong = pick(theme.words, 2, [t]);
+      return {
+        prompt:'听一听，选出正确的图片', autoSpeech:t.en, autoSpeechLang:'en-US',
+        display:'<div class="english-listen-card"><button type="button" class="speak-btn" onclick="speak(\''+t.en+'\',\'en-US\')">🔊</button><small>点喇叭可以再听一次</small></div>',
+        hintSteps:['仔细听单词的开头声音。','选出和听到的词对应的图片，答对后会显示英文和中文。'],
+        explanation:t.en+' 是“'+t.zh+'”。',
+        options:shuffle([{label:'', emoji:t.emoji, ok:true, name:t.en}, ...wrong.map(x => ({label:'', emoji:x.emoji, ok:false, name:x.en}))]),
+        showWordAfter:true, optSpeech:x => x.name, optSpeechLang:'en-US'
+      };
     }},
-    {id:'number', name:'数字英文', icon:'🔢', sub:'one two three', gen(){
-      const t = NUMWORD_BANK[Math.floor(Math.random()*NUMWORD_BANK.length)];
-      if (Math.random() < .5){
-        const wrong = pick(NUMWORD_BANK, 2, [t]).map(x => x.n);
-        return { prompt:'“'+t.w+'” 是数字几？', autoSpeech:t.w, autoSpeechLang:'en-US',
-          display:'<div style="font-size:38px;font-weight:800;color:#2ea44f;">'+t.w+'</div>',
-          options:shuffle([{label:String(t.n), ok:true}, ...wrong.map(n=>({label:String(n), ok:false}))]) };
-      } else {
-        const wrong = pick(NUMWORD_BANK, 2, [t]).map(x => x.w);
-        return { prompt:t.n+' 用英语怎么说？', speech:t.n+'用英语怎么说？',
-          display:'<div style="font-size:58px;font-weight:800;color:#2e7dd1;">'+t.n+'</div>',
-          options:shuffle([{label:t.w, ok:true}, ...wrong.map(w=>({label:w, ok:false}))]),
-          optSpeech:x=>x.label, optSpeechLang:'en-US' };
-      }
+    {id:'en-animals', stage:'words', name:'动物朋友', icon:'🐾', sub:'听懂 · 认识常见动物', gen(){
+      const theme = window.ENGLISH_COURSE.wordThemes.find(item => item.id === 'animals');
+      const t = theme.words[Math.floor(Math.random()*theme.words.length)];
+      const wrong = pick(theme.words, 2, [t]);
+      return {
+        prompt:'听一听，选出正确的动物', autoSpeech:t.en, autoSpeechLang:'en-US',
+        display:'<div class="english-listen-card"><button type="button" class="speak-btn" onclick="speak(\''+t.en+'\',\'en-US\')">🔊</button><small>点喇叭可以再听一次</small></div>',
+        hintSteps:['仔细听单词的开头声音。','先选图，再跟着读一读这个动物。'],
+        explanation:t.en+' 是“'+t.zh+'”。',
+        options:shuffle([{label:'', emoji:t.emoji, ok:true, name:t.en}, ...wrong.map(x => ({label:'', emoji:x.emoji, ok:false, name:x.en}))]),
+        showWordAfter:true, optSpeech:x => x.name, optSpeechLang:'en-US'
+      };
     }},
-    {id:'speak', name:'AI 口语伙伴', icon:'🗣️', sub:'和 Foxy 对话', speak:true}
+    {id:'en-daily', stage:'words', name:'食物与身边物品', icon:'🏠', sub:'贴近生活的第一批词', gen(){
+      const theme = window.ENGLISH_COURSE.wordThemes.find(item => item.id === 'daily');
+      const t = theme.words[Math.floor(Math.random()*theme.words.length)];
+      const wrong = pick(theme.words, 2, [t]);
+      return {
+        prompt:'听一听，选出正确的图片', autoSpeech:t.en, autoSpeechLang:'en-US',
+        display:'<div class="english-listen-card"><button type="button" class="speak-btn" onclick="speak(\''+t.en+'\',\'en-US\')">🔊</button><small>点喇叭可以再听一次</small></div>',
+        hintSteps:['仔细听单词的开头声音。','选出图片后，再说一说这个单词。'],
+        explanation:t.en+' 是“'+t.zh+'”。',
+        options:shuffle([{label:'', emoji:t.emoji, ok:true, name:t.en}, ...wrong.map(x => ({label:'', emoji:x.emoji, ok:false, name:x.en}))]),
+        showWordAfter:true, optSpeech:x => x.name, optSpeechLang:'en-US'
+      };
+    }},
+    {id:'en-picture-word', stage:'talk', name:'看图认词', icon:'🖼️', sub:'从听懂过渡到认读单词', gen(){
+      const pool = window.ENGLISH_COURSE.allWords;
+      const t = pool[Math.floor(Math.random()*pool.length)];
+      const wrong = pick(pool, 2, [t]);
+      return {
+        prompt:'看图片，选出正确的英语单词', speech:'看图片，这个用英语怎么说？',
+        display:'<div class="english-picture-question"><span>'+t.emoji+'</span><small>'+t.zh+'</small></div>',
+        hintSteps:['先说出图片的中文名称。','想一想前面听过的英语发音，再选择拼写。'],
+        explanation:t.emoji+' '+t.en+' 是“'+t.zh+'”。',
+        options:shuffle([{label:t.en, ok:true}, ...wrong.map(x => ({label:x.en, ok:false}))]),
+        optSpeech:x => x.label, optSpeechLang:'en-US'
+      };
+    }},
+    {id:'en-talk', stage:'talk', name:'生活短句', icon:'💬', sub:'问候 · 道谢 · 表达需要', gen(){
+      const t = window.ENGLISH_COURSE.situations[Math.floor(Math.random()*window.ENGLISH_COURSE.situations.length)];
+      const phrases = window.ENGLISH_COURSE.phrases;
+      return {
+        prompt:t.zh, speech:t.zh, autoSpeech:t.audio, autoSpeechLang:'en-US',
+        display:'<div class="english-situation"><span>'+t.emoji+'</span><button type="button" class="speak-btn" onclick="speak(\''+t.audio.replace(/'/g,"\\'")+'\',\'en-US\')">🔊</button><small>听一听，再选出合适的话</small></div>',
+        hintSteps:['再听一遍英语，注意语气和关键词。','先选出你想表达的意思，答对后跟着读一遍。'],
+        explanation:t.audio+'：'+t.zh,
+        options:shuffle(t.options.map(en => ({label:en+' · '+(phrases[en] || ''), name:en, ok:en === t.answer}))),
+        optSpeech:x => x.name, optSpeechLang:'en-US'
+      };
+    }},
+    {id:'en-phonics', stage:'phonics', name:'拼读小火车', icon:'🚂', sub:'短元音 CVC · 听音选词', gen(){
+      const pool = window.ENGLISH_COURSE.phonics;
+      const t = pool[Math.floor(Math.random()*pool.length)];
+      const wrong = pick(pool, 2, [t]);
+      return {
+        prompt:'听一听，选出拼对的单词', autoSpeech:t.w, autoSpeechLang:'en-US',
+        display:'<div class="english-phonics-card"><span>'+t.e+'</span><b>'+t.w[0]+' _ _</b><small>'+t.zh+'</small><button type="button" class="speak-btn" onclick="speak(\''+t.w+'\',\'en-US\')">🔊</button></div>',
+        hintSteps:['先听完整单词，再听开头的声音。','把声音和字母对应起来，选出正确拼写。'],
+        explanation:t.w+' 是“'+t.zh+'”。',
+        options:shuffle([{label:t.w, ok:true}, ...wrong.map(x => ({label:x.w, ok:false}))]),
+        showWordAfter:true, optSpeech:x => x.label, optSpeechLang:'en-US'
+      };
+    }},
+    {id:'en-reading', stage:'phonics', name:'听句选图', icon:'📚', sub:'听懂极短句 · 建立阅读信心', gen(){
+      const t = window.ENGLISH_COURSE.reading[Math.floor(Math.random()*window.ENGLISH_COURSE.reading.length)];
+      return {
+        prompt:'听一听，选出对应的图片', autoSpeech:t.s, autoSpeechLang:'en-US',
+        display:'<div class="english-listen-card"><button type="button" class="speak-btn" onclick="speak(\''+t.s+'\',\'en-US\')">🔊</button><small>点喇叭可以再听一次</small></div>',
+        hintSteps:['听清楚句子里的关键词。','选出和句子意思相符的画面，答对后会显示英文句子。'],
+        explanation:t.s+'：'+t.zh,
+        options:shuffle([{label:t.ok.zh, emoji:t.ok.e, ok:true, name:t.s}, ...t.wrong.map(x => ({label:x.zh, emoji:x.e, ok:false, name:t.s}))]),
+        showWordAfter:false, optSpeech:x => x.name, optSpeechLang:'en-US'
+      };
+    }}
   ],
   science: [
-    {id:'sort', name:'分一分', icon:'🌱', sub:'生物与非生物', gen(){
-      const t = SORT_BANK[Math.floor(Math.random()*SORT_BANK.length)];
-      return { prompt:'它是生物还是非生物？', speech:t.n+'，它是生物还是非生物？',
-        display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:23px;font-weight:700;">'+t.n+'</div>',
-        options:[{label:'生物（活的）', emoji:'🌱', ok:t.live, name:'生物'},{label:'非生物', emoji:'🪨', ok:!t.live, name:'非生物'}],
-        optSpeech:x=>x.name };
+    {id:'sort', name:'分一分', icon:'🌱', sub:'动物 · 植物 · 非生物', gen(){
+      const kinds = Object.keys(SORT_KINDS);
+      if (Math.random() < .55){
+        const t = SORT_BANK[Math.floor(Math.random()*SORT_BANK.length)];
+        const options = shuffle(kinds.map(kind => ({
+          label:SORT_KINDS[kind].name, emoji:SORT_KINDS[kind].emoji,
+          ok:kind === t.kind, name:SORT_KINDS[kind].name
+        })));
+        return {
+          prompt:'它属于哪一类？', speech:t.n+'，它属于哪一类？',
+          display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:23px;font-weight:700;">'+t.n+'</div>',
+          hintSteps:['先看看它会生长、需要吃东西或阳光吗？','再想一想：它是会活动的动物、会生长的植物，还是没有生命的物品？'],
+          explanation:t.n+'属于'+SORT_KINDS[t.kind].name+'。', options, optSpeech:x=>x.name
+        };
+      }
+      const majorityKind = kinds[Math.floor(Math.random()*kinds.length)];
+      const sameKind = pick(SORT_BANK.filter(item => item.kind === majorityKind), 2);
+      const otherKind = pick(kinds.filter(kind => kind !== majorityKind), 1)[0];
+      const oddItem = pick(SORT_BANK.filter(item => item.kind === otherKind), 1)[0];
+      const mixed = shuffle([...sameKind, oddItem]);
+      return {
+        prompt:'哪一个和其他两个不是同一类？', speech:'仔细看一看，哪一个和其他两个不是同一类？',
+        display:'<div style="font-size:23px;font-weight:700;color:#5d4b8a;">🧐 仔细比一比它们的共同点</div>',
+        hintSteps:['先分别说出每个物品的名字。','找一找哪两个属于同一类，剩下的那个就是不同类。'],
+        explanation:sameKind.map(item => item.n).join('和')+'都是'+SORT_KINDS[majorityKind].name
+          +'，'+oddItem.n+'是'+SORT_KINDS[otherKind].name+'，所以'+oddItem.n+'不同类。',
+        options:shuffle(mixed.map(item => ({
+          label:item.n, emoji:item.e, ok:item === oddItem, name:item.n
+        }))),
+        optSpeech:x=>x.name
+      };
     }},
     {id:'weather', name:'天气穿衣', icon:'🌦️', sub:'看天穿衣服', gen(){
       const t = WEATHER_BANK[Math.floor(Math.random()*WEATHER_BANK.length)];
@@ -2968,7 +3217,7 @@ const GAMES = {
 const SUBJECT_META = [
   {id:'chinese', name:'语文', icon:'📖', cls:'c-chinese', desc:'拼音 · 识字 · 句子'},
   {id:'math', name:'数学', icon:'🔢', cls:'c-math', desc:'20以内 · 规律 · 钟表'},
-  {id:'english', name:'英语', icon:'🔤', cls:'c-english', desc:'字母 · 听力 · 口语'},
+  {id:'english', name:'英语', icon:'🔤', cls:'c-english', desc:'字母 · 主题词 · 短句 · 拼读'},
   {id:'science', name:'科学', icon:'🔬', cls:'c-science', desc:'五感 · 生物 · 天气'}
 ];
 
@@ -3138,6 +3387,11 @@ function snapshotQuestion(q){
     autoSpeech:q.autoSpeech || '', autoSpeechLang:q.autoSpeechLang || '',
     optSpeechLang:q.optSpeechLang || '', keypad:!!q.keypad, parentJudgment:!!q.parentJudgment,
     knownChar:q.knownChar || '', showWordAfter:!!q.showWordAfter,
+    clockTask:q.clockTask ? {
+      targetMinutes:q.clockTask.targetMinutes,
+      targetLabel:q.clockTask.targetLabel,
+      initialMinutes:q.clockTask.initialMinutes
+    } : undefined,
     hintSteps:Array.isArray(q.hintSteps) ? q.hintSteps.slice(0,4) : [],
     explanation:q.explanation || '',
     options:q.options.map(o => ({
@@ -3481,8 +3735,7 @@ function renderMyHome(){
     {icon:'calendar', title:'打卡日历', description:'回顾每天的学习记录', action:"calOffset=0;renderCalendar();showScreen('calendar')"},
     {icon:'badge', title:'我的勋章', description:'查看已获得的勋章', action:"renderBadges();showScreen('badges')"},
     {icon:'wardrobe', title:'装扮橱窗', description:'试穿和兑换角色装扮', action:"renderShop();showScreen('shop')"},
-    {icon:'hub', title:'内容乐园', description:'拼音、绘本和科学活动', action:"openHub()"},
-    {icon:'speak', title:'口语伙伴', description:'和 Foxy 练习对话', action:"openSpeak()"}
+    {icon:'hub', title:'内容乐园', description:'拼音、绘本和科学活动', action:"openHub()"}
   ];
   $('#myToolsGrid').innerHTML = tools.map(tool =>
     '<button type="button" class="my-tool-card" onclick="'+tool.action+'">'
@@ -3541,8 +3794,6 @@ function renderHome(){
   updateHUD();
 }
 function openGame(sid, gid){
-  const g = GAMES[sid].find(x => x.id === gid);
-  if (g && g.speak){ openSpeak(); return; }
   startGame(sid, gid);
 }
 function openSubject(sid, returnTab){
@@ -3554,13 +3805,36 @@ function openSubject(sid, returnTab){
 function renderSubject(sid){
   const m = SUBJECT_META.find(x => x.id === sid);
   $('#subjectTitle').textContent = m.name;
+  const cardInner = g => '<span class="g-icon">'+appIconSvg(gameIconName(g.id,sid))+'</span>'
+    + '<span class="g-name">'+g.name+'</span>'
+    + '<span class="g-sub">'+g.sub+'</span>'
+    + levelDots(g.id)
+    + '<span class="g-stars">'+appIconSvg('star')+' '+gameStars(g.id)+' · 第'+levelOf(g.id)+'关</span>';
+  if (sid === 'english' && window.ENGLISH_COURSE){
+    const course = window.ENGLISH_COURSE;
+    $('#gameGrid').innerHTML = '<div class="english-roadmap">'
+      + '<section class="english-course-guide"><h3>给零基础孩子的 12 周路线</h3>'
+      + '<p>每次 8–10 分钟：先听懂，再跟读；不要求默写，不考语法术语。</p>'
+      + '<div class="english-routine">'+course.dailyRoutine.map((step, i) =>
+        '<span><b>'+(i+1)+'</b>'+step.title+'<small>'+step.detail+'</small></span>').join('')+'</div></section>'
+      + course.stages.map(stage => {
+        const games = GAMES.english.filter(game => game.stage === stage.id);
+        return '<section class="english-stage"><div class="english-stage-head">'
+          + '<span class="english-stage-icon">'+stage.icon+'</span><div><small>'+stage.weeks+'</small>'
+          + '<h3>'+stage.title+'</h3><p><b>目标：</b>'+stage.goal+'</p><p>'+stage.detail+'</p></div></div>'
+          + '<div class="english-stage-games">'+games.map(game =>
+            '<button class="game-card english-game-card" onclick="openGame(\'english\',\''+game.id+'\')">'
+            + '<span class="g-icon">'+game.icon+'</span><span class="g-name">'+game.name+'</span>'
+            + '<span class="g-sub">'+game.sub+'</span>'+levelDots(game.id)
+            + '<span class="g-stars">'+appIconSvg('star')+' '+gameStars(game.id)+' · 第'+levelOf(game.id)+'关</span></button>'
+          ).join('')+'</div></section>';
+      }).join('')+'</div>';
+    updateHUD();
+    return;
+  }
   $('#gameGrid').innerHTML = GAMES[sid].map((g, i) => {
     const unlocked = isUnlocked(sid, i);
-    const inner = '<span class="g-icon">'+appIconSvg(gameIconName(g.id,sid))+'</span>'
-      + '<span class="g-name">'+g.name+'</span>'
-      + '<span class="g-sub">'+g.sub+'</span>'
-      + levelDots(g.id)
-      + '<span class="g-stars">'+appIconSvg('star')+' '+gameStars(g.id)+' · 第'+levelOf(g.id)+'关</span>';
+    const inner = cardInner(g);
     if (!unlocked){
       const prev = GAMES[sid][i-1];
       return '<button class="game-card locked" onclick="toast(\'先在《'+prev.name+'》收集 5 颗星星就能解锁啦\')">'
@@ -3586,6 +3860,7 @@ function startGame(sid, gid){
 /* ================= 出题引擎 ================= */
 let currentQ = null;
 const recentQuestions = new Map();
+let questionRenderId = 0;
 function nextFreshQuestion(game, subject, gameId){
   const profile = P ? P.id : '';
   const historyKey = JSON.stringify([profile, subject, gameId]);
@@ -3602,11 +3877,6 @@ function nextFreshQuestion(game, subject, gameId){
   if (recent.length > 8) recent.shift();
   recentQuestions.set(historyKey, recent);
   return oldestCandidate;
-}
-function questionMathTools(subject, gameId){
-  if (subject !== 'math') return [];
-  if (['add10','add20','sub20','word','compare','lesson-ten','lesson-po'].includes(gameId)) return ['count','line'];
-  return [];
 }
 function showCharacterWordExamples(character, onContinue){
   const isCurrentCharacter = CHAR_BANK.some(entry => entry.c === character);
@@ -3668,7 +3938,9 @@ function showCharacterWordExamples(character, onContinue){
 }
 function getQuestionHintSteps(question, gameId){
   const correct = (question.options || []).find(option => option.ok);
-  const answer = correct ? (correct.label || correct.name || '') : '';
+  const answer = question.clockTask
+    ? question.clockTask.targetLabel
+    : (correct ? (correct.label || correct.name || '') : '');
   const explanation = question.explanation ? ' '+question.explanation : '';
   const finalStep = answer
     ? '正确答案是“'+answer+'”。'+explanation
@@ -3730,6 +4002,8 @@ function showQuestionHints(box, question, gameId){
   box.appendChild(panel);
 }
 function renderQuestion(savedQuestion){
+  if (typeof stopSpeech === 'function') stopSpeech();
+  const renderId = ++questionRenderId;
   if (nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
   if (questionFeedbackTimer){ clearTimeout(questionFeedbackTimer); questionFeedbackTimer = null; }
   const g = reviewGame(CUR.subject, CUR.game);
@@ -3762,14 +4036,10 @@ function renderQuestion(savedQuestion){
   }
   const questionDisplay = typeof q.display === 'string'
     && !(CUR.game === 'hanzi-shapes' && q.display.includes('🀄')) ? q.display : '';
-  if (questionDisplay){
+  if (q.clockTask && window.ClockPractice){
+    html += '<div class="display clock-task-display">'+window.ClockPractice.markup(q.clockTask.initialMinutes)+'</div>';
+  } else if (questionDisplay){
     html += '<div class="display">'+(reviewSession ? safeQuestionDisplay(questionDisplay) : questionDisplay)+'</div>';
-  }
-  const tools = questionMathTools(CUR.subject, CUR.game);
-  if (tools.length){
-    html += '<div class="math-tool-actions question-tools">'
-      + (tools.includes('count') ? '<button type="button" data-math-tool="count"><span class="math-tool-button-icon">'+appIconSvg('math')+'</span>摆苹果试试</button>' : '')
-      + (tools.includes('line') ? '<button type="button" data-math-tool="line"><span class="math-tool-button-icon">'+appIconSvg('number')+'</span>用数轴看看</button>' : '') + '</div>';
   }
   if (q.keypad){
     html += '<div class="keypad'+(q.options.length > 15 ? ' wide' : '')+'">'
@@ -3789,9 +4059,14 @@ function renderQuestion(savedQuestion){
   }
   html += '<div class="question-feedback" id="questionFeedback" role="status" aria-live="polite" hidden></div>';
   box.innerHTML = html;
-  box.querySelectorAll('[data-math-tool]').forEach(button => {
-    button.onclick = () => openMathTools(button.dataset.mathTool, 'game');
-  });
+  const optionSpeechLang = q.optSpeechLang || q.speechLang || 'zh-CN';
+  if (q.optSpeech && typeof prefetchSpeech === 'function'){
+    const correctOption = q.options.find(option => option.ok);
+    if (correctOption) prefetchSpeech(q.optSpeech(correctOption), optionSpeechLang);
+  }
+  const clockControl = q.clockTask && window.ClockPractice
+    ? window.ClockPractice.bind(box.querySelector('[data-clock-practice]'), q.clockTask.initialMinutes)
+    : null;
   box.querySelectorAll('[data-hanzi-level]').forEach(button => {
     button.onclick = () => setHanziLevel(Number(button.dataset.hanziLevel));
   });
@@ -3835,15 +4110,30 @@ function renderQuestion(savedQuestion){
   if (replay && q.autoSpeech) replay.onclick = () => speak(q.autoSpeech, q.autoSpeechLang);
   if (q.autoSpeech) setTimeout(() => speak(q.autoSpeech, q.autoSpeechLang), 350);
   box.querySelectorAll('.opt').forEach(btn => {
+    if (q.optSpeech && typeof prefetchSpeech === 'function' && btn.addEventListener){
+      const warmOptionSpeech = () => {
+        const option = q.options[+btn.dataset.i];
+        if (option) prefetchSpeech(q.optSpeech(option), optionSpeechLang);
+      };
+      btn.addEventListener('pointerenter', warmOptionSpeech, {once:true});
+      btn.addEventListener('focus', warmOptionSpeech, {once:true});
+    }
     btn.onclick = () => {
-      const o = q.options[+btn.dataset.i];
+      const selectedOption = q.options[+btn.dataset.i];
+      const o = q.clockTask
+        ? {
+          ...selectedOption,
+          label:clockControl ? clockControl.getLabel() : '',
+          ok:!!clockControl && clockControl.getMinutes() === q.clockTask.targetMinutes
+        }
+        : selectedOption;
       const progress = track(CUR.game.startsWith('lesson-') ? 'lesson' : CUR.game, !!o.ok);
       const difficultyNote = difficultyChangeMessage(progress);
       if (o.ok){
         if (q.knownChar) markCharacterKnown(q.knownChar);
         btn.classList.add('correct');
         box.querySelectorAll('.opt').forEach(b => b.disabled = true);
-        box.querySelectorAll('[data-math-tool]').forEach(b => b.disabled = true);
+        box.querySelectorAll('[data-clock-action]').forEach(b => b.disabled = true);
         if (reviewSession){
           showFeedback(true, '可以在复习本中标记是否掌握');
         } else {
@@ -3855,26 +4145,41 @@ function renderQuestion(savedQuestion){
           dailyEvent('answer', CUR.subject);
         }
         const optionSpeech = q.optSpeech ? q.optSpeech(o) : o.reviewSpeech;
-        if (optionSpeech) speak(optionSpeech, q.optSpeechLang || q.speechLang || 'zh-CN');
         if (q.showWordAfter){
           const d = document.createElement('div');
           d.style.cssText = 'font-size:26px;font-weight:800;color:#2ea44f;margin-top:12px;';
           d.textContent = o.name || '';
           box.appendChild(d);
         }
-        if (!reviewSession) gameRoundAnswered = (gameRoundAnswered + 1) % GAME_ROUND_QUESTION_COUNT;
-        if (reviewSession) finishReview(true);
-        else nextTimer = setTimeout(renderQuestion, 1400);
+        const advanceAfterSpeech = () => {
+          if (renderId !== questionRenderId || currentQ !== q) return;
+          if (!reviewSession) gameRoundAnswered = (gameRoundAnswered + 1) % GAME_ROUND_QUESTION_COUNT;
+          if (reviewSession){
+            finishReview(true);
+          } else {
+            nextTimer = setTimeout(() => {
+              nextTimer = null;
+              if (renderId === questionRenderId) renderQuestion();
+            }, optionSpeech ? 450 : 700);
+          }
+        };
+        if (optionSpeech){
+          Promise.resolve(speak(optionSpeech, optionSpeechLang)).then(advanceAfterSpeech);
+        } else {
+          advanceAfterSpeech();
+        }
       } else {
         recordReviewMistake();
         recordWrong(CUR.subject, CUR.game, q, [o.emoji, o.label || o.name].filter(Boolean).join(' '));
         const starLost = loseStar(CUR.game);
-        btn.classList.add('wrong'); btn.disabled = true;
+        if (!q.clockTask){ btn.classList.add('wrong'); btn.disabled = true; }
         const correctIndex = q.options.findIndex(option => option.ok);
         const correctOption = correctIndex >= 0 ? q.options[correctIndex] : null;
         const correctButton = correctIndex >= 0 ? box.querySelector('.opt[data-i="'+correctIndex+'"]') : null;
-        if (correctButton) correctButton.classList.add('answer-reveal');
-        const correctLabel = correctOption && (correctOption.label || correctOption.name);
+        if (correctButton && !q.clockTask) correctButton.classList.add('answer-reveal');
+        const correctLabel = q.clockTask
+          ? q.clockTask.targetLabel
+          : (correctOption && (correctOption.label || correctOption.name));
         const wrongNote = [
           difficultyNote,
           starLost ? '答错了，扣除 1 颗星星' : null,
@@ -3920,18 +4225,18 @@ function showFeedback(ok, note){
 
 /* ================= 12 周课表 ================= */
 const WEEKS = [
-  ['拼音：单韵母+声母', '10以内加减复习', '字母 A–H', '五感小侦探'],
-  ['拼音：声母+两拼', '11–20与数的分解', '字母 I–Q', '生物与非生物'],
-  ['拼音：整体认读', '20以内加法（不进位）', '字母 R–Z', '种豆观察'],
-  ['易混字复习', '凑十法', '颜色主题', '植物生长'],
-  ['读句子与反义词', '20以内加法综合', '动物主题', '动物的家'],
-  ['短句阅读 ①', '20以内减法', '数字与身体', '动物保护色'],
-  ['短句阅读 ②', '破十法', 'This is…', '天气与四季'],
-  ['绘本共读 ①', '加减混合', 'I like…', '水的三态'],
-  ['绘本共读 ②', '空间方位', '儿歌童谣 ①', '沉与浮'],
-  ['看图说话 ①', '规律推理', '儿歌童谣 ②', '影子游戏'],
-  ['看图说话 ②+书写', '认识钟表', '英语绘本', '身体小秘密'],
-  ['综合展示', '综合闯关', '综合展示', '小小科学家发布会']
+  ['拼音：单韵母+声母', '10以内加减复习', '字母 A–M · 听音跟读', '五感小侦探'],
+  ['拼音：声母+两拼', '11–20与数的分解', '字母 N–Z · 大小写配对', '生物与非生物'],
+  ['拼音：整体认读', '20以内加法（不进位）', '颜色与数字 · 看图听词', '种豆观察'],
+  ['易混字复习', '凑十法', '动物朋友 · 看图听词', '植物生长'],
+  ['读句子与反义词', '20以内加法综合', '食物与用品 · 看图听词', '动物的家'],
+  ['短句阅读 ①', '20以内减法', '看图认词 · 听音复述', '动物保护色'],
+  ['短句阅读 ②', '破十法', '问候与道谢 · 生活短句', '天气与四季'],
+  ['绘本共读 ①', '加减混合', '介绍自己 · 生活短句', '水的三态'],
+  ['绘本共读 ②', '空间方位', '短元音 a/e · 拼读小火车', '沉与浮'],
+  ['看图说话 ①', '规律推理', '短元音 i/o/u · 拼读小火车', '影子游戏'],
+  ['看图说话 ②+书写', '认识钟表', '听句选图 · 极短句', '身体小秘密'],
+  ['综合展示', '综合闯关', '英语启蒙综合展示', '小小科学家发布会']
 ];
 function renderPlan(){
   const weekNum = Math.min(12, Math.floor((Date.now() - startDate) / (7*86400000)) + 1);
@@ -4000,116 +4305,6 @@ function renderReport(){
     : '暂无明显薄弱点，继续保持！';
 }
 
-/* ================= AI 口语伙伴 ================= */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, listening = false;
-const SP = { scene:null, qi:0 };
-
-function openSpeak(){
-  renderSpeakHome();
-  showScreen('speak');
-}
-function renderSpeakHome(){
-  $('#speakHome').style.display = 'block';
-  $('#speakPlay').style.display = 'none';
-  $('#sceneGrid').innerHTML = SPEAK_SCENES.map(s =>
-    '<button class="scene-card" onclick="startScene(\''+s.id+'\')">'
-    + '<span class="s-icon">'+s.icon+'</span>'
-    + '<span class="s-name">'+s.name+'</span>'
-    + '<span class="s-sub">'+s.sub+'</span></button>'
-  ).join('');
-  updateHUD();
-}
-function startScene(id){
-  SP.scene = SPEAK_SCENES.find(s => s.id === id);
-  SP.qi = 0;
-  $('#speakHome').style.display = 'none';
-  $('#speakPlay').style.display = 'block';
-  renderSpeakQ();
-}
-function renderSpeakQ(){
-  const scene = SP.scene, q = scene.qs[SP.qi];
-  $('#speakSceneName').textContent = scene.icon + ' ' + scene.name;
-  $('#botBubble').textContent = q.bot;
-  $('#botBubble').classList.add('en');
-  $('#speakDisplay').textContent = q.show || '';
-  $('#micStatus').textContent = SR ? '点击麦克风说出答案，或点下面的提示卡跟读' : '你的浏览器不支持语音识别，请点提示卡跟读';
-  $('#micBtn').style.display = SR ? '' : 'none';
-  $('#hintCards').innerHTML = q.hints.map((h,i) =>
-    '<button class="hint-card" onclick="useHint('+i+')">'+h+'</button>').join('');
-  $('#speakProgress').innerHTML = scene.qs.map((x,i) =>
-    '<span class="'+(i<SP.qi?'on':(i===SP.qi?'cur':''))+'"></span>').join('');
-  speak(q.bot, 'en-US');
-}
-function useHint(i){
-  const q = SP.scene.qs[SP.qi];
-  const text = q.hints[i];
-  speak(text, 'en-US');
-  setTimeout(() => speakInput(text, true, $('#hintCards').children[i]), 300);
-}
-function speakInput(text, fromHint, srcEl){
-  if (!SP.scene) return;
-  const q = SP.scene.qs[SP.qi];
-  const t = (text || '').toLowerCase();
-  const ok = q.keys.some(k => t.includes(k));
-  track('speak', ok);
-  if (ok){
-    $('#micStatus').textContent = '🎉 ' + (fromHint ? '说得真好！' : '我听到啦，说得很棒！');
-    $('#botBubble').textContent = q.ok;
-    speak(q.ok, 'en-US');
-    addStar('speak', srcEl || $('#micBtn'));
-    dailyEvent('speak', 'english');
-    setTimeout(() => {
-      SP.qi++;
-      if (SP.qi >= SP.scene.qs.length){
-        addStar('speak', $('#micBtn')); addStar('speak', $('#micBtn')); addStar('speak', $('#micBtn'));
-        $('#botBubble').textContent = 'You finished! Great job! 🎉';
-        speak('You finished! Great job!', 'en-US');
-        $('#speakDisplay').textContent = '🏆';
-        $('#hintCards').innerHTML = '';
-        $('#speakProgress').innerHTML = SP.scene.qs.map(() => '<span class="on"></span>').join('');
-        setTimeout(() => { renderSpeakHome(); }, 3000);
-      } else {
-        renderSpeakQ();
-      }
-    }, 1600);
-  } else {
-    $('#micStatus').textContent = '没听清哦～跟着下面的卡片说一次试试';
-  }
-}
-function toggleMic(){
-  if (!SR) return;
-  if (listening && rec){ try { rec.stop(); } catch(e){} return; }
-  try {
-    speechSynthesis.cancel();
-    rec = new SR();
-    rec.lang = 'en-US';
-    rec.interimResults = false;
-    rec.maxAlternatives = 3;
-    rec.onstart = () => {
-      listening = true;
-      $('#micBtn').classList.add('listening');
-      $('#micStatus').textContent = '正在聆听…请大声说';
-    };
-    rec.onresult = (e) => {
-      const alt = [...e.results[0]].map(a => a.transcript).join(' | ');
-      speakInput(alt, false);
-    };
-    rec.onerror = () => {
-      listening = false;
-      $('#micBtn').classList.remove('listening');
-      $('#micStatus').textContent = '没有听到声音，再试一次或点提示卡';
-    };
-    rec.onend = () => {
-      listening = false;
-      $('#micBtn').classList.remove('listening');
-    };
-    rec.start();
-  } catch(e){
-    $('#micStatus').textContent = '无法使用麦克风，请点提示卡跟读';
-  }
-}
-
 /* ================= 初始化 ================= */
 function boot(){
   let active = null;
@@ -4131,8 +4326,6 @@ $('#gameBack').onclick = () => {
   if (reviewSession){ reviewBatch = null; renderReviews(); showScreen('review'); }
   else { renderSubject(CUR.subject); showScreen('subject'); }
 };
-$('#micBtn').onclick = toggleMic;
-$('#micBtn').innerHTML = appIconSvg('mic');
 $('#muteBtn').onclick = toggleMute;
 $('#muteBtn').innerHTML = appIconSvg(muted ? 'mute' : 'sound');
 $('#badgeOverlay').onclick = closeBadge;
@@ -4142,6 +4335,6 @@ $('#shopConfirm').onclick = confirmRedeem;
 $('#shopOverlay').onclick = e => { if (e.target === $('#shopOverlay')) closeShop(); };
 $('#gateInput').addEventListener('keydown', e => { if (e.key === 'Enter') confirmRedeem(); });
 document.addEventListener('click', e => {
-  if (e.target.closest('.subject-card,.game-card,.my-tool-card,.parent-center-card,.continue-learning-card,.hub-entry,.bottom-nav button,.back-btn,.scene-card,.picker-card,.hint-card,.cal-nav,.badge-modal .btn-ok')) sfx('click');
+  if (e.target.closest('.subject-card,.game-card,.my-tool-card,.parent-center-card,.continue-learning-card,.hub-entry,.bottom-nav button,.back-btn,.picker-card,.cal-nav,.badge-modal .btn-ok')) sfx('click');
 });
 document.addEventListener('DOMContentLoaded', boot);

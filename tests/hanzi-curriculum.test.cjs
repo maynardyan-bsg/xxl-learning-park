@@ -39,7 +39,12 @@ test('prioritizes familiar characters and omits the excluded mature topics', () 
 test('provides age-appropriate examples and labels polyphonic readings', () => {
   const unsuitableWords = new Set([
     '妈的', '你妈', '朋克', '朋党', '中校', '上校', '发春',
-    '鸟道', '鸟事', '好鸟', '不月', '人球', '杀人', '他杀'
+    '鸟道', '鸟事', '好鸟', '不月', '人球', '杀人', '他杀',
+    '的姐', '一姐', '姐们', '马但', '他性', '业大', '重又', '又及',
+    '和政', '政和', '人相', '大化', '在教', '不儿', '原人', '中声',
+    '人师', '作件', '得直', '克国', '法克', '里社', '会阴', '下阴',
+    '阴道', '龟头', '人精', '精子', '吗啡', '吗啉', '吗哪', '要击',
+    '人流', '中流', '上云', '一哥', '哥们', '出包', '大田'
   ]);
   for (const {c} of CHAR_BANK){
     const examples = HANZI_WORDS[c];
@@ -49,6 +54,9 @@ test('provides age-appropriate examples and labels polyphonic readings', () => {
       assert.ok(!unsuitableWords.has(word), `unsuitable example ${word} for ${c}`);
     }
   }
+  assert.deepEqual(Array.from(HANZI_WORDS['姐']), ['姐姐', '姐妹', '表姐']);
+  assert.deepEqual(Array.from(HANZI_WORDS['吗']), ['好吗', '对吗', '是吗']);
+  assert.deepEqual(Array.from(HANZI_WORDS['精']), ['精彩', '精神', '精心']);
   assert.equal(HANZI_WORD_READINGS['只']['一只'], 'zhī');
   assert.equal(HANZI_WORD_READINGS['只']['只有'], 'zhǐ');
   assert.equal(HANZI_WORD_READINGS['漂']['漂亮'], 'piào');

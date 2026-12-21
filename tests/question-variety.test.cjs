@@ -62,10 +62,13 @@ function setup(questionGenerator, interactive = false){
   return {box, context, feedback, gameCard, lostStars:() => lostStars};
 }
 
-test('clock questions do not show arithmetic tools', () => {
+test('question screens no longer show removed arithmetic tools', () => {
   const {box, context} = setup();
+  context.CUR.subject = 'math';
+  context.CUR.game = 'add10';
   vm.runInContext('renderQuestion()', context);
   assert.doesNotMatch(box.innerHTML, /摆苹果试试|用数轴看看/);
+  assert.doesNotMatch(box.innerHTML, /data-math-tool|math-tool-actions question-tools/);
 });
 
 test('shape questions remove the decorative mahjong and its empty display slot', () => {
@@ -165,22 +168,18 @@ test('replaying a saved question does not change recent practice history', () =>
   assert.equal(vm.runInContext('JSON.stringify([...recentQuestions])', context), before);
 });
 
-test('arithmetic helpers are hidden from life math tasks and unrelated games', () => {
-  const {context} = setup();
-  const tools = (subject, game) =>
-    JSON.parse(vm.runInContext(`JSON.stringify(questionMathTools(${JSON.stringify(subject)},${JSON.stringify(game)}))`, context));
-  assert.deepEqual(tools('math','add10'), ['count','line']);
-  assert.deepEqual(tools('math','compare'), ['count','line']);
-  assert.deepEqual(tools('math','pattern'), []);
-  assert.deepEqual(tools('math','clock'), []);
-  assert.deepEqual(tools('math','life-tools'), []);
-  assert.deepEqual(tools('chinese','sent'), []);
+test('removed counting and number-line helper code is not left behind', () => {
+  assert.doesNotMatch(source, /function questionMathTools|data-math-tool|openMathTools|摆苹果试试|用数轴看看/);
 });
 
 test('expanded fixed question banks have valid, distinct answers and sufficient coverage', () => {
   const context = vm.createContext({window:{}, currentDifficultyLevel:() => 2, hanziLevel:1, CHAR_BANK_BY_LEVEL:{1:[{c:'大',py:'dà'}]}});
   const hanzi = fs.readFileSync(require('node:path').join(__dirname, '../hanzi-learning.js'), 'utf8');
   vm.runInContext(hanzi, context);
+  const clockPractice = fs.readFileSync(require('node:path').join(__dirname, '../clock-practice.js'), 'utf8');
+  vm.runInContext(clockPractice, context);
+  const englishCourse = fs.readFileSync(require('node:path').join(__dirname, '../english-course.js'), 'utf8');
+  vm.runInContext(englishCourse, context);
   const start = source.indexOf('function pick(arr, n, exclude){');
   const end = source.indexOf('\nconst SUBJECT_META = [', start);
   assert.ok(start >= 0 && end > start);
@@ -193,19 +192,33 @@ test('expanded fixed question banks have valid, distinct answers and sufficient 
   const sizes = JSON.parse(vm.runInContext(`JSON.stringify({
     sentences:SENT_BANK.length, measure:MEASURE_BANK.length, antonyms:ANTONYM_BANK.length,
     pattern:PATTERN_BANK.length, lifeMath:LIFE_MATH_TASKS.length, clock:CLOCK_QUESTION_BANK.length,
-    letters:LETTER_BANK.length, cases:CASE_PAIRS.length,
-    listen:LISTEN_BANK.length, sort:SORT_BANK.length, weather:WEATHER_BANK.length,
-    senses:SENSES_BANK.length, homes:HOME_BANK.length, tones:TONE_BANK.length
+    alphabet:window.ENGLISH_COURSE.alphabet.length, wordThemes:window.ENGLISH_COURSE.wordThemes.length,
+    englishWords:window.ENGLISH_COURSE.allWords.length, situations:window.ENGLISH_COURSE.situations.length,
+    phonics:window.ENGLISH_COURSE.phonics.length, reading:window.ENGLISH_COURSE.reading.length,
+    englishStages:window.ENGLISH_COURSE.stages.length, sort:SORT_BANK.length, weather:WEATHER_BANK.length,
+    senses:SENSES_BANK.length, homes:HOME_BANK.length, tones:TONE_BANK.length, zhengti:ZT_BANK.length,
+    miniGames:window.HANZI_MINI_GAMES.length
   })`, context));
-  assert.ok(sizes.sentences >= 40);
+  assert.ok(sizes.sentences >= 70);
   assert.ok(sizes.measure >= 25);
-  assert.ok(sizes.antonyms >= 20);
-  assert.ok(sizes.pattern >= 50);
-  assert.ok(sizes.lifeMath >= 30);
+  assert.ok(sizes.antonyms >= 40);
+  assert.ok(sizes.pattern >= 70);
+  assert.ok(sizes.lifeMath >= 50);
   assert.equal(sizes.clock, 24);
-  assert.equal(sizes.letters, 26);
-  assert.equal(sizes.cases, 26);
-  assert.ok(sizes.listen >= 25 && sizes.sort >= 25 && sizes.weather >= 10 && sizes.senses >= 15 && sizes.homes >= 10 && sizes.tones >= 30);
+  assert.equal(sizes.alphabet, 26);
+  assert.equal(sizes.wordThemes, 3);
+  assert.ok(sizes.englishWords >= 48 && sizes.situations >= 16 && sizes.phonics >= 20
+    && sizes.reading >= 12 && sizes.englishStages === 4);
+  assert.ok(sizes.sort >= 50 && sizes.weather >= 25 && sizes.senses >= 28
+    && sizes.homes >= 22 && sizes.tones >= 50 && sizes.zhengti >= 30 && sizes.miniGames >= 50);
+  const englishIds = JSON.parse(vm.runInContext('JSON.stringify(GAMES.english.map(game => game.id))', context));
+  assert.deepEqual(englishIds, [
+    'en-letters-am','en-letters-nz','en-colors','en-animals','en-daily',
+    'en-picture-word','en-talk','en-phonics','en-reading'
+  ]);
+  const zhengtiSample = JSON.parse(vm.runInContext(`JSON.stringify(Array.from({length:30}, () =>
+    GAMES.chinese.find(game => game.id === 'zhengti').gen()))`, context));
+  assert.ok(zhengtiSample.every(question => !question.optSpeech && !Object.prototype.hasOwnProperty.call(question, 'optSpeech')));
   assert.equal(vm.runInContext(`GAMES.chinese.find(game => game.id === 'hanzi-shapes').gen().display`, context), '');
   const lifeTasks = JSON.parse(vm.runInContext('JSON.stringify(LIFE_MATH_TASKS)', context));
   for (const task of lifeTasks){
@@ -213,6 +226,12 @@ test('expanded fixed question banks have valid, distinct answers and sufficient 
     assert.equal(task.options.filter(option => option === task.answer).length, 1);
     assert.equal(new Set(task.options).size, task.options.length);
   }
+  const clockLifeSamples = JSON.parse(vm.runInContext(`JSON.stringify(Array.from({length:700}, () =>
+    GAMES.math.find(game => game.id === 'life-tools').gen()).filter(question => question.prompt.includes('钟面')))`, context));
+  assert.ok(clockLifeSamples.length >= 8);
+  assert.ok(clockLifeSamples.every(question => question.display.includes('class="clock-practice"')
+    && question.display.includes('class="math-clock"') && !question.display.includes('data-clock-readout')
+    && !question.display.includes('data-clock-action') && !/[\u{1F550}-\u{1F567}]/u.test(question.display)));
   const patterns = JSON.parse(vm.runInContext('JSON.stringify(PATTERN_BANK)', context));
   assert.equal(new Set(patterns.map(pattern => pattern.seq.join(','))).size, patterns.length);
   for (const pattern of patterns){
@@ -245,6 +264,48 @@ test('expanded fixed question banks have valid, distinct answers and sufficient 
     applyQuestionDifficulty(GAMES.math.find(game => game.id === 'compare').gen(), 'compare')
       .options.map(option => option.label))`, context));
   assert.deepEqual(baseCompareOptions.sort(), ['<','=','>']);
+  const additionLevels = [1,2,3].map(level => {
+    context.currentDifficultyLevel = () => level;
+    const questions = JSON.parse(vm.runInContext(`JSON.stringify(Array.from({length:300}, () =>
+      GAMES.math.find(game => game.id === 'add10').gen()))`, context));
+    const pairs = questions.map(question => question.prompt.match(/^(\d+) \+ (\d+)/).slice(1).map(Number));
+    return {
+      sums:pairs.map(pair => pair[0] + pair[1]),
+      operands:pairs.flat(),
+      optionMax:Math.max(...questions.flatMap(question => question.options.map(option => Number(option.label)))),
+      allCorrect:questions.every(question => {
+        const [a, b] = question.prompt.match(/^(\d+) \+ (\d+)/).slice(1).map(Number);
+        return question.options.filter(option => option.ok).length === 1
+          && question.options.find(option => option.ok).label === String(a + b);
+      })
+    };
+  });
+  assert.ok(additionLevels.every(level => level.sums.every(sum => sum > 10 && sum <= 18)));
+  assert.ok(additionLevels[0].operands.every(value => value >= 2));
+  assert.ok(additionLevels[1].operands.every(value => value >= 3));
+  assert.ok(additionLevels[2].operands.every(value => value >= 4));
+  assert.ok(Math.min(...additionLevels[0].sums) >= 11 && Math.min(...additionLevels[1].sums) >= 12
+    && Math.min(...additionLevels[2].sums) >= 13);
+  assert.ok(additionLevels.every(level => level.optionMax === 18 && level.allCorrect));
+  const sortSamples = JSON.parse(vm.runInContext(`JSON.stringify(Array.from({length:240}, () =>
+    GAMES.science.find(game => game.id === 'sort').gen()))`, context));
+  assert.ok(sortSamples.some(question => /属于哪一类/.test(question.prompt)));
+  assert.ok(sortSamples.some(question => /不是同一类/.test(question.prompt)));
+  const classification = sortSamples.find(question => /属于哪一类/.test(question.prompt));
+  assert.deepEqual(classification.options.map(option => option.label).sort(), ['动物','植物','非生物'].sort());
+  assert.equal(classification.options.filter(option => option.ok).length, 1);
+  const oddOneOut = sortSamples.find(question => /不是同一类/.test(question.prompt));
+  assert.equal(oddOneOut.options.length, 3);
+  assert.equal(oddOneOut.options.filter(option => option.ok).length, 1);
+  assert.match(oddOneOut.explanation, /所以.*不同类/);
+  const clockSamples = JSON.parse(vm.runInContext(`JSON.stringify(Array.from({length:120}, () =>
+    GAMES.math.find(game => game.id === 'clock').gen()))`, context));
+  assert.ok(clockSamples.every(question => question.clockTask
+    && question.clockTask.initialMinutes !== question.clockTask.targetMinutes
+    && question.prompt.includes(question.clockTask.targetLabel)
+    && question.options.filter(option => option.ok).length === 1));
+  assert.ok(clockSamples.some(question => question.clockTask.targetLabel.endsWith(' 点')));
+  assert.ok(clockSamples.some(question => question.clockTask.targetLabel.endsWith('点半')));
   vm.runInContext(`for (const subject of Object.keys(GAMES)){
     for (const game of GAMES[subject]){
       if (!game.gen) continue;

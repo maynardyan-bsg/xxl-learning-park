@@ -77,10 +77,15 @@ test('dress-up purchases immediately equip items and owned items can be worn aga
   assert.equal(initial, setupDressup().run('renderVirtualCharacter(getDressupState())'));
   const productArt = JSON.parse(app.run(`JSON.stringify(DRESSUP_ITEMS.map(item =>
     renderDressupItemIcon(item)))`));
-  assert.equal(productArt.length, 10);
+  assert.equal(productArt.length, 17);
   assert.ok(productArt.every(svg => svg.startsWith('<svg class="dressup-item-art"')));
   const costs = JSON.parse(app.run('JSON.stringify(DRESSUP_ITEMS.map(item => item.cost))'));
-  assert.deepEqual(costs, [50,80,60,70,100,90,120,180,150,200]);
+  assert.deepEqual(costs, [50,80,60,70,100,90,120,180,150,200,110,90,140,35,40,45,50]);
+  const names = JSON.parse(app.run('JSON.stringify(DRESSUP_ITEMS.map(item => item.name))'));
+  assert.ok(names.includes('公主长卷发') && names.includes('甜美双马尾') && names.includes('花苞丸子头'));
+  assert.ok(names.includes('爱心腮红贴') && names.includes('星星亮片贴')
+    && names.includes('小彩虹贴纸') && names.includes('樱花贴纸'));
+  assert.match(source, /const DRESSUP_CATEGORIES = \[[\s\S]*?\{id:'hairstyle', name:'发型'\}[\s\S]*?\{id:'sticker', name:'可爱贴纸'\}/);
 
   assert.equal(app.run("redeemDressup('hairclip')"), true);
   assert.equal(app.context.spent, 50);
@@ -108,14 +113,16 @@ test('dress-up items cannot be redeemed without enough stars', () => {
 
 test('unowned items can be previewed in combination without spending or saving stars', () => {
   const app = setupDressup(30);
-  app.run(`['hairclip','necklace','earrings','glasses','shoes','bag','wand','cape','crown','dress']
+  app.run(`['hairclip','necklace','earrings','glasses','shoes','bag','wand','cape','crown','dress',
+    'long-curl','heart-blush','star-sparkles','rainbow-sticker','flower-sticker']
     .forEach(id => toggleDressupPreview(id))`);
   assert.equal(app.context.spent, 0);
   assert.equal(app.context.EXTRA.dressup, undefined);
   const preview = app.run(`renderVirtualCharacter({
     ...getDressupState(), equipped:{...getDressupState().equipped,...dressupPreview}
   })`);
-  for (const slot of ['hairclip','necklace','earrings','glasses','shoes','bag','wand','back','crown','dress']){
+  for (const slot of ['hairclip','necklace','earrings','glasses','shoes','bag','wand','back','crown','dress',
+    'hairstyle','cheekSticker','eyeSticker','templeSticker','foreheadSticker']){
     assert.match(preview, new RegExp('class="virtual-layer '+slot+'"'));
   }
   assert.deepEqual(Array.from(app.context.EXTRA.dressup.owned), []);
