@@ -154,12 +154,16 @@
     <div class="stat-box"><div class="num" id="repAnswered">0</div><div class="lbl">做题总数</div></div>
     <div class="stat-box"><div class="num" id="repRate">—</div><div class="lbl">总正确率</div></div>
   </div>
+  <div class="record-database-actions">
+    <button type="button" class="les-btn primary" id="saveRecordBtn" onclick="saveCurrentRecordToDatabase()">💾 保存当前记录到数据库</button>
+    <span id="saveRecordStatus" role="status" aria-live="polite">记录保存在本机浏览器，不会上传服务器。</span>
+  </div>
   <div class="card" style="text-align:left;padding:16px;margin-bottom:14px;">
     <div style="font-size:14px;color:#7a6a50;" id="repWeak"></div>
   </div>
   <div id="reportBody"></div>
   <p style="font-size:12px;color:#a09070;margin-top:14px;">
-    数据保存在本机浏览器里，换设备或清除浏览器数据会丢失。正确率低于 70% 的关卡会标红提示多练。
+    可点击上方按钮将当前账号记录快照保存到本机 IndexedDB；数据不会上传服务器，换设备或清除浏览器数据会丢失。正确率低于 70% 的关卡会标红提示多练。
   </p>
 </section>
 

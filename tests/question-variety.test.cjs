@@ -4,25 +4,57 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(require('node:path').join(__dirname, '../app.js'), 'utf8');
 
-function setup(questionGenerator){
+function makeClassList(){
+  const classes = new Set();
+  return {
+    add(name){ classes.add(name); },
+    remove(name){ classes.delete(name); },
+    contains(name){ return classes.has(name); }
+  };
+}
+
+function setup(questionGenerator, interactive = false){
   const start = source.indexOf('const recentQuestions = new Map();');
   const end = source.indexOf('\nfunction showFeedback(', start);
   assert.ok(start >= 0 && end > start);
-  const box = {innerHTML:'', querySelectorAll:() => [], querySelector:() => null};
+  const box = interactive ? {
+    _innerHTML:'',
+    options:[],
+    set innerHTML(value){
+      this._innerHTML = value;
+      this.options = Array.from(value.matchAll(/<button class="opt" data-i="(\d+)"/g), match => ({
+        dataset:{i:match[1]}, classList:makeClassList(), disabled:false, onclick:null
+      }));
+    },
+    get innerHTML(){ return this._innerHTML; },
+    querySelectorAll(selector){ return selector === '.opt' ? this.options : []; },
+    querySelector(){ return null; },
+    appendChild(){}
+  } : {innerHTML:'', querySelectorAll:() => [], querySelector:() => null};
+  const gameCard = {classList:makeClassList(), offsetWidth:0};
+  const feedback = [];
+  let lostStars = 0;
   let generation = 0;
   const context = vm.createContext({
     CUR:{subject:'math',game:'clock'}, P:{id:'one'}, nextTimer:null, currentQ:null, reviewSession:null,
+    stats:{clock:{a:0,c:0}},
     reviewGame:() => ({gen:questionGenerator || (() => {
       const number = Math.floor(generation++ / 2);
       return {prompt:`题目 ${number}`, display:'', options:[{label:'正确',ok:true}]};
     })}),
     applyQuestionDifficulty:q => q, escapeText:String,
     questionKey:(subject,game,q) => JSON.stringify([subject,game,q.prompt,q.display]),
-    $:selector => selector === '#q-box' ? box : null,
-    clearTimeout(){}, setTimeout(){},
+    $:selector => selector === '#q-box' ? box : (selector === '#gameCard' ? gameCard : null),
+    track:() => ({}), difficultyChangeMessage:() => null, recordReviewMistake(){}, recordWrong(){},
+    loseStar:() => { lostStars++; return true; }, showFeedback:(ok,note) => feedback.push({ok,note}),
+    addStar(){}, dailyEvent(){},
+    document:{createElement:() => ({
+      className:'', textContent:'', disabled:false, setAttribute(){}, append(){}, appendChild(){}
+    })},
+    clearTimeout(){}, setTimeout(){ return 1; },
   });
   vm.runInContext(source.slice(start,end), context);
-  return {box, context};
+  return {box, context, feedback, gameCard, lostStars:() => lostStars};
 }
 
 test('clock questions do not show arithmetic tools', () => {
@@ -55,6 +87,29 @@ test('consecutive generated questions avoid short-term repeats', () => {
   assert.notEqual(context.currentQ.prompt, first);
 });
 
+test('wrong answers cost one star and a new question clears the prior selection', () => {
+  const questions = [
+    {prompt:'题目一', display:'', hintSteps:['再看一看'], options:[{label:'错误',ok:false},{label:'正确',ok:true}]},
+    {prompt:'题目二', display:'', options:[{label:'正确',ok:true},{label:'错误',ok:false}]}
+  ];
+  let generation = 0;
+  const {box, context, feedback, gameCard, lostStars} = setup(() => questions[Math.min(generation++, 1)], true);
+  vm.runInContext('renderQuestion()', context);
+  const previousOptions = box.options;
+  previousOptions[0].onclick();
+  assert.equal(lostStars(), 1);
+  assert.equal(gameCard.classList.contains('shake'), true);
+  assert.equal(previousOptions[0].classList.contains('wrong'), true);
+  assert.match(feedback.at(-1).note, /扣除 1 颗星星/);
+  previousOptions[1].onclick();
+  assert.ok(previousOptions.every(option => option.disabled));
+
+  vm.runInContext('renderQuestion()', context);
+  assert.equal(context.currentQ.prompt, '题目二');
+  assert.ok(box.options.every(option => !option.disabled
+    && !option.classList.contains('wrong') && !option.classList.contains('correct')));
+});
+
 test('small pools cycle through older questions and history is isolated by profile', () => {
   const {context} = setup();
   const result = JSON.parse(vm.runInContext(`JSON.stringify((() => {
@@ -78,18 +133,15 @@ test('replaying a saved question does not change recent practice history', () =>
   assert.equal(vm.runInContext('JSON.stringify([...recentQuestions])', context), before);
 });
 
-test('arithmetic helpers are available only for appropriate math tasks', () => {
+test('arithmetic helpers are hidden from life math tasks and unrelated games', () => {
   const {context} = setup();
-  const tools = (subject, game, prompt = '') =>
-    JSON.parse(vm.runInContext(`JSON.stringify(questionMathTools(${JSON.stringify(subject)},${JSON.stringify(game)},{prompt:${JSON.stringify(prompt)}}))`, context));
+  const tools = (subject, game) =>
+    JSON.parse(vm.runInContext(`JSON.stringify(questionMathTools(${JSON.stringify(subject)},${JSON.stringify(game)}))`, context));
   assert.deepEqual(tools('math','add10'), ['count','line']);
   assert.deepEqual(tools('math','compare'), ['count','line']);
   assert.deepEqual(tools('math','pattern'), []);
   assert.deepEqual(tools('math','clock'), []);
-  assert.deepEqual(tools('math','life-tools','钟面上是几点半？'), []);
-  assert.deepEqual(tools('math','life-tools','平均分给两个朋友'), ['count']);
-  assert.deepEqual(tools('math','life-tools','篮子里有3个苹果，又放进2个，现在一共多少？'), ['count','line']);
-  assert.deepEqual(tools('math','life-tools','桌上有8块饼干，吃掉3块，还剩多少？'), ['count','line']);
+  assert.deepEqual(tools('math','life-tools'), []);
   assert.deepEqual(tools('chinese','sent'), []);
 });
 
@@ -101,6 +153,11 @@ test('expanded fixed question banks have valid, distinct answers and sufficient 
   const end = source.indexOf('\nconst SUBJECT_META = [', start);
   assert.ok(start >= 0 && end > start);
   vm.runInContext(source.slice(start,end), context);
+  const difficultyStart = source.indexOf('function applyQuestionDifficulty(question, gid){');
+  const difficultyEnd = source.indexOf('\nfunction difficultyChangeMessage(', difficultyStart);
+  assert.ok(difficultyStart >= 0 && difficultyEnd > difficultyStart);
+  vm.runInContext(source.slice(difficultyStart,difficultyEnd), context);
+  context.currentDifficultyLevel = () => 1;
   const sizes = JSON.parse(vm.runInContext(`JSON.stringify({
     sentences:SENT_BANK.length, measure:MEASURE_BANK.length, antonyms:ANTONYM_BANK.length,
     pattern:PATTERN_BANK.length, lifeMath:LIFE_MATH_TASKS.length, clock:CLOCK_QUESTION_BANK.length,
@@ -137,9 +194,28 @@ test('expanded fixed question banks have valid, distinct answers and sufficient 
   const clockTimes = JSON.parse(vm.runInContext('JSON.stringify(CLOCK_QUESTION_BANK)', context));
   assert.equal(new Set(clockTimes.map(time => time.answer)).size, 24);
   assert.ok(clockTimes.every(time => time.emoji && [0,30].includes(time.minute)));
+  const chineseGameIds = JSON.parse(vm.runInContext('JSON.stringify(GAMES.chinese.map(game => game.id))', context));
+  assert.ok(!chineseGameIds.includes('measure'));
+  assert.ok(!chineseGameIds.includes('tone'));
+  const compareQuestions = JSON.parse(vm.runInContext(`JSON.stringify(Array.from({length:200}, () =>
+    GAMES.math.find(game => game.id === 'compare').gen()))`, context));
+  for (const question of compareQuestions){
+    const numbers = Array.from(question.display.matchAll(/class="comparison-value">(\d+)/g),
+      match => Number(match[1]));
+    assert.equal(numbers.length, 2);
+    const [left, right] = numbers;
+    const expected = left > right ? '>' : (left < right ? '<' : '=');
+    assert.deepEqual(question.options.map(option => option.label).sort(), ['<','=','>']);
+    assert.deepEqual(question.options.filter(option => option.ok).map(option => option.label), [expected]);
+    assert.match(question.prompt, /符号/);
+  }
+  const baseCompareOptions = JSON.parse(vm.runInContext(`JSON.stringify(
+    applyQuestionDifficulty(GAMES.math.find(game => game.id === 'compare').gen(), 'compare')
+      .options.map(option => option.label))`, context));
+  assert.deepEqual(baseCompareOptions.sort(), ['<','=','>']);
   vm.runInContext(`for (const subject of Object.keys(GAMES)){
     for (const game of GAMES[subject]){
-      if (!game.gen || game.id === 'compare') continue;
+      if (!game.gen) continue;
       for (let i=0;i<100;i++){
         const q = game.gen();
         if (q.parentJudgment) continue;

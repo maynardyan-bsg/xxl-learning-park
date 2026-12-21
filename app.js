@@ -128,6 +128,112 @@ function saveDaily(){ try { localStorage.setItem(lsKey('daily'), JSON.stringify(
 function saveRedeems(){ try { localStorage.setItem(lsKey('redeems'), JSON.stringify(redeems)); } catch(e){} }
 function saveLevel(){ try { localStorage.setItem(lsKey('level'), String(levelSeen)); } catch(e){} }
 function saveExtra(){ try { localStorage.setItem(lsKey('extra'), JSON.stringify(EXTRA)); } catch(e){} }
+const PROFILE_RECORD_DB_NAME = 'xxl-learning-park';
+const PROFILE_RECORD_STORE_NAME = 'profile-records';
+function openProfileRecordDatabase(){
+  if (!window.indexedDB) return Promise.reject(new Error('当前浏览器不支持 IndexedDB'));
+  return new Promise((resolve, reject) => {
+    let request;
+    try {
+      request = window.indexedDB.open(PROFILE_RECORD_DB_NAME, 1);
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    let settled = false;
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(PROFILE_RECORD_STORE_NAME)){
+        db.createObjectStore(PROFILE_RECORD_STORE_NAME, {keyPath:'profileId'});
+      }
+    };
+    request.onsuccess = () => {
+      if (settled){ request.result.close(); return; }
+      settled = true;
+      resolve(request.result);
+    };
+    request.onerror = () => {
+      if (settled) return;
+      settled = true;
+      reject(request.error || new Error('无法打开本机数据库'));
+    };
+    request.onblocked = () => {
+      if (settled) return;
+      settled = true;
+      reject(new Error('本机数据库正被其他窗口占用，请关闭其他窗口后重试'));
+    };
+  });
+}
+function currentProfileRecordSnapshot(){
+  return JSON.parse(JSON.stringify({
+    profileId:P.id,
+    profileName:P.name,
+    savedAt:new Date().toISOString(),
+    startDate,
+    stars,
+    stats,
+    badges,
+    checkins,
+    spent,
+    starLog,
+    daily,
+    redeems,
+    levelSeen,
+    extra:EXTRA,
+    reviews:reviewEntries
+  }));
+}
+async function saveCurrentRecordToDatabase(){
+  const button = $('#saveRecordBtn');
+  const status = $('#saveRecordStatus');
+  if (!P){
+    const message = '请先选择学习账号，再保存学习记录。';
+    if (status) status.textContent = message;
+    toast(message);
+    return false;
+  }
+  if (button) button.disabled = true;
+  if (status) status.textContent = '正在保存到本机数据库……';
+  let db;
+  try {
+    const record = currentProfileRecordSnapshot();
+    db = await openProfileRecordDatabase();
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction(PROFILE_RECORD_STORE_NAME, 'readwrite');
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error || new Error('数据库写入失败'));
+      transaction.onabort = () => reject(transaction.error || new Error('数据库写入已中断'));
+      transaction.objectStore(PROFILE_RECORD_STORE_NAME).put(record);
+    });
+    const message = '已将'+record.profileName+'的当前记录保存到本机数据库';
+    if (status) status.textContent = message+'（'+new Date().toLocaleString('zh-CN')+'）';
+    toast('✅ '+message);
+    return true;
+  } catch (error) {
+    console.error('保存学习记录到本机数据库失败', error);
+    const message = '保存失败，请检查浏览器本地数据库权限后重试。';
+    if (status) status.textContent = message;
+    toast(message);
+    return false;
+  } finally {
+    if (db) db.close();
+    if (button) button.disabled = false;
+  }
+}
+async function deleteProfileRecordFromDatabase(profileId){
+  const db = await openProfileRecordDatabase();
+  try {
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction(PROFILE_RECORD_STORE_NAME, 'readwrite');
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error || new Error('数据库删除失败'));
+      transaction.onabort = () => reject(transaction.error || new Error('数据库删除已中断'));
+      transaction.objectStore(PROFILE_RECORD_STORE_NAME).delete(profileId);
+    });
+  } finally {
+    db.close();
+  }
+}
 function extraArr(k){ if (!Array.isArray(EXTRA[k])) EXTRA[k] = []; return EXTRA[k]; }
 function recordStudyDay(){
   const days = extraArr('studyDays');
@@ -342,6 +448,24 @@ function addStar(gid, srcEl){
   dailyEvent('star');
   checkBadges();
   checkLevelUp();
+}
+function loseStar(gid){
+  if (availableStars() <= 0) return false;
+  const source = [gid, ...Object.keys(stars).filter(key => key !== gid)]
+    .find(key => Number(stars[key]) > 0);
+  if (!source) return false;
+  stars[source] = Number(stars[source]) - 1;
+  if (!stars[source]) delete stars[source];
+  saveStars();
+  updateHUD();
+  const counters = [$('#starCount'), source === gid && CUR.game === gid ? $('#gameStarCount') : null].filter(Boolean);
+  counters.forEach(counter => {
+    counter.classList.remove('star-lost');
+    void counter.offsetWidth;
+    counter.classList.add('star-lost');
+    setTimeout(() => counter.classList.remove('star-lost'), 600);
+  });
+  return true;
 }
 /* 任务奖励加星：计入累计和周榜，但不重复触发每日任务 */
 function grantReward(n, srcEl, label){
@@ -1011,7 +1135,19 @@ function answerPinyinQuiz(answerIndex){
   }
   if (question.options[answerIndex] !== question.answer){
     sfx('wrong');
-    $('#pinyinQuizHint').textContent = question.hint;
+    const lesson = $('#pinyinCourseLesson');
+    const selected = lesson.querySelectorAll('[data-answer-index]')[answerIndex];
+    if (selected){
+      selected.classList.add('wrong');
+      selected.disabled = true;
+    }
+    const card = lesson.querySelector('.pinyin-lesson-card');
+    if (card){
+      card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+    }
+    const starLost = loseStar('pinyin');
+    $('#pinyinQuizHint').textContent = question.hint
+      + (starLost ? ' 答错了，扣除 1 颗星星。' : '');
     return;
   }
   sfx('correct');
@@ -1246,7 +1382,13 @@ function answerLesQuiz(v){
     setTimeout(() => startLesson(LES.type), 1400);
   } else {
     recordWrong('math', 'lesson-' + LES.type, LES.reviewQuestion, String(v));
-    showFeedback(false);
+    const selected = Array.from($('#lessonBtns').querySelectorAll('button'))
+      .find(button => Number(button.textContent) === v);
+    if (selected){
+      selected.disabled = true;
+      selected.classList.add('wrong');
+    }
+    showFeedback(false, loseStar('lesson') ? '答错了，扣除 1 颗星星' : undefined);
   }
 }
 
@@ -1596,6 +1738,7 @@ function applyQuestionDifficulty(question, gid){
   const correct = question.options.filter(option => option.ok === true);
   const wrong = question.options.filter(option => option.ok !== true);
   if (correct.length !== 1 || !wrong.length) return {...question, difficultyLevel:level};
+  if (gid === 'compare') return {...question, difficultyLevel:level};
   if (!question.keypad && question.options.length <= 2) return question;
 
   if (question.keypad){
@@ -1664,6 +1807,7 @@ function track(gid, ok, adjustDifficulty){
 }
 function resetAll(){
   if (!confirm('确定清空「' + P.name + '」的所有星星、练习和错题复习记录吗？')) return;
+  const profileId = P.id;
   stars = {}; stats = {}; badges = {}; checkins = [];
   spent = 0; starLog = {}; daily = null; redeems = []; levelSeen = 1; EXTRA = {};
   reviewEntries = []; reviewsAvailable = true;
@@ -1671,6 +1815,12 @@ function resetAll(){
   saveSpent(); saveStarLog(); saveDaily(); saveRedeems(); saveLevel(); saveExtra();
   startStudyTimer();
   const reviewsSaved = saveReviews();
+  if (window.indexedDB){
+    deleteProfileRecordFromDatabase(profileId).catch(error => {
+      console.error('清除本机数据库中的学习记录失败', error);
+      toast('应用记录已清空，但本机数据库中的快照未能清除');
+    });
+  }
   updateHUD();
   const active = document.querySelector('.screen.active');
   if (active){
@@ -1680,6 +1830,8 @@ function resetAll(){
     if (id === 'scr-report') renderReport();
     if (id === 'scr-review') renderReviews();
   }
+  const recordSaveStatus = $('#saveRecordStatus');
+  if (recordSaveStatus) recordSaveStatus.textContent = '';
   if (reviewsSaved) toast('已清空');
 }
 let toastTimer = null;
@@ -2022,15 +2174,6 @@ const GAMES = {
         explanation:'读通整句话，再确认这个词放进去是否合适。',
         options:shuffle(t.o.map((w,i)=>({label:w, ok:i===t.a}))), optSpeech:x=>x.label };
     }},
-    {id:'measure', name:'量词配对', icon:'🐄', sub:'一头牛、一条鱼', gen(){
-      const t = MEASURE_BANK[Math.floor(Math.random()*MEASURE_BANK.length)];
-      const wrong = pick([...new Set(MEASURE_BANK.map(x => x.m))].filter(m => m !== t.m), 2);
-      return { prompt:'一（ ）'+t.n+'，选量词', speech:'一'+t.m+t.n+'，应该选哪个量词？',
-        display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:32px;font-weight:800;">一 <span style="color:#d0483e;border-bottom:4px dotted #d0483e;padding:0 14px;">？</span> '+t.n+'</div>',
-        hintSteps:['先看要数的东西是什么。','想想平时怎样说“一……”。'],
-        explanation:'“'+t.n+'”前面常用量词“'+t.m+'”。',
-        options:shuffle([{label:t.m, ok:true}, ...wrong.map(m=>({label:m, ok:false}))]), optSpeech:x=>x.label };
-    }},
     {id:'antonym', name:'反义词', icon:'🔄', sub:'大↔小 多↔少', gen(){
       const t = ANTONYM_BANK[Math.floor(Math.random()*ANTONYM_BANK.length)];
       const dir = Math.random() < .5;
@@ -2041,16 +2184,6 @@ const GAMES = {
         hintSteps:['先说说“'+ask+'”表示什么意思。','想一个意思相反的词。'],
         explanation:'“'+ask+'”和“'+ans+'”的意思相反。',
         options:shuffle([{label:ans, ok:true}, ...wrong.map(w=>({label:w, ok:false}))]), optSpeech:x=>x.label };
-    }},
-    {id:'tone', name:'四声调', icon:'🎵', sub:'一声ˉ 二声ˊ 三声ˇ 四声ˋ', gen(){
-      const t = TONE_BANK[Math.floor(Math.random()*TONE_BANK.length)];
-      const names = ['一声 ˉ','二声 ˊ','三声 ˇ','四声 ˋ'];
-      const opts = names.map((n,i) => ({label:n, ok:i+1===t.t}));
-      return { prompt:'听一听，是第几声？', autoSpeech:t.w, autoSpeechLang:'zh-CN',
-        display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:52px;font-weight:800;">'+t.w+'</div><div class="pinyin">'+t.py+'</div>',
-        hintSteps:['先听听音调是平、扬、拐弯还是下降。','一声平、二声扬、三声拐弯、四声降。'],
-        explanation:'“'+t.w+'”读作'+names[t.t-1]+'。',
-        options:shuffle(opts), optSpeech:x=>x.label };
     }},
     {id:'zhengti', name:'整体认读', icon:'🧩', sub:'zhi chi shi yi wu yu', gen(){
       const t = ZT_BANK[Math.floor(Math.random()*ZT_BANK.length)];
@@ -2172,12 +2305,15 @@ const GAMES = {
       let a = 1 + Math.floor(Math.random()*20), b;
       if (Math.random() < .25){ b = a; }
       else { do { b = 1 + Math.floor(Math.random()*20); } while (b === a); }
-      return { prompt:'哪个数大？', speech:a+'和'+b+'，哪个数大？',
-        display:'<div style="display:flex;justify-content:center;gap:24px;font-size:48px;font-weight:800;"><span style="color:#2e7dd1;">'+a+'</span><span style="color:#ccc;">vs</span><span style="color:#e8890c;">'+b+'</span></div>',
-        hintSteps:['先比较两个数的十位。','十位相同再比个位；两个数一样时选“一样大”。'],
-        explanation:a===b ? a+'和'+b+'一样大。' : '比较后，'+(a>b?a:b)+'更大。',
-        options:shuffle([{label:String(a), ok:a>b, name:'左边的数大'},{label:String(b), ok:b>a, name:'右边的数大'},{label:'一样大', ok:a===b, name:'一样大'}]),
-        optSpeech:x=>x.name };
+      const sign = a > b ? '>' : (a < b ? '<' : '=');
+      return { prompt:'在中间填上合适的符号', speech:a+'和'+b+'之间填什么符号？',
+        display:'<div class="comparison-equation"><span class="comparison-value">'+a+'</span>'
+          + '<span class="comparison-slot" aria-label="待填符号">?</span>'
+          + '<span class="comparison-value">'+b+'</span></div>',
+        hintSteps:['先比较两个数的十位。','十位相同再比个位；两个数一样时用“=”。'],
+        explanation:a+' '+sign+' '+b+'。',
+        options:shuffle(['>','<','='].map(label => ({label, ok:label===sign}))),
+        optSpeech:x=>x.label==='>' ? '大于' : (x.label==='<' ? '小于' : '等于') };
     }},
     {id:'pattern', name:'找规律', icon:'🧩', sub:'数字排队', gen(){
       const t = PATTERN_BANK[Math.floor(Math.random()*PATTERN_BANK.length)];
@@ -2823,13 +2959,9 @@ function nextFreshQuestion(game, subject, gameId){
   recentQuestions.set(historyKey, recent);
   return oldestCandidate;
 }
-function questionMathTools(subject, gameId, question){
+function questionMathTools(subject, gameId){
   if (subject !== 'math') return [];
   if (['add10','add20','sub20','word','compare','lesson-ten','lesson-po'].includes(gameId)) return ['count','line'];
-  if (gameId === 'life-tools'){
-    if (/平均分|谁的多/.test(question.prompt)) return ['count'];
-    if (/一共|还剩/.test(question.prompt)) return ['count','line'];
-  }
   return [];
 }
 function showCharacterWordExamples(character, onContinue){
@@ -2918,11 +3050,9 @@ function getQuestionHintSteps(question, gameId){
   }
   const hintsByGame = {
     sent:['先把句子完整读一遍。','找找句子里的动作或描述，想想哪个词最合适。'],
-    measure:['先看要数的东西是什么。','想想平时怎样说“一……”。'],
     antonym:['先说说这个词的意思。','想一个意思相反的词。'],
-    tone:['先听音调是平、扬、拐弯还是下降。','一声平、二声扬、三声拐弯、四声降。'],
     zhengti:['先完整听这个音节。','整体认读音节要连着读，不拆开。'],
-    compare:['先比较两个数的十位。','十位相同再比个位；两个数一样时选“一样大”。'],
+    compare:['先比较两个数的十位。','十位相同再比个位；两个数一样时用“=”。'],
     pattern:['比较前两个数的变化。','看看是不是按相同的步数变化。'],
     word:['先找出题目里“原来有多少”和“又得到/拿走多少”。','想想是把东西合起来，还是从原来数量里拿走。']
   };
@@ -2983,7 +3113,7 @@ function renderQuestion(savedQuestion){
   if (questionDisplay){
     html += '<div class="display">'+(reviewSession ? safeQuestionDisplay(questionDisplay) : questionDisplay)+'</div>';
   }
-  const tools = questionMathTools(CUR.subject, CUR.game, q);
+  const tools = questionMathTools(CUR.subject, CUR.game);
   if (tools.length){
     html += '<div class="math-tool-actions question-tools">'
       + (tools.includes('count') ? '<button type="button" data-math-tool="count">🍎 摆苹果试试</button>' : '')
@@ -3083,8 +3213,10 @@ function renderQuestion(savedQuestion){
       } else {
         recordReviewMistake();
         recordWrong(CUR.subject, CUR.game, q, [o.emoji, o.label || o.name].filter(Boolean).join(' '));
+        const starLost = loseStar(CUR.game);
         btn.classList.add('wrong'); btn.disabled = true;
-        showFeedback(false, difficultyNote);
+        const wrongNote = [difficultyNote, starLost ? '答错了，扣除 1 颗星星' : null].filter(Boolean).join(' · ');
+        showFeedback(false, wrongNote);
         showQuestionHints(box, q, CUR.game);
         const card = $('#gameCard');
         card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
@@ -3111,7 +3243,7 @@ const WEEKS = [
   ['拼音：声母+两拼', '11–20与数的分解', '字母 I–Q', '生物与非生物'],
   ['拼音：整体认读', '20以内加法（不进位）', '字母 R–Z', '种豆观察'],
   ['易混字复习', '凑十法', '颜色主题', '植物生长'],
-  ['量词与反义词', '20以内加法综合', '动物主题', '动物的家'],
+  ['读句子与反义词', '20以内加法综合', '动物主题', '动物的家'],
   ['短句阅读 ①', '20以内减法', '数字与身体', '动物保护色'],
   ['短句阅读 ②', '破十法', 'This is…', '天气与四季'],
   ['绘本共读 ①', '加减混合', 'I like…', '水的三态'],

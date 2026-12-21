@@ -1,5 +1,5 @@
 /* 简单离线缓存：缓存优先，后台更新 */
-const CACHE = 'xxl-v30';
+const CACHE = 'xxl-v31';
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'hanzi-bank.js', 'hanzi-curriculum.js', 'hanzi-words.js', 'hanzi-words-curated.js', 'hanzi-learning.js', 'pinyin-course.js', 'math-tools.js', 'manifest.json', 'icon-180.png', 'icon-512.png', 'avatar-shuyao.svg', 'avatar-shuyi.svg'];
 
 self.addEventListener('install', e => {
