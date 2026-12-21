@@ -142,6 +142,8 @@ test('renders a child-specific pace, weekly progress, and mastery-based focus', 
     getStudyPlanSettings:() => ({daysPerWeek:5,minutesPerDay:10}),
     ensureDaily(){}, studyDaysThisWeek:() => 3,
     getLearningRecommendations:() => recommendations,
+    appIconSvg:() => '<svg class="ui-icon"></svg>',
+    gameIconName:() => 'math',
     escapeText:value => String(value),
     todayStr:() => '2026-12-14'
   });

@@ -18,16 +18,16 @@
 <header>
   <div class="logo"><span class="mascot">🦊</span>小小学习乐园 <span class="badge">湖南一年级衔接</span></div>
   <div class="hud">
-    <button class="mute-btn" id="muteBtn" title="音效开关">🔊</button>
+    <button class="mute-btn" id="muteBtn" title="音效开关" aria-label="音效开关"></button>
     <button class="profile-chip" id="profileChip"><span class="avatar">🦊</span>舒窈</button>
-    <div class="stars">⭐ <span id="starCount">0</span></div>
+    <div class="stars"><svg class="ui-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="m24 5 5.7 11.6 12.8 1.9-9.2 9 2.2 12.7L24 34.2l-11.5 6 2.2-12.7-9.2-9 12.8-1.9z"/></svg><span id="starCount">0</span></div>
   </div>
 </header>
 
 <!-- ================= 账号选择 ================= -->
 <section class="screen" id="scr-profiles">
   <div class="profile-picker">
-    <h1>我是谁呀？🤔</h1>
+    <h1>选择学习账号</h1>
     <p>点自己的名字，开始今天的学习吧！</p>
     <div class="picker-grid" id="pickerGrid"></div>
   </div>
@@ -37,38 +37,60 @@
 <section class="screen" id="scr-home">
   <div class="hero">
     <h1>你好，<span id="helloName"></span>！</h1>
-    <p>今天也要开开心心地学习哦 ⭐</p>
+    <p>准备好开始今天的学习了吗？</p>
     <div class="chip-row" id="homeChips"></div>
   </div>
-  <div class="card level-card" id="levelCard"></div>
-  <div class="section-title">✅ 今日任务 <span style="font-weight:400;font-size:12px;color:#a09070;">每天刷新 · 完成 +2⭐</span></div>
+  <div id="continueLearningCard"></div>
+  <div class="section-title">今日任务 <span class="section-note">每天 3 项 · 完成可得星星</span></div>
   <div id="taskList"></div>
-  <div class="section-title">🎯 今日推荐</div>
-  <div class="rec-row" id="recRow"></div>
-  <div class="section-title">🏆 家庭排行榜 <span style="font-weight:400;font-size:12px;color:#a09070;">每周一重新计算</span></div>
-  <div class="board-tabs">
-    <button class="board-tab active" id="tabWeek" onclick="boardTab='week';renderBoard()">本周</button>
-    <button class="board-tab" id="tabLast" onclick="boardTab='last';renderBoard()">上周</button>
-  </div>
-  <div id="boardList"></div>
-  <div class="section-title">📚 选择学科</div>
+  <div class="section-title">选择学科</div>
   <div class="subject-grid" id="subjectGrid"></div>
-  <div class="quick-links">
-    <button class="quick-link" onclick="openReview()"><span class="q-icon">📒</span>错题与复习</button>
-    <button class="quick-link" onclick="renderPlan();showScreen('plan')"><span class="q-icon">📅</span>学习计划</button>
-    <button class="quick-link" onclick="renderReport();showScreen('report')"><span class="q-icon">📊</span>家长报告</button>
-    <button class="quick-link" onclick="openSpeak()"><span class="q-icon">🗣️</span>AI口语伙伴</button>
-    <button class="quick-link" onclick="renderBadges();showScreen('badges')"><span class="q-icon">🏅</span>我的勋章</button>
-    <button class="quick-link" onclick="calOffset=0;renderCalendar();showScreen('calendar')"><span class="q-icon">📅</span>打卡日历</button>
-    <button class="quick-link" onclick="renderShop();showScreen('shop')"><span class="q-icon">🛍️</span>积分商城</button>
-    <button class="quick-link" onclick="openHub()"><span class="q-icon">📚</span>内容乐园</button>
+</section>
+
+<!-- ================= 学习入口 ================= -->
+<section class="screen" id="scr-learn">
+  <div class="topbar"><span class="page-title">学习</span></div>
+  <p class="learn-intro">选择学科，开始一段小小的探索。</p>
+  <div class="subject-grid" id="learnSubjectGrid"></div>
+  <button class="hub-entry" type="button" onclick="openHub()">
+    <span class="hub-entry-icon" id="learnHubIcon"></span>
+    <span><b>更多学习内容</b><small>绘本、拼音课程和科学实验</small></span>
+    <span class="hub-entry-arrow">进入</span>
+  </button>
+</section>
+
+<!-- ================= 我的 ================= -->
+<section class="screen" id="scr-my">
+  <div class="topbar"><span class="page-title">我的</span></div>
+  <div id="myProfileCard"></div>
+  <div class="card level-card" id="levelCard"></div>
+  <div class="section-title">家庭总排名 <span class="section-note">按累计星星排序</span></div>
+  <div id="boardList"></div>
+  <div class="section-title">我的功能</div>
+  <div class="my-tools-grid" id="myToolsGrid"></div>
+</section>
+
+<!-- ================= 家长中心 ================= -->
+<section class="screen" id="scr-parent-center">
+  <div class="topbar">
+    <button class="back-btn" onclick="openMainTab('my')">返回我的</button>
+    <span class="page-title">家长中心</span>
   </div>
+  <p class="parent-center-intro">学习计划、学习报告和账号管理。</p>
+  <div class="parent-center-grid" id="parentCenterGrid"></div>
+  <div class="card parent-center-time">
+    <span id="parentTimeIcon"></span>
+    <div><b>每日使用时长</b><p id="parentDailyUsage"></p></div>
+  </div>
+  <p class="parent-center-reset">
+    家长操作：<button type="button" class="reset-link" onclick="resetAll()">清空当前账号记录</button>
+  </p>
 </section>
 
 <!-- ================= 学科页 ================= -->
 <section class="screen" id="scr-subject">
   <div class="topbar">
-    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
+    <button class="back-btn" onclick="leaveSubject()">返回</button>
     <span class="page-title" id="subjectTitle"></span>
   </div>
   <div class="game-grid" id="gameGrid"></div>
@@ -79,7 +101,7 @@
   <div class="game-hud">
     <button class="back-btn" id="gameBack">← 返回</button>
     <span class="game-title" id="gameTitle"></span>
-    <span class="game-stars">⭐ <span id="gameStarCount">0</span></span>
+    <span class="game-stars"><svg class="ui-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="m24 5 5.7 11.6 12.8 1.9-9.2 9 2.2 12.7L24 34.2l-11.5 6 2.2-12.7-9.2-9 12.8-1.9z"/></svg><span id="gameStarCount">0</span></span>
   </div>
   <div class="card" id="gameCard">
     <div id="q-box"></div>
@@ -89,8 +111,8 @@
 <!-- ================= 错题与复习 ================= -->
 <section class="screen" id="scr-review">
   <div class="topbar">
-    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
-    <span class="page-title">📒 错题与复习</span>
+    <button class="back-btn" onclick="openMainTab('home')">返回首页</button>
+    <span class="page-title">错题与复习</span>
   </div>
   <p class="review-note">自动收集学科关卡和数学小课堂的错题，以及还不认识的字。重做不会重复获得星星；是否掌握由家长判断。口语对话暂不收集。</p>
   <div id="reviewToday"></div>
@@ -106,8 +128,8 @@
 <!-- ================= 12周课表 ================= -->
 <section class="screen" id="scr-plan">
   <div class="topbar">
-    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
-    <span class="page-title">📅 我的学习计划</span>
+    <button class="back-btn" onclick="openParentCenter()">返回家长中心</button>
+    <span class="page-title">我的学习计划</span>
   </div>
   <div class="card plan-custom">
     <h2 id="planOwner">孩子的学习计划</h2>
@@ -125,7 +147,7 @@
     </div>
     <p class="plan-progress" id="planProgress"></p>
     <p class="plan-time-progress" id="planTimeProgress"></p>
-    <div class="plan-focus-heading">🎯 按掌握情况推荐</div>
+    <div class="plan-focus-heading">按掌握情况推荐</div>
     <div class="plan-focus-list" id="planFocus"></div>
     <p class="plan-hint">答对至少 1 题计为学习 1 天；计划按当前孩子账号分别保存。</p>
   </div>
@@ -136,7 +158,7 @@
     </p>
     <div class="tbl-wrap">
       <table class="tbl">
-        <tr><th>周次</th><th>📖 语文</th><th>🔢 数学</th><th>🔤 英语</th><th>🔬 科学</th></tr>
+        <tr><th>周次</th><th>语文</th><th>数学</th><th>英语</th><th>科学</th></tr>
         <tbody id="planBody"></tbody>
       </table>
     </div>
@@ -146,8 +168,8 @@
 <!-- ================= 家长报告 ================= -->
 <section class="screen" id="scr-report">
   <div class="topbar">
-    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
-    <span class="page-title">📊 家长报告</span>
+    <button class="back-btn" onclick="openParentCenter()">返回家长中心</button>
+    <span class="page-title">家长报告</span>
   </div>
   <div class="report-summary">
     <div class="stat-box"><div class="num" id="repStars">0</div><div class="lbl">累计星星</div></div>
@@ -155,14 +177,14 @@
     <div class="stat-box"><div class="num" id="repRate">—</div><div class="lbl">总正确率</div></div>
   </div>
   <div class="record-database-actions">
-    <button type="button" class="les-btn primary" id="saveRecordBtn" onclick="saveCurrentRecordToDatabase()">💾 保存当前记录到数据库</button>
+    <button type="button" class="les-btn primary" id="saveRecordBtn" onclick="saveCurrentRecordToDatabase()">保存当前记录到数据库</button>
     <span id="saveRecordStatus" role="status" aria-live="polite">记录保存在本机浏览器，不会上传服务器。</span>
   </div>
   <div class="card" style="text-align:left;padding:16px;margin-bottom:14px;">
     <div style="font-size:14px;color:#7a6a50;" id="repWeak"></div>
   </div>
   <div id="reportBody"></div>
-  <p style="font-size:12px;color:#a09070;margin-top:14px;">
+  <p style="font-size:14px;color:#746b63;margin-top:14px;">
     可点击上方按钮将当前账号记录快照保存到本机 IndexedDB；数据不会上传服务器，换设备或清除浏览器数据会丢失。正确率低于 70% 的关卡会标红提示多练。
   </p>
 </section>
@@ -170,8 +192,8 @@
 <!-- ================= AI 口语 ================= -->
 <section class="screen" id="scr-speak">
   <div class="topbar">
-    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
-    <span class="page-title">🗣️ AI 口语伙伴</span>
+    <button class="back-btn" onclick="openMainTab('my')">返回我的</button>
+    <span class="page-title">口语伙伴</span>
   </div>
 
   <div id="speakHome">
@@ -182,8 +204,8 @@
       </div>
     </div>
     <div class="scene-grid" id="sceneGrid"></div>
-    <p style="font-size:12px;color:#a09070;margin-top:14px;">
-      点 🎤 说话（需要允许麦克风），说错了也没关系，可以点提示卡跟着读。每个话题完成奖励 ⭐。
+    <p style="font-size:14px;color:#746b63;margin-top:14px;">
+      使用麦克风说话（需要允许访问麦克风），说错了也没关系，可以点提示卡跟着读。每个话题完成可获得星星。
     </p>
   </div>
 
@@ -196,7 +218,7 @@
       </div>
       <div class="speak-display" id="speakDisplay"></div>
       <div class="mic-area">
-        <button class="mic-btn" id="micBtn">🎤</button>
+        <button class="mic-btn" id="micBtn" type="button" aria-label="开始说话"></button>
         <div class="mic-status" id="micStatus"></div>
       </div>
       <div class="hint-cards" id="hintCards"></div>
@@ -208,8 +230,8 @@
 <!-- ================= 勋章墙 ================= -->
 <section class="screen" id="scr-badges">
   <div class="topbar">
-    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
-    <span class="page-title">🏅 我的勋章</span>
+    <button class="back-btn" onclick="openMainTab('my')">返回我的</button>
+    <span class="page-title">我的勋章</span>
   </div>
   <div class="card" style="text-align:left;padding:14px 18px;margin-bottom:14px;">
     <span id="badgeSummary" style="font-size:14px;color:#7a6a50;"></span>
@@ -220,8 +242,8 @@
 <!-- ================= 打卡日历 ================= -->
 <section class="screen" id="scr-calendar">
   <div class="topbar">
-    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
-    <span class="page-title">📅 打卡日历</span>
+    <button class="back-btn" onclick="openMainTab('my')">返回我的</button>
+    <span class="page-title">打卡日历</span>
   </div>
   <div class="card" style="padding:18px;">
     <div class="cal-head">
@@ -232,34 +254,50 @@
     <div class="cal-grid" id="calGrid"></div>
   </div>
   <p style="text-align:center;font-size:14px;color:#7a6a50;margin-top:12px;" id="calStreak"></p>
-  <p style="font-size:12px;color:#a09070;margin-top:6px;">
-    每天答对任意一题就算打卡 🌟 连续打卡 3 天、7 天有特别勋章！
+  <p style="font-size:14px;color:#746b63;margin-top:6px;">
+    每天答对任意一题即可打卡；连续打卡 3 天或 7 天可获得特别勋章。
   </p>
 </section>
 
-<!-- ================= 积分商城 ================= -->
+<!-- ================= 装扮橱窗与积分商城 ================= -->
 <section class="screen" id="scr-shop">
   <div class="topbar">
-    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
-    <span class="page-title">🛍️ 积分商城</span>
+    <button class="back-btn" onclick="openMainTab('my')">返回我的</button>
+    <span class="page-title">装扮橱窗</span>
   </div>
   <div class="shop-balance" id="shopBalance"></div>
+  <div class="dressup-section">
+    <div class="dressup-stage-card">
+      <div id="dressupCharacter"></div>
+      <div class="dressup-stage-info">
+        <h2 id="dressupOwner">我的更衣舞台</h2>
+        <p id="dressupEquipped"></p>
+        <button type="button" class="dressup-preview-clear" id="dressupPreviewReset" onclick="clearDressupPreview()" hidden>清空试穿</button>
+      </div>
+    </div>
+    <p class="dressup-help">点卡片马上试穿，试穿不扣星星；喜欢再兑换并穿上。</p>
+    <div class="dressup-category-tabs" id="dressupTabs" role="tablist" aria-label="装扮分类"></div>
+    <div class="dressup-grid" id="dressupGrid"></div>
+    <div class="dressup-action-bar" id="dressupActionBar"></div>
+  </div>
+  <div class="section-title">家庭奖励券</div>
+  <p class="section-note">用星星兑换家庭小奖励，兑换前需要家长确认。</p>
   <div class="shop-grid" id="shopGrid"></div>
-  <div class="section-title">🎁 我的兑换</div>
+  <div class="section-title">我的兑换</div>
   <div class="redeem-list" id="redeemList"></div>
-  <p style="font-size:12px;color:#a09070;margin-top:10px;">
-    兑换需要家长确认（做一道加法题）。兑换后星星仍然计入等级，只是"可用星星"减少。
+  <p style="font-size:14px;color:#746b63;margin-top:10px;">
+    角色装扮兑换后会立即穿上；家庭奖励券兑换仍需家长完成加法确认。已兑换星星仍计入总排名，只减少可用星星。
   </p>
 </section>
 
 <!-- ================= 内容乐园 ================= -->
 <section class="screen" id="scr-hub">
   <div class="topbar">
-    <button class="back-btn" onclick="renderHome();showScreen('home')">← 首页</button>
-    <span class="page-title">📚 内容乐园</span>
+    <button class="back-btn" onclick="openMainTab('my')">返回我的</button>
+    <span class="page-title">内容乐园</span>
   </div>
   <div class="hub-grid" id="hubGrid"></div>
-  <p style="font-size:12px;color:#a09070;margin-top:14px;">
+  <p style="font-size:14px;color:#746b63;margin-top:14px;">
     拼读、绘本、数学小课堂和科学实验都在这里；数学工具可以自由探索，不计答题和星星。
   </p>
 </section>
@@ -268,7 +306,7 @@
 <section class="screen" id="scr-hanzi-class">
   <div class="topbar">
     <button class="back-btn" onclick="openHub()">← 内容乐园</button>
-    <span class="page-title">🀄 汉字主题课</span>
+    <span class="page-title">汉字主题课</span>
   </div>
   <div id="hanziClassHome"></div>
   <div id="hanziClassLesson" style="display:none;"></div>
@@ -278,7 +316,7 @@
 <section class="screen" id="scr-pinyin-course">
   <div class="topbar">
     <button class="back-btn" onclick="openHub()">← 内容乐园</button>
-    <span class="page-title">🔠 拼音系统课</span>
+    <span class="page-title">拼音系统课</span>
   </div>
   <div id="pinyinCourseHome"></div>
   <div id="pinyinCourseLesson" style="display:none;"></div>
@@ -288,16 +326,16 @@
 <section class="screen" id="scr-math-tools">
   <div class="topbar">
     <button class="back-btn" id="mathToolsBack" onclick="closeMathTools()">← 内容乐园</button>
-    <span class="page-title">🧩 数学操作工具</span>
+    <span class="page-title">数学操作工具</span>
   </div>
   <p class="math-tools-intro">动手试一试！这些工具不计答题和星星，离开后操作不会保存。</p>
-  <button class="les-btn primary math-practice-entry" onclick="openGame('math','life-tools')">✏️ 开始生活小练习</button>
+  <button class="les-btn primary math-practice-entry" onclick="openGame('math','life-tools')">开始生活小练习</button>
   <div id="mathTools">
     <div class="math-tool-tabs" aria-label="选择数学工具">
-      <button type="button" data-tab="count">🍎 数一数</button>
-      <button type="button" data-tab="line">📏 数轴</button>
-      <button type="button" data-tab="clock">🕒 认识钟表</button>
-      <button type="button" data-tab="shapes">🔷 图形拼摆</button>
+      <button type="button" data-tab="count">数一数</button>
+      <button type="button" data-tab="line">数轴</button>
+      <button type="button" data-tab="clock">认识钟表</button>
+      <button type="button" data-tab="shapes">图形拼摆</button>
     </div>
     <div class="math-tool-panel" data-panel="count">
       <h2>摆一摆，算一算</h2>
@@ -379,7 +417,7 @@
 <section class="screen" id="scr-phonics">
   <div class="topbar">
     <button class="back-btn" onclick="openHub()">← 内容乐园</button>
-    <span class="page-title">🔤 自然拼读</span>
+    <span class="page-title">自然拼读</span>
   </div>
   <div class="ph-tabs">
     <button class="ph-tab active" data-ph="letters" onclick="setPhTab('letters')">26 个字母音</button>
@@ -393,7 +431,7 @@
 <section class="screen" id="scr-lesson">
   <div class="topbar">
     <button class="back-btn" onclick="openHub()">← 内容乐园</button>
-    <span class="page-title" id="lessonTitle">🧮 数学小课堂</span>
+    <span class="page-title" id="lessonTitle">数学小课堂</span>
   </div>
   <div id="lessonHome">
     <div class="hub-grid">
@@ -406,7 +444,7 @@
         <span class="h-sub">十几减 9 怎么算</span>
       </button>
     </div>
-    <p style="font-size:13px;color:#7a6a50;margin-top:14px;">
+    <p style="font-size:14px;color:#746b63;margin-top:14px;">
       一步步动画讲解，讲完还有小练习，答对奖励 ⭐。适合大班到一年级。
     </p>
   </div>
@@ -423,7 +461,7 @@
 <section class="screen" id="scr-books">
   <div class="topbar">
     <button class="back-btn" onclick="openHub()">← 内容乐园</button>
-    <span class="page-title">📖 绘本跟读</span>
+    <span class="page-title">绘本跟读</span>
   </div>
   <div id="bookShelf"></div>
   <div id="bookReader" style="display:none;"></div>
@@ -433,7 +471,7 @@
 <section class="screen" id="scr-lab">
   <div class="topbar">
     <button class="back-btn" onclick="openHub()">← 内容乐园</button>
-    <span class="page-title">🔬 科学实验</span>
+    <span class="page-title">科学实验</span>
   </div>
   <div id="labGrid"></div>
   <div id="labDetail" style="display:none;"></div>
@@ -486,6 +524,35 @@
   </section>
 </div>
 
+<div class="daily-limit-overlay" id="dailyLimitOverlay" hidden>
+  <section class="study-break-card daily-limit-card" role="dialog" aria-modal="true" aria-labelledby="dailyLimitTitle">
+    <div class="study-break-icon">⏰</div>
+    <h2 id="dailyLimitTitle">今天的学习时间到啦</h2>
+    <p>每日可使用 10 分钟。想继续学习，请家长完成确认；解锁后可使用到今天结束。</p>
+    <div class="daily-limit-question" id="dailyLimitQuestion"></div>
+    <input class="gate-input" id="dailyLimitInput" type="number" inputmode="numeric" placeholder="家长输入答案" aria-label="家长确认答案">
+    <p class="daily-limit-status" id="dailyLimitStatus" role="status" aria-live="polite"></p>
+    <div class="study-break-actions">
+      <button class="study-break-primary" id="dailyLimitConfirm" type="button">家长确认解锁</button>
+    </div>
+  </section>
+</div>
+
+<nav class="bottom-nav" id="bottomNav" aria-label="主导航" hidden>
+  <button type="button" data-main-tab="home" onclick="openMainTab('home')">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 22 24 8l17 14v18H29V28H19v12H7z"/></svg><span>首页</span>
+  </button>
+  <button type="button" data-main-tab="learn" onclick="openMainTab('learn')">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 11q9-4 18 2v27q-9-6-18-2zM42 11q-9-4-18 2v27q9-6 18-2z"/><path d="M11 18q5-2 9 1M37 18q-5-2-9 1"/></svg><span>学习</span>
+  </button>
+  <button type="button" data-main-tab="review" onclick="openMainTab('review')">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 8h23a4 4 0 0 1 4 4v27H15a5 5 0 0 1-5-5V12a4 4 0 0 1 2-4z"/><path d="M10 34a5 5 0 0 1 5-5h24M18 17h14M18 23h10"/></svg><span>复习</span>
+  </button>
+  <button type="button" data-main-tab="my" onclick="openMainTab('my')">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="16" r="8"/><path d="M9 41c1-8 7-13 15-13s14 5 15 13z"/></svg><span>我的</span>
+  </button>
+</nav>
+
 <div class="feedback" id="feedback"></div>
 <div class="toast" id="toast"></div>
 <div id="confetti"></div>
@@ -493,7 +560,7 @@
 <footer>
   <b>家长须知：</b>本应用为原创互动课件，仅借鉴"动画互动 + 闯关 + 即时反馈"的教学设计思路，未使用任何商业机构版权内容。
   汉字认读采用原创分级字库，参考人教版学习阶段和常用字频，不是教材完整字表；二年级字为家长可选的拓展内容。
-  建议每天使用 10–15 分钟。<span class="reset-link" onclick="resetAll()">清空当前账号记录</span>
+  每日使用限时 10 分钟，需要继续时请家长在家长中心解锁。
 </footer>
 
 <script src="hanzi-bank.js"></script>

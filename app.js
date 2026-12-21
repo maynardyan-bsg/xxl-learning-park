@@ -62,7 +62,7 @@ function sfx(name){
 function toggleMute(){
   muted = !muted;
   try { localStorage.setItem('xxl4-muted', muted ? '1' : '0'); } catch(e){}
-  $('#muteBtn').textContent = muted ? '🔇' : '🔊';
+  $('#muteBtn').innerHTML = appIconSvg(muted ? 'mute' : 'sound');
   if (!muted) sfx('click');
 }
 
@@ -78,24 +78,30 @@ let startDate = null;    // 该账号开始学习的时间
 let badges = {};         // {badgeId: 时间戳}
 let checkins = [];       // ['2026-12-09', ...]
 let spent = 0;           // 已兑换消耗的星星（不减少累计总数）
-let starLog = {};        // {'2026-12-10': 当天获得的星星数} 用于周榜
+let starLog = {};        // {'2026-12-10': 当天获得的星星数}
 let daily = null;        // {date, tasks:[{id,prog,done}], subs:[]}
 let redeems = [];        // 兑换记录
 let levelSeen = 1;       // 已庆祝过的等级
 let EXTRA = {};          // 当前孩子的内容乐园进度与学习计划
+let dressupPreview = {};
 let hanziLevel = 1;
 let reviewEntries = [];
 const STUDY_REMINDER_MS = 15 * 60 * 1000;
 const STUDY_BREAK_MS = 5 * 60 * 1000;
 const STUDY_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
+const STUDY_DAILY_LIMIT_MS = 10 * 60 * 1000;
 let studyClockState = null;
 let studyClockInterval = null;
 let studyClockEventsInstalled = false;
+let dailyLimitGateAnswer = null;
 
 function lsKey(suffix){ return 'xxl4-' + P.id + '-' + suffix; }
 function loadProfile(pid){
   if (P && studyClockState) persistStudyClock();
   P = PROFILES.find(p => p.id === pid) || PROFILES[0];
+  dressupPreview = {};
+  dressupSelectedId = null;
+  dressupCategory = 'head';
   try { stars = JSON.parse(localStorage.getItem(lsKey('stars')) || '{}') || {}; } catch(e){ stars = {}; }
   try { stats = JSON.parse(localStorage.getItem(lsKey('stats')) || '{}') || {}; } catch(e){ stats = {}; }
   try { badges = JSON.parse(localStorage.getItem(lsKey('badges')) || '{}') || {}; } catch(e){ badges = {}; }
@@ -248,7 +254,8 @@ function persistStudyClock(){
   if (!P || !studyClockState) return;
   EXTRA.studyClock = {
     date:studyClockState.date,
-    dailyActiveMs:Math.max(0, Math.floor(studyClockState.dailyActiveMs))
+    dailyActiveMs:Math.max(0, Math.floor(studyClockState.dailyActiveMs)),
+    dailyLimitUnlocked:studyClockState.dailyLimitUnlocked === true
   };
   saveExtra();
   studyClockState.lastSavedAt = Date.now();
@@ -259,14 +266,53 @@ function renderStudyClock(){
   const dailyMinutes = Math.floor(studyClockState.dailyActiveMs / 60000);
   const sessionNode = $('#studySessionMinutes');
   const dailyNode = $('#studyTodayMinutes');
+  const dailyLimitNode = $('#studyTodayLimitSuffix');
   const planNode = $('#planTimeProgress');
   if (sessionNode) sessionNode.textContent = sessionMinutes;
   if (dailyNode) dailyNode.textContent = dailyMinutes;
-  if (planNode) planNode.textContent = '本次学习 '+sessionMinutes+' 分钟 · 今日累计 '+dailyMinutes+' 分钟';
+  if (dailyLimitNode) dailyLimitNode.textContent = studyClockState.dailyLimitUnlocked
+    ? ' 分钟 · 家长已解锁' : '/'+Math.floor(STUDY_DAILY_LIMIT_MS/60000)+' 分钟';
+  if (planNode) planNode.textContent = '本次学习 '+sessionMinutes+' 分钟 · 今日累计 '+dailyMinutes
+    +'/'+Math.floor(STUDY_DAILY_LIMIT_MS/60000)+' 分钟'
+    +(studyClockState.dailyLimitUnlocked ? '（家长已解锁）' : '');
 }
 function hideStudyBreakOverlay(){
   const overlay = $('#studyBreakOverlay');
   if (overlay) overlay.hidden = true;
+}
+function hideDailyLimitOverlay(){
+  const overlay = $('#dailyLimitOverlay');
+  if (overlay) overlay.hidden = true;
+}
+function showDailyLimitOverlay(){
+  if (!studyClockState || studyClockState.dailyLimitUnlocked) return;
+  const overlay = $('#dailyLimitOverlay');
+  if (!overlay) return;
+  if (dailyLimitGateAnswer === null){
+    const a = 3 + Math.floor(Math.random()*6), b = 2 + Math.floor(Math.random()*7);
+    dailyLimitGateAnswer = a + b;
+    $('#dailyLimitQuestion').textContent = '家长确认：'+a+' + '+b+' = ?';
+    $('#dailyLimitInput').value = '';
+    $('#dailyLimitStatus').textContent = '';
+  }
+  overlay.hidden = false;
+}
+function unlockDailyUsageLimit(){
+  if (!studyClockState || dailyLimitGateAnswer === null) return false;
+  if (Number($('#dailyLimitInput').value) !== dailyLimitGateAnswer){
+    $('#dailyLimitStatus').textContent = '答案不对，请家长再试一次。';
+    sfx('wrong');
+    return false;
+  }
+  studyClockState.dailyLimitUnlocked = true;
+  studyClockState.lastActivityAt = Date.now();
+  dailyLimitGateAnswer = null;
+  hideDailyLimitOverlay();
+  persistStudyClock();
+  renderStudyClock();
+  sfx('unlock');
+  toast('家长已解锁，今天可以继续学习。');
+  return true;
 }
 function showStudyBreakReminder(){
   if (!studyClockState) return;
@@ -327,6 +373,12 @@ function advanceStudyClock(now){
     studyClockState.date = today;
     studyClockState.dailyActiveMs = 0;
     studyClockState.sessionMs = 0;
+    studyClockState.dailyLimitUnlocked = false;
+    studyClockState.reminderVisible = false;
+    studyClockState.restingUntil = 0;
+    dailyLimitGateAnswer = null;
+    hideStudyBreakOverlay();
+    hideDailyLimitOverlay();
   }
   const elapsed = Math.max(0, Math.min(now - studyClockState.lastTickAt, 2000));
   studyClockState.lastTickAt = now;
@@ -336,11 +388,27 @@ function advanceStudyClock(now){
     renderStudyClock();
     return;
   }
+  if (!studyClockState.dailyLimitUnlocked && studyClockState.dailyActiveMs >= STUDY_DAILY_LIMIT_MS){
+    studyClockState.dailyActiveMs = STUDY_DAILY_LIMIT_MS;
+    showDailyLimitOverlay();
+    persistStudyClock();
+    renderStudyClock();
+    return;
+  }
   const visible = document.visibilityState !== 'hidden';
   const recentlyActive = now - studyClockState.lastActivityAt <= STUDY_IDLE_TIMEOUT_MS;
   if (visible && recentlyActive && !studyClockState.reminderVisible){
-    studyClockState.sessionMs += elapsed;
-    studyClockState.dailyActiveMs += elapsed;
+    const activeElapsed = studyClockState.dailyLimitUnlocked
+      ? elapsed : Math.min(elapsed, STUDY_DAILY_LIMIT_MS - studyClockState.dailyActiveMs);
+    studyClockState.sessionMs += activeElapsed;
+    studyClockState.dailyActiveMs += activeElapsed;
+    if (!studyClockState.dailyLimitUnlocked && studyClockState.dailyActiveMs >= STUDY_DAILY_LIMIT_MS){
+      studyClockState.dailyActiveMs = STUDY_DAILY_LIMIT_MS;
+      persistStudyClock();
+      showDailyLimitOverlay();
+      renderStudyClock();
+      return;
+    }
     if (studyClockState.sessionMs >= STUDY_REMINDER_MS) showStudyBreakReminder();
   }
   if (now - studyClockState.lastSavedAt >= 30000) persistStudyClock();
@@ -351,14 +419,20 @@ function startStudyTimer(){
   if (studyClockInterval) clearInterval(studyClockInterval);
   const today = todayStr();
   const saved = EXTRA.studyClock && typeof EXTRA.studyClock === 'object' ? EXTRA.studyClock : {};
-  const dailyActiveMs = saved.date === today && Number.isFinite(saved.dailyActiveMs)
+  const dailyLimitUnlocked = saved.date === today && saved.dailyLimitUnlocked === true;
+  const savedDailyActiveMs = saved.date === today && Number.isFinite(saved.dailyActiveMs)
     ? Math.max(0, saved.dailyActiveMs) : 0;
+  const dailyActiveMs = dailyLimitUnlocked ? savedDailyActiveMs
+    : Math.min(savedDailyActiveMs, STUDY_DAILY_LIMIT_MS);
+  dailyLimitGateAnswer = null;
   const now = Date.now();
   studyClockState = {
     date:today, dailyActiveMs, sessionMs:0, lastActivityAt:now, lastTickAt:now,
-    lastSavedAt:now, restingUntil:0, reminderVisible:false
+    lastSavedAt:now, restingUntil:0, reminderVisible:false, dailyLimitUnlocked
   };
   hideStudyBreakOverlay();
+  hideDailyLimitOverlay();
+  if (dailyActiveMs >= STUDY_DAILY_LIMIT_MS && !dailyLimitUnlocked) showDailyLimitOverlay();
   if (!studyClockEventsInstalled){
     const noteActivity = () => {
       if (!studyClockState || studyClockState.restingUntil) return;
@@ -379,6 +453,10 @@ function startStudyTimer(){
     $('#studyBreakStart').onclick = startStudyBreak;
     $('#studyBreakLater').onclick = snoozeStudyBreak;
     $('#studyBreakContinue').onclick = continueStudyNow;
+    $('#dailyLimitConfirm').onclick = unlockDailyUsageLimit;
+    $('#dailyLimitInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') unlockDailyUsageLimit();
+    });
     studyClockEventsInstalled = true;
   }
   renderStudyClock();
@@ -406,6 +484,7 @@ function markCharacterKnown(character){
   }
 }
 function profileTotalStars(p){
+  if (P && P.id === p.id) return totalStars();
   try {
     const s = JSON.parse(localStorage.getItem('xxl4-' + p.id + '-stars') || '{}') || {};
     return Object.values(s).reduce((a,b)=>a+b, 0);
@@ -511,7 +590,7 @@ function markCheckin(){
   checkins.push(t);
   saveCheckins();
   sfx('checkin');
-  toast('📅 今日打卡成功！🔥 连续 ' + currentStreak() + ' 天');
+  toast('今日打卡成功！连续 ' + currentStreak() + ' 天');
 }
 function currentStreak(){
   const set = new Set(checkins);
@@ -538,10 +617,10 @@ function renderCalendar(){
     const ds = y + '-' + String(m+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
     const stamped = checkins.includes(ds);
     html += '<div class="cal-day'+(ds===today?' today':'')+'" title="'+(stamped?'已打卡':'')+'">'
-      + (stamped ? '<span class="stamp">🌟</span>' : d) + '</div>';
+      + (stamped ? '<span class="stamp">'+appIconSvg('star')+'</span>' : d) + '</div>';
   }
   $('#calGrid').innerHTML = html;
-  $('#calStreak').innerHTML = '🔥 连续打卡 <b>' + currentStreak() + '</b> 天 · 累计 <b>' + checkins.length + '</b> 天';
+  $('#calStreak').innerHTML = appIconSvg('calendar')+'连续打卡 <b>' + currentStreak() + '</b> 天 · 累计 <b>' + checkins.length + '</b> 天';
 }
 function calShift(n){ calOffset += n; renderCalendar(); }
 
@@ -674,21 +753,21 @@ function renderLevelCard(){
     + '<div class="lv-title">Lv.'+info.cur.lv+' <b>'+info.cur.title+'</b></div>'
     + '<div class="lv-bar"><i style="width:'+pct+'%"></i></div>'
     + '<div class="lv-sub">' + (info.next
-      ? '距离 Lv.'+info.next.lv+' '+info.next.title+' 还差 '+(info.next.need - progressStars)+' ⭐'
+      ? '距离 Lv.'+info.next.lv+' '+info.next.title+' 还差 '+(info.next.need - progressStars)+' 颗星'
         : '已是最高等级！') + '</div></div>'
-    + '<div class="lv-week">本周<b>'+weekly+'⭐</b></div>';
+    + '<div class="lv-week">本周<b>'+weekly+' 颗星</b></div>';
 }
 
 /* ================= 每日任务 ================= */
 const TASK_POOL = [
-  {id:'any5',   name:'答对 5 道题',        icon:'✅', target:5,  type:'any'},
-  {id:'math5',  name:'答对 5 道数学题',    icon:'🔢', target:5,  type:'subject', sid:'math'},
-  {id:'cn5',    name:'答对 5 道语文题',    icon:'📖', target:5,  type:'subject', sid:'chinese'},
-  {id:'en3',    name:'答对 3 道英语题',    icon:'🔤', target:3,  type:'subject', sid:'english'},
-  {id:'sci3',   name:'答对 3 道科学题',    icon:'🔬', target:3,  type:'subject', sid:'science'},
-  {id:'star10', name:'收集 10 颗星星',     icon:'⭐', target:10, type:'stars'},
-  {id:'speak3', name:'和 Foxy 答对 3 句',  icon:'🗣️', target:3,  type:'speak'},
-  {id:'two',    name:'学习 2 个不同学科',  icon:'📚', target:2,  type:'subjects'}
+  {id:'any5',   name:'答对 5 道题',        target:5,  type:'any'},
+  {id:'math5',  name:'答对 5 道数学题',    target:5,  type:'subject', sid:'math'},
+  {id:'cn5',    name:'答对 5 道语文题',    target:5,  type:'subject', sid:'chinese'},
+  {id:'en3',    name:'答对 3 道英语题',    target:3,  type:'subject', sid:'english'},
+  {id:'sci3',   name:'答对 3 道科学题',    target:3,  type:'subject', sid:'science'},
+  {id:'star10', name:'收集 10 颗星星',     target:10, type:'stars'},
+  {id:'speak3', name:'和 Foxy 答对 3 句',  target:3,  type:'speak'},
+  {id:'two',    name:'学习 2 个不同学科',  target:2,  type:'subjects'}
 ];
 function ensureDaily(){
   const t = todayStr();
@@ -735,6 +814,60 @@ function dailyEvent(kind, sid){
   saveDaily();
   renderTasks();
 }
+function appIconSvg(name){
+  const paths = {
+    home:'<path d="M6 22 24 7l18 15v18H28V28H20v12H6z"/>',
+    learn:'<path d="M6 11q9-4 18 2v26q-9-6-18-2zM42 11q-9-4-18 2v26q9-6 18-2z"/><path d="M11 18q5-2 9 1M37 18q-5-2-9 1"/>',
+    review:'<path d="M13 8h23a4 4 0 0 1 4 4v27H16a6 6 0 0 1-6-6V12a4 4 0 0 1 3-4z"/><path d="M18 18h15M18 25h15M18 32h9"/>',
+    my:'<circle cx="24" cy="15" r="8"/><path d="M9 41c1-8 7-13 15-13s14 5 15 13z"/>',
+    chinese:'<path d="M6 11q9-4 18 2v26q-9-6-18-2zM42 11q-9-4-18 2v26q9-6 18-2z"/><path d="M12 19h8M12 25h8M28 19h8M28 25h8"/>',
+    math:'<rect x="10" y="6" width="28" height="36" rx="5"/><path d="M16 13h16v7H16zM17 27h2M24 27h2M31 27h1M17 34h2M24 34h2M31 34h1"/>',
+    english:'<path d="M7 9h34v24H23l-9 8v-8H7z"/><path d="M16 25l5-12 5 12M18 21h7M29 19h7M29 24h7"/>',
+    science:'<path d="M18 7h12M21 7v12L11 37a3 3 0 0 0 3 4h20a3 3 0 0 0 3-4L27 19V7"/><path d="M16 31h16M19 26h10"/>',
+    check:'<circle cx="24" cy="24" r="18"/><path d="m15 24 6 6 13-14"/>',
+    star:'<path d="m24 5 5.7 11.6 12.8 1.9-9.2 9 2.2 12.7L24 34.2l-11.5 6 2.2-12.7-9.2-9 12.8-1.9z"/>',
+    calendar:'<rect x="7" y="10" width="34" height="31" rx="4"/><path d="M15 6v8M33 6v8M7 19h34M15 26h4M25 26h4M15 33h4M25 33h4"/>',
+    parent:'<circle cx="19" cy="16" r="7"/><path d="M6 40c1-7 6-11 13-11s12 4 13 11M32 13a6 6 0 0 1 0 12M35 30c4 1 6 4 7 9"/>',
+    plan:'<rect x="7" y="9" width="34" height="32" rx="4"/><path d="M15 6v8M33 6v8M7 18h34M15 28l5 5 11-11"/>',
+    report:'<path d="M8 40V24h8v16M20 40V14h8v26M32 40V7h8v33M5 41h38"/>',
+    badge:'<circle cx="24" cy="18" r="12"/><path d="m18 29-3 14 9-5 9 5-3-14M24 11l2.2 4.5 5 .7-3.6 3.5.8 5-4.4-2.4-4.4 2.4.8-5-3.6-3.5 5-.7z"/>',
+    wardrobe:'<path d="M8 15h32L24 7 8 15zM12 16v25M36 16v25M8 41h32M18 16v25M30 16v25"/>',
+    hub:'<path d="M8 12h26v29H8zM14 7h26v29M14 18h14M14 25h14M14 32h9"/>',
+    speak:'<path d="M7 10h34v24H23l-10 8v-8H7z"/><path d="M17 20v5M24 16v13M31 19v7"/>',
+    clock:'<circle cx="24" cy="24" r="18"/><path d="M24 13v12l8 5"/>',
+    shapes:'<path d="M8 10h13v13H8zM27 8h13v13H27zM25 27h15v13H25zM8 28h11v12H8z"/>',
+    opposites:'<path d="M8 17h30l-7-7M40 31H10l7 7"/>',
+    sound:'<path d="M8 19h8l10-8v26l-10-8H8z"/><path d="M31 18q8 6 0 12M35 13q13 11 0 22"/>',
+    mic:'<rect x="17" y="6" width="14" height="24" rx="7"/><path d="M10 23a14 14 0 0 0 28 0M24 37v6M17 43h14"/>',
+    mute:'<path d="M8 19h8l10-8v26l-10-8H8z"/><path d="m32 18 10 12m0-12L32 30"/>',
+    compare:'<path d="M7 15h34M7 33h34M18 9 8 15l10 6M30 27l10 6-10 6"/>',
+    pattern:'<circle cx="12" cy="33" r="4"/><circle cx="24" cy="24" r="4"/><circle cx="36" cy="15" r="4"/><path d="m15 30 6-4m6-4 6-4"/>',
+    number:'<path d="M14 9 9 39M30 9l-5 30M7 20h31M5 31h31"/>',
+    word:'<path d="M10 7h21l7 7v27H10zM31 7v8h7M16 22h16M16 29h16M16 36h10"/>',
+    weather:'<circle cx="18" cy="17" r="7"/><path d="M18 5v3M18 26v3M6 17h3M27 17h3M9 8l2 2M25 24l2 2M34 38H17a7 7 0 1 1 2-14 10 10 0 0 1 19 3 6 6 0 0 1-4 11z"/>',
+    sort:'<path d="M8 13h20M8 24h14M8 35h8M32 31l6-7 6 7M38 24v16"/>',
+    default:'<circle cx="24" cy="24" r="16"/><path d="M16 24h16M24 16v16"/>'
+  };
+  return '<svg class="ui-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">'
+    +'<g fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">'
+    +(paths[name] || paths.default)+'</g></svg>';
+}
+function taskIconName(task){
+  if (task.type === 'subject') return task.sid;
+  if (task.type === 'stars') return 'star';
+  if (task.type === 'speak') return 'speak';
+  if (task.type === 'subjects') return 'learn';
+  return 'check';
+}
+function gameIconName(gameId, subject){
+  const icons = {
+    'hanzi-shapes':'shapes', py:'chinese', sent:'word', antonym:'opposites', zhengti:'sound',
+    'life-tools':'math', word:'word', add10:'math', add20:'math', sub20:'math', compare:'compare',
+    pattern:'pattern', clock:'clock', letter:'english', listen:'sound', case:'english', number:'number',
+    speak:'speak', senses:'science', sort:'sort', weather:'weather', homes:'home'
+  };
+  return icons[gameId] || subject;
+}
 function renderTasks(){
   if (!$('#taskList')) return;
   ensureDaily();
@@ -742,16 +875,15 @@ function renderTasks(){
     const def = TASK_POOL.find(x => x.id === t.id);
     const pct = Math.min(100, Math.round(t.prog / def.target * 100));
     return '<div class="task-card'+(t.done ? ' done' : '')+'">'
-      + '<span class="t-icon">'+def.icon+'</span>'
+      + '<span class="t-icon">'+appIconSvg(taskIconName(def))+'</span>'
       + '<span class="t-main"><span class="t-name">'+def.name+'</span>'
       + '<span class="t-bar"><i style="width:'+pct+'%"></i></span>'
-      + '<span class="t-prog">'+Math.min(t.prog, def.target)+'/'+def.target+' · 奖励 +2⭐</span></span>'
-      + '<span class="t-check">'+(t.done ? '✅' : '⬜')+'</span></div>';
+      + '<span class="t-prog">'+Math.min(t.prog, def.target)+'/'+def.target+' · 奖励 +2 颗星</span></span>'
+      + '<span class="t-check">'+appIconSvg(t.done ? 'check' : 'default')+'</span></div>';
   }).join('');
 }
 
-/* ================= 赛季排行榜 ================= */
-let boardTab = 'week';
+/* ================= 家庭总排行榜 ================= */
 function weekStartStr(weeksAgo){
   const d = new Date();
   const day = (d.getDay() + 6) % 7; // 周一为一周开始
@@ -765,53 +897,438 @@ function scoreSince(pid, fromStr, toStr){
   return Object.keys(log).reduce((a, k) => (k >= fromStr && k < toStr) ? a + log[k] : a, 0);
 }
 function renderBoard(){
-  const from = weekStartStr(boardTab === 'week' ? 0 : 1);
-  const to = boardTab === 'week' ? '9999-12-31' : weekStartStr(0);
-  $('#tabWeek').classList.toggle('active', boardTab === 'week');
-  $('#tabLast').classList.toggle('active', boardTab === 'last');
-  const rows = PROFILES.map(p => ({ p, score: scoreSince(p.id, from, to) }))
+  const rows = PROFILES.map(p => ({p, score:profileTotalStars(p)}))
     .sort((a, b) => b.score - a.score);
   $('#boardList').innerHTML = rows.map((r, i) =>
     '<div class="board-row'+(r.p.id === P.id ? ' me' : '')+'">'
-    + '<span class="rank">'+(['🥇','🥈','🥉'][i] || (i+1))+'</span>'
+    + '<span class="rank rank-'+Math.min(i+1,3)+'">'+(i+1)+'</span>'
     + '<img class="b-avatar" src="'+r.p.img+'" alt="">'
-    + '<span class="b-name">'+r.p.name+(i===0 && r.score>0 ? ' 👑' : '')+'</span>'
-    + '<span class="b-score">'+r.score+' ⭐</span></div>'
+    + '<span class="b-name">'+r.p.name+'</span>'
+    + '<span class="b-score">'+r.score+' 颗星</span></div>'
   ).join('');
 }
 
 /* ================= 积分商城 ================= */
 const SHOP = [
-  {id:'tv20',    icon:'📺', name:'看 20 分钟动画片', desc:'当天有效，家长陪同', cost:20},
-  {id:'park',    icon:'🎠', name:'去一次游乐园',     desc:'周末由爸爸妈妈安排', cost:80},
-  {id:'snack10', icon:'🍬', name:'零食很忙 ¥10',    desc:'店内自由选购 10 元', cost:50},
-  {id:'snack20', icon:'🍭', name:'零食很忙 ¥20',    desc:'店内自由选购 20 元', cost:100},
-  {id:'pdd',     icon:'🎁', name:'拼多多小礼物',     desc:'15 元以内，自己挑', cost:60}
+  {id:'tv20',    name:'看 20 分钟动画片', desc:'当天有效，需要家长陪同观看。', cost:20},
+  {id:'park',    name:'去一次游乐园',     desc:'周末由爸爸妈妈安排时间。', cost:80},
+  {id:'snack10', name:'挑选小零食',       desc:'在店里自由挑选 10 元以内的小零食。', cost:50},
+  {id:'snack20', name:'零食小加餐',       desc:'在店里自由挑选 20 元以内的零食。', cost:100},
+  {id:'pdd',     name:'选一份小礼物',     desc:'15 元以内，自己挑一份喜欢的小礼物。', cost:60}
 ];
+const REWARD_THEMES = {
+  tv20:{bg:'#dff0f5', accent:'#6fa5d0'},
+  park:{bg:'#fff0d6', accent:'#e8a35c'},
+  snack10:{bg:'#fde6ef', accent:'#d97aa8'},
+  snack20:{bg:'#ffeadb', accent:'#e08a55'},
+  pdd:{bg:'#e6f2e8', accent:'#70ad82'}
+};
+function renderRewardTicket(id){
+  const t = REWARD_THEMES[id] || REWARD_THEMES.pdd;
+  let art = '';
+  if (id === 'tv20'){
+    art = '<rect x="19" y="28" width="42" height="28" rx="6" fill="#fff" stroke="#5b4650" stroke-width="3"/>'
+      + '<path d="M30 28 36 20M50 28 44 20" fill="none" stroke="#5b4650" stroke-width="3" stroke-linecap="round"/>'
+      + '<path d="M36 36 46 42 36 48Z" fill="'+t.accent+'" stroke="#5b4650" stroke-width="2.5" stroke-linejoin="round"/>';
+  } else if (id === 'park'){
+    art = '<circle cx="40" cy="36" r="13" fill="#fff" stroke="#5b4650" stroke-width="3"/>'
+      + '<path d="M40 23V49M27 36H53M31 27 49 45M49 27 31 45" fill="none" stroke="'+t.accent+'" stroke-width="2.5"/>'
+      + '<circle cx="40" cy="21" r="4" fill="'+t.accent+'" stroke="#5b4650" stroke-width="2.5"/>'
+      + '<circle cx="55" cy="36" r="4" fill="'+t.accent+'" stroke="#5b4650" stroke-width="2.5"/>'
+      + '<circle cx="25" cy="36" r="4" fill="'+t.accent+'" stroke="#5b4650" stroke-width="2.5"/>'
+      + '<path d="M40 49V60M28 62H52" fill="none" stroke="#5b4650" stroke-width="3" stroke-linecap="round"/>';
+  } else if (id === 'snack10'){
+    art = '<circle cx="40" cy="42" r="11" fill="#fff" stroke="#5b4650" stroke-width="3"/>'
+      + '<path d="M29 42 19 33V51ZM51 42 61 33V51Z" fill="'+t.accent+'" stroke="#5b4650" stroke-width="3" stroke-linejoin="round"/>'
+      + '<path d="M36 38Q40 36 44 40" fill="none" stroke="'+t.accent+'" stroke-width="2.5" stroke-linecap="round"/>';
+  } else if (id === 'snack20'){
+    art = '<circle cx="37" cy="34" r="12" fill="#fff" stroke="#5b4650" stroke-width="3"/>'
+      + '<path d="M31 32Q36 26 42 31Q38 36 33 34" fill="none" stroke="'+t.accent+'" stroke-width="2.5" stroke-linecap="round"/>'
+      + '<path d="M43 43 52 60" fill="none" stroke="#5b4650" stroke-width="4" stroke-linecap="round"/>';
+  } else {
+    art = '<rect x="22" y="37" width="36" height="23" rx="4" fill="#fff" stroke="#5b4650" stroke-width="3"/>'
+      + '<rect x="18" y="29" width="44" height="10" rx="4" fill="'+t.accent+'" stroke="#5b4650" stroke-width="3"/>'
+      + '<path d="M40 29V60M40 29Q30 21 28 27Q28 31 40 29ZM40 29Q50 21 52 27Q52 31 40 29Z" fill="none" stroke="#5b4650" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+  }
+  return '<svg class="reward-ticket-art" viewBox="0 0 104 84" aria-hidden="true">'
+    + '<path d="M14 8H90Q98 8 98 16V30A10 10 0 0 0 98 54V68Q98 76 90 76H14Q6 76 6 68V54A10 10 0 0 0 6 30V16Q6 8 14 8Z" fill="'+t.bg+'" stroke="#5b4650" stroke-width="3" stroke-linejoin="round"/>'
+    + '<path d="M72 16V68" fill="none" stroke="#5b4650" stroke-width="2.5" stroke-dasharray="4 5" stroke-linecap="round"/>'
+    + art
+    + '<circle cx="85" cy="42" r="4.5" fill="'+t.accent+'" stroke="#5b4650" stroke-width="2.5"/>'
+    + '</svg>';
+}
+const DRESSUP_THEMES = {
+  explorer:{name:'自然探险家'},
+  scientist:{name:'小小科学家'},
+  starry:{name:'星空梦想家'}
+};
+const DRESSUP_CATEGORIES = [
+  {id:'head', name:'头饰'},
+  {id:'outfit', name:'服装'},
+  {id:'face', name:'脸饰'},
+  {id:'hand', name:'手持'},
+  {id:'shoesbag', name:'鞋包'}
+];
+const DRESSUP_ITEMS = [
+  {id:'hairclip', slot:'hair', name:'星星发卡', desc:'一颗软软的星星别在发间', cost:50, category:'head', theme:'starry'},
+  {id:'necklace', slot:'neck', name:'月光项链', desc:'弯弯的月牙挂在胸前', cost:80, category:'face', theme:'starry'},
+  {id:'earrings', slot:'ears', name:'月牙耳坠', desc:'轻轻摇晃的小月牙', cost:60, category:'face', theme:'starry'},
+  {id:'glasses', slot:'face', name:'实验护目镜', desc:'圆圆镜片的科学护目镜', cost:70, category:'face', theme:'scientist'},
+  {id:'shoes', slot:'shoes', name:'科技鞋', desc:'厚底带蓝色光条的科技鞋', cost:100, category:'shoesbag', theme:'scientist'},
+  {id:'bag', slot:'bag', name:'探险小背包', desc:'方方正正的绿色小背包', cost:90, category:'shoesbag', theme:'explorer'},
+  {id:'wand', slot:'hand', name:'探险望远镜', desc:'长长的单筒望远镜，看看远方', cost:120, category:'hand', theme:'explorer'},
+  {id:'cape', slot:'back', name:'白色实验外套', desc:'像小小科学家一样的白大褂', cost:180, category:'outfit', theme:'scientist'},
+  {id:'crown', slot:'head', name:'探险渔夫帽', desc:'宽宽帽檐的卡其色渔夫帽', cost:150, category:'head', theme:'explorer'},
+  {id:'dress', slot:'dress', name:'探险背心套装', desc:'绿色背心搭配卡其短裤的整套探险服', cost:200, category:'outfit', theme:'explorer'}
+];
+const DRESSUP_THUMB_CROPS = {
+  hairclip:'102 22 118 118',
+  crown:'36 0 168 168',
+  glasses:'64 72 112 112',
+  earrings:'36 74 168 168',
+  necklace:'66 152 108 108',
+  dress:'48 166 144 144',
+  cape:'32 153 176 176',
+  wand:'153 140 112 112',
+  bag:'0 188 116 116',
+  shoes:'64 250 112 112'
+};
+let dressupSelectedId = null;
+let dressupCategory = 'head';
+function getDressupState(){
+  if (!EXTRA.dressup || typeof EXTRA.dressup !== 'object' || Array.isArray(EXTRA.dressup)){
+    EXTRA.dressup = {owned:[], equipped:{}};
+  }
+  if (!Array.isArray(EXTRA.dressup.owned)) EXTRA.dressup.owned = [];
+  if (!EXTRA.dressup.equipped || typeof EXTRA.dressup.equipped !== 'object'
+    || Array.isArray(EXTRA.dressup.equipped)) EXTRA.dressup.equipped = {};
+  return EXTRA.dressup;
+}
+function renderCharacterBody(outfit){
+  const outline = '#5b4650';
+  const eq = outfit && outfit.equipped ? outfit.equipped : {};
+  const cape = eq.back === 'cape'
+    ? '<g class="virtual-layer back">'
+      + '<path d="M72 192 Q120 178 168 192 L196 288 Q120 306 44 288 Z" fill="#f4f9fc" stroke="#4a627a" stroke-width="4" stroke-linejoin="round"/>'
+      + '<path d="M82 208 Q66 224 54 236" fill="none" stroke="#4a627a" stroke-width="28" stroke-linecap="round"/>'
+      + '<path d="M82 208 Q66 224 54 236" fill="none" stroke="#f4f9fc" stroke-width="20" stroke-linecap="round"/>'
+      + '<path d="M158 208 Q174 224 186 236" fill="none" stroke="#4a627a" stroke-width="28" stroke-linecap="round"/>'
+      + '<path d="M158 208 Q174 224 186 236" fill="none" stroke="#f4f9fc" stroke-width="20" stroke-linecap="round"/>'
+      + '<circle cx="48" cy="240" r="9" fill="#ffdfc0" stroke="#5b4650" stroke-width="4"/>'
+      + '<circle cx="192" cy="240" r="9" fill="#ffdfc0" stroke="#5b4650" stroke-width="4"/>'
+      + '<path d="M100 190 L120 216 L109 228 L92 198 Z" fill="#e3eff6" stroke="#4a627a" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<path d="M140 190 L120 216 L131 228 L148 198 Z" fill="#e3eff6" stroke="#4a627a" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<path d="M120 216 L120 296" stroke="#4a627a" stroke-width="3" stroke-linecap="round"/>'
+      + '<circle cx="120" cy="238" r="3.5" fill="#6fc3d9" stroke="#4a627a" stroke-width="2"/>'
+      + '<circle cx="120" cy="258" r="3.5" fill="#6fc3d9" stroke="#4a627a" stroke-width="2"/>'
+      + '<circle cx="120" cy="278" r="3.5" fill="#6fc3d9" stroke="#4a627a" stroke-width="2"/>'
+      + '<rect x="62" y="254" width="30" height="22" rx="5" fill="#e3eff6" stroke="#4a627a" stroke-width="3"/>'
+      + '<rect x="148" y="254" width="30" height="22" rx="5" fill="#e3eff6" stroke="#4a627a" stroke-width="3"/>'
+      + '<circle cx="90" cy="230" r="10" fill="#eaf3f7" stroke="#4a627a" stroke-width="3"/>'
+      + '<path d="M90 222 Q96 226 94 235 L86 235 Q84 226 90 222 Z" fill="#f2a65a" stroke="#4a627a" stroke-width="2" stroke-linejoin="round"/>'
+      + '<circle cx="90" cy="228" r="2" fill="#eaf3f7"/>'
+      + '</g>'
+    : '';
+  const dress = eq.dress === 'dress'
+    ? '<g class="virtual-layer dress">'
+      + '<path d="M82 196 Q120 184 158 196 L174 262 Q120 282 66 262 Z" fill="#f4e6c8" stroke="#5b4650" stroke-width="4" stroke-linejoin="round"/>'
+      + '<path d="M84 197 Q102 190 114 196 L119 252 Q96 260 72 250 Z" fill="#6fae7b" stroke="#5b4650" stroke-width="4" stroke-linejoin="round"/>'
+      + '<path d="M156 197 Q138 190 126 196 L121 252 Q144 260 168 250 Z" fill="#6fae7b" stroke="#5b4650" stroke-width="4" stroke-linejoin="round"/>'
+      + '<rect x="80" y="224" width="20" height="16" rx="4" fill="#8bc49a" stroke="#5b4650" stroke-width="3"/>'
+      + '<rect x="140" y="224" width="20" height="16" rx="4" fill="#8bc49a" stroke="#5b4650" stroke-width="3"/>'
+      + '<path d="M74 250 Q120 264 166 250" fill="none" stroke="#8a6547" stroke-width="8" stroke-linecap="round"/>'
+      + '<rect x="112" y="253" width="16" height="10" rx="3" fill="#ffe28a" stroke="#5b4650" stroke-width="2.5"/>'
+      + '<path d="M72 260 Q120 274 168 260 L168 282 Q150 288 130 284 L120 270 L110 284 Q90 288 72 282 Z" fill="#c9a76a" stroke="#5b4650" stroke-width="4" stroke-linejoin="round"/>'
+      + '<path d="M94 208 Q100 204 104 210 Q98 214 94 208 Z" fill="#ffe28a" stroke="#5b4650" stroke-width="2"/>'
+      + '</g>'
+    : '<path class="virtual-base-dress" d="M82 196 Q120 184 158 196 L188 258 Q120 280 52 258 Z" fill="#a9cdf6" stroke="#5c80ae" stroke-width="4" stroke-linejoin="round"/>'
+      + '<path d="M62 252 Q120 270 178 252" fill="none" stroke="#e7f3ff" stroke-width="6" stroke-linecap="round"/>';
+  const hairclip = eq.hair === 'hairclip'
+    ? '<g class="virtual-layer hairclip">'
+      + '<path d="M164 56 L168.7 67.5 L181.1 68.4 L171.6 76.5 L174.6 88.6 L164 82 L153.4 88.6 L156.4 76.5 L146.9 68.4 L159.3 67.5 Z" fill="#ffe28a" stroke="#6d5a9c" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<circle cx="160" cy="67" r="2.5" fill="#fff"/>'
+      + '</g>' : '';
+  const crown = eq.head === 'crown'
+    ? '<g class="virtual-layer crown">'
+      + '<path d="M74 76 Q72 30 120 26 Q168 30 166 76 Z" fill="#e6c98f" stroke="#5b4650" stroke-width="4" stroke-linejoin="round"/>'
+      + '<path d="M76 64 Q120 74 164 64 L166 78 Q120 88 74 78 Z" fill="#6fae7b" stroke="#5b4650" stroke-width="4" stroke-linejoin="round"/>'
+      + '<path d="M40 86 Q120 64 200 86 Q210 98 192 104 Q120 118 48 104 Q30 98 40 86 Z" fill="#d9b77a" stroke="#5b4650" stroke-width="4" stroke-linejoin="round"/>'
+      + '<circle cx="120" cy="69" r="5" fill="#ffe28a" stroke="#5b4650" stroke-width="2.5"/>'
+      + '</g>' : '';
+  const shoes = eq.shoes === 'shoes'
+    ? '<g class="virtual-layer shoes">'
+      + '<rect x="79" y="288" width="43" height="26" rx="12" fill="#e8f1f7" stroke="#4a627a" stroke-width="4"/>'
+      + '<rect x="118" y="288" width="43" height="26" rx="12" fill="#e8f1f7" stroke="#4a627a" stroke-width="4"/>'
+      + '<path d="M86 307 H116 M124 307 H154" fill="none" stroke="#6fc3d9" stroke-width="6" stroke-linecap="round"/>'
+      + '<path d="M91 297 H106 M133 297 H148" fill="none" stroke="#4a627a" stroke-width="3" stroke-linecap="round"/>'
+      + '</g>' : '';
+  const necklace = eq.neck === 'necklace'
+    ? '<g class="virtual-layer necklace">'
+      + '<path d="M102 190 Q120 206 138 190" fill="none" stroke="#6d5a9c" stroke-width="4" stroke-linecap="round"/>'
+      + '<path d="M121 200 C110 203 110 219 121 222 C116 216 116 206 121 200 Z" fill="#ffe28a" stroke="#6d5a9c" stroke-width="3" stroke-linejoin="round"/>'
+      + '<circle cx="127" cy="207" r="3" fill="#fff3bd" stroke="#6d5a9c" stroke-width="2"/>'
+      + '</g>' : '';
+  const earrings = eq.ears === 'earrings'
+    ? '<g class="virtual-layer earrings">'
+      + '<path d="M56 146 L58 150 M184 146 L186 150" fill="none" stroke="#6d5a9c" stroke-width="3" stroke-linecap="round"/>'
+      + '<path d="M58 150 C44 153 44 167 58 170 C53 164 53 156 58 150 Z" fill="#ffe28a" stroke="#6d5a9c" stroke-width="3" stroke-linejoin="round"/>'
+      + '<path d="M186 150 C172 153 172 167 186 170 C181 164 181 156 186 150 Z" fill="#ffe28a" stroke="#6d5a9c" stroke-width="3" stroke-linejoin="round"/>'
+      + '</g>' : '';
+  const glasses = eq.face === 'glasses'
+    ? '<g class="virtual-layer glasses">'
+      + '<path d="M80 124 L64 120 M160 124 L176 120" fill="none" stroke="#4a7f96" stroke-width="5" stroke-linecap="round"/>'
+      + '<circle cx="96" cy="128" r="17" fill="#eaf7fb" fill-opacity=".85" stroke="#4a7f96" stroke-width="5"/>'
+      + '<circle cx="144" cy="128" r="17" fill="#eaf7fb" fill-opacity=".85" stroke="#4a7f96" stroke-width="5"/>'
+      + '<path d="M113 126 Q120 120 127 126" fill="none" stroke="#4a7f96" stroke-width="5" stroke-linecap="round"/>'
+      + '<path d="M87 121 Q92 116 98 116 M135 121 Q140 116 146 116" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'
+      + '</g>' : '';
+  const bag = eq.bag === 'bag'
+    ? '<g class="virtual-layer bag">'
+      + '<path d="M60 248 Q70 222 84 202" fill="none" stroke="#5b4650" stroke-width="10" stroke-linecap="round"/>'
+      + '<path d="M60 248 Q70 222 84 202" fill="none" stroke="#8a6547" stroke-width="4" stroke-linecap="round"/>'
+      + '<rect x="16" y="244" width="50" height="48" rx="11" fill="#6fae7b" stroke="#5b4650" stroke-width="4"/>'
+      + '<path d="M16 258 Q41 246 66 258 L66 268 Q41 258 16 268 Z" fill="#8bc49a" stroke="#5b4650" stroke-width="3.5" stroke-linejoin="round"/>'
+      + '<rect x="26" y="270" width="30" height="16" rx="5" fill="#e6c98f" stroke="#5b4650" stroke-width="3"/>'
+      + '<circle cx="41" cy="263" r="3.5" fill="#ffe28a" stroke="#5b4650" stroke-width="2.5"/>'
+      + '</g>' : '';
+  const wand = eq.hand === 'wand'
+    ? '<g class="virtual-layer wand">'
+      + '<path d="M190 242 L224 154" fill="none" stroke="#5b4650" stroke-width="20" stroke-linecap="round"/>'
+      + '<path d="M190 242 L224 154" fill="none" stroke="#d9b77a" stroke-width="12" stroke-linecap="round"/>'
+      + '<path d="M190.1 223.2 L206.9 216.8" fill="none" stroke="#5b4650" stroke-width="21" stroke-linecap="round"/>'
+      + '<path d="M190.1 223.2 L206.9 216.8" fill="none" stroke="#6fae7b" stroke-width="13" stroke-linecap="round"/>'
+      + '<path d="M203.7 188 L220.5 181.6" fill="none" stroke="#5b4650" stroke-width="21" stroke-linecap="round"/>'
+      + '<path d="M203.7 188 L220.5 181.6" fill="none" stroke="#6fae7b" stroke-width="13" stroke-linecap="round"/>'
+      + '<circle cx="224" cy="154" r="11" fill="#eaf7fb" stroke="#5b4650" stroke-width="4"/>'
+      + '<circle cx="190" cy="242" r="7" fill="#8a6547" stroke="#5b4650" stroke-width="4"/>'
+      + '</g>' : '';
+  return '<ellipse cx="120" cy="316" rx="62" ry="10" fill="#f0e0c4"/>'
+    + '<path d="M82 208 Q64 224 48 240" fill="none" stroke="'+outline+'" stroke-width="26" stroke-linecap="round"/>'
+    + '<path d="M82 208 Q64 224 48 240" fill="none" stroke="#ffdfc0" stroke-width="18" stroke-linecap="round"/>'
+    + '<path d="M158 208 Q176 224 192 240" fill="none" stroke="'+outline+'" stroke-width="26" stroke-linecap="round"/>'
+    + '<path d="M158 208 Q176 224 192 240" fill="none" stroke="#ffdfc0" stroke-width="18" stroke-linecap="round"/>'
+    + '<path d="M104 252 L104 284" fill="none" stroke="'+outline+'" stroke-width="26" stroke-linecap="round"/>'
+    + '<path d="M104 252 L104 284" fill="none" stroke="#ffdfc0" stroke-width="18" stroke-linecap="round"/>'
+    + '<path d="M136 252 L136 284" fill="none" stroke="'+outline+'" stroke-width="26" stroke-linecap="round"/>'
+    + '<path d="M136 252 L136 284" fill="none" stroke="#ffdfc0" stroke-width="18" stroke-linecap="round"/>'
+    + '<rect x="108" y="176" width="24" height="22" rx="10" fill="#ffdfc0" stroke="'+outline+'" stroke-width="4"/>'
+    + dress
+    + '<ellipse cx="102" cy="301" rx="21" ry="11" fill="#f7b267" stroke="'+outline+'" stroke-width="4"/>'
+    + '<ellipse cx="138" cy="301" rx="21" ry="11" fill="#f7b267" stroke="'+outline+'" stroke-width="4"/>'
+    + cape
+    + '<path d="M48 118 Q44 54 120 42 Q196 54 192 118 Q192 154 174 174 L66 174 Q48 154 48 118 Z" fill="#6b4e5c" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+    + '<circle cx="56" cy="126" r="20" fill="#ffdfc0" stroke="'+outline+'" stroke-width="4"/>'
+    + '<circle cx="184" cy="126" r="20" fill="#ffdfc0" stroke="'+outline+'" stroke-width="4"/>'
+    + '<circle cx="120" cy="120" r="64" fill="#ffdfc0" stroke="'+outline+'" stroke-width="4"/>'
+    + '<path d="M62 112 Q58 62 120 50 Q182 62 178 112 Q166 96 152 100 Q144 82 128 96 Q116 80 100 98 Q82 94 62 112 Z" fill="#6b4e5c" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+    + '<circle cx="96" cy="128" r="8" fill="#3d3038"/><circle cx="144" cy="128" r="8" fill="#3d3038"/>'
+    + '<circle cx="98.5" cy="125" r="2.8" fill="#fff"/><circle cx="146.5" cy="125" r="2.8" fill="#fff"/>'
+    + '<circle cx="80" cy="148" r="9" fill="#ffb3b0" opacity=".7"/><circle cx="160" cy="148" r="9" fill="#ffb3b0" opacity=".7"/>'
+    + '<path d="M112 152 Q120 160 128 152" fill="none" stroke="#a35c50" stroke-width="4" stroke-linecap="round"/>'
+    + bag+necklace+earrings+glasses+hairclip+crown+wand+shoes;
+}
+function renderDressupItemIcon(item){
+  const crop = DRESSUP_THUMB_CROPS[item.id] || '0 0 240 340';
+  const previewOutfit = {equipped:{[item.slot]:item.id}};
+  return '<svg class="dressup-item-art" viewBox="'+crop+'" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'
+    + renderCharacterBody(previewOutfit) + '</svg>';
+}
+function renderVirtualCharacter(outfit){
+  const equipped = DRESSUP_ITEMS.filter(item => outfit.equipped[item.slot] === item.id);
+  const label = equipped.length
+    ? '虚拟角色，已穿戴：'+equipped.map(item => item.name).join('、')
+    : '虚拟角色，基础造型';
+  return '<div class="virtual-character-frame"><div class="virtual-character-motion"><svg class="virtual-character" viewBox="0 0 240 340" role="img" aria-label="'
+    + escapeText(label)+'" xmlns="http://www.w3.org/2000/svg">'
+    + renderCharacterBody(outfit) + '</svg></div></div>';
+}
 function availableStars(){ return Math.max(0, totalStars() - spent); }
 function renderShop(){
   $('#shopBalance').innerHTML =
-    '<div class="num">⭐ '+availableStars()+'</div>'
+    '<div class="num">'+appIconSvg('star')+' '+availableStars()+'</div>'
     + '<div class="lbl">可兑换星星</div>'
-    + '<div class="sub">累计获得 '+totalStars()+' ⭐ · 已兑换 '+spent+' ⭐（兑换不会降低等级）</div>';
+    + '<div class="sub">累计获得 '+totalStars()+' 颗星 · 已兑换 '+spent+' 颗星（兑换不会降低等级）</div>';
+  const outfit = getDressupState();
+  const previewedItems = DRESSUP_ITEMS.filter(item => dressupPreview[item.slot] === item.id);
+  const displayedOutfit = {
+    ...outfit,
+    equipped:{...outfit.equipped,...dressupPreview}
+  };
+  const equipped = DRESSUP_ITEMS.filter(item => outfit.equipped[item.slot] === item.id);
+  $('#dressupOwner').textContent = P.name+'的更衣舞台';
+  $('#dressupCharacter').innerHTML = renderVirtualCharacter(displayedOutfit);
+  const equippedNames = equipped
+    .filter(item => !dressupPreview[item.slot])
+    .map(item => item.name);
+  const previewNames = previewedItems
+    .filter(item => outfit.equipped[item.slot] !== item.id)
+    .map(item => item.name);
+  const summary = [];
+  if (equippedNames.length) summary.push('已穿戴：'+equippedNames.join('、'));
+  if (previewNames.length) summary.push('试穿中：'+previewNames.join('、'));
+  $('#dressupEquipped').textContent = summary.length
+    ? summary.join(' · ')
+    : '点下面的卡片就能马上试穿，试穿不扣星星。';
+  $('#dressupPreviewReset').hidden = !previewNames.length;
+
+  if (!DRESSUP_CATEGORIES.some(c => c.id === dressupCategory)) dressupCategory = DRESSUP_CATEGORIES[0].id;
+  if (dressupSelectedId && !DRESSUP_ITEMS.some(i => i.id === dressupSelectedId)) dressupSelectedId = null;
+  $('#dressupTabs').innerHTML = DRESSUP_CATEGORIES.map(c => {
+    const count = DRESSUP_ITEMS.filter(i => i.category === c.id).length;
+    const active = c.id === dressupCategory;
+    return '<button type="button" role="tab" aria-selected="'+active+'" class="dressup-tab'+(active ? ' active' : '')
+      + '" onclick="setDressupCategory(\''+c.id+'\')">'+c.name+'<span>'+count+'</span></button>';
+  }).join('');
+  const visibleItems = DRESSUP_ITEMS.filter(i => i.category === dressupCategory);
+  $('#dressupGrid').innerHTML = visibleItems.map(item => {
+    const owned = outfit.owned.includes(item.id);
+    const isEquipped = outfit.equipped[item.slot] === item.id;
+    const isPreviewed = dressupPreview[item.slot] === item.id && !isEquipped;
+    const isShown = displayedOutfit.equipped[item.slot] === item.id;
+    const isSelected = dressupSelectedId === item.id;
+    const theme = DRESSUP_THEMES[item.theme] || {name:''};
+    let badge = '';
+    if (isPreviewed) badge = '<span class="dressup-badge previewing">'+dressupBadgeIcon('previewing')+'试穿中</span>';
+    else if (isShown) badge = '<span class="dressup-badge equipped">'+dressupBadgeIcon('equipped')+'已穿戴</span>';
+    else if (owned) badge = '<span class="dressup-badge owned">'+dressupBadgeIcon('owned')+'已拥有</span>';
+    return '<button type="button" class="dressup-card'+(isShown ? ' equipped' : '')
+      + (isPreviewed ? ' previewing' : '')+(isSelected ? ' selected' : '')
+      + '" onclick="toggleDressupPreview(\''+item.id+'\')">'
+      + '<span class="dressup-thumb">'+badge+renderDressupItemIcon(item)+'</span>'
+      + '<span class="dressup-card-body">'
+      + '<b>'+escapeText(item.name)+'</b>'
+      + '<span class="dressup-theme theme-'+item.theme+'">'+escapeText(theme.name)+'</span>'
+      + '<small>'+escapeText(item.desc)+'</small>'
+      + '<span class="dressup-cost">'+appIconSvg('star')+item.cost+' 颗星'+(owned ? ' · 已拥有' : '')+'</span>'
+      + '</span></button>';
+  }).join('');
+  renderDressupActionBar(outfit);
+
   $('#shopGrid').innerHTML = SHOP.map(it => {
-    const can = availableStars() >= it.cost;
-    return '<button class="shop-card'+(can ? '' : ' disabled')+'" onclick="tryRedeem(\''+it.id+'\')">'
-      + '<span class="s-icon">'+it.icon+'</span>'
-      + '<span class="s-name">'+it.name+'</span>'
-      + '<span class="s-desc">'+it.desc+'</span>'
-      + '<span class="s-cost">'+it.cost+' ⭐</span></button>';
+    const shortfall = Math.max(0, it.cost - availableStars());
+    return '<button type="button" class="shop-card'+(shortfall ? ' is-short' : '')+'" onclick="tryRedeem(\''+it.id+'\')">'
+      + '<span class="reward-ticket">'+renderRewardTicket(it.id)+'</span>'
+      + '<span class="s-name">'+escapeText(it.name)+'</span>'
+      + '<span class="s-cost">'+it.cost+'⭐</span>'
+      + (shortfall ? '<span class="s-short">还差 '+shortfall+'⭐</span>' : '')
+      + '</button>';
   }).join('');
   $('#redeemList').innerHTML = redeems.length
-    ? redeems.map(r => '<div class="redeem-item"><span>'+r.name+'</span>'
+    ? redeems.map(r => '<div class="redeem-item"><span>'+escapeText(r.name)+'</span>'
         + '<span class="r-cost">'+r.cost+'⭐ · '+r.date+'</span></div>').join('')
     : '<div class="redeem-item"><span>还没有兑换记录，攒星星换奖励吧！</span></div>';
+}
+function dressupBadgeIcon(state){
+  if (state === 'previewing'){
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12Q12 3.5 21.5 12 12 20.5 2.5 12Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>';
+  }
+  if (state === 'owned'){
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M8 12.2 11 15l5-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor"/><path d="M7.5 12.3 10.7 15.3 16.5 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+function renderDressupActionBar(outfit){
+  const bar = $('#dressupActionBar');
+  if (!bar) return;
+  const selected = DRESSUP_ITEMS.find(i => i.id === dressupSelectedId) || null;
+  if (!selected){
+    bar.innerHTML = '<div class="dressup-action-info"><strong>先挑一件试试看</strong><small>点卡片就能立刻试穿，不扣星星</small></div>'
+      + '<button type="button" class="dressup-primary" disabled>选择装扮</button>';
+    return;
+  }
+  const owned = outfit.owned.includes(selected.id);
+  const isEquipped = outfit.equipped[selected.slot] === selected.id;
+  const isPreviewed = dressupPreview[selected.slot] === selected.id && !isEquipped;
+  const shortfall = Math.max(0, selected.cost - availableStars());
+  let hint = '', label = '', disabled = '';
+  if (isEquipped){
+    hint = '已经穿在身上啦'; label = '卸下';
+  } else if (owned){
+    hint = isPreviewed ? '已拥有 · 正在试穿' : '已拥有 · 点“穿上”马上换好'; label = '穿上';
+  } else if (shortfall > 0){
+    hint = '试穿中 · 还差 '+shortfall+' 颗星'; label = '还差 '+shortfall+'⭐'; disabled = ' disabled';
+  } else {
+    hint = '试穿中 · 不扣星星'; label = '兑换并穿上 · '+selected.cost+'⭐';
+  }
+  bar.innerHTML = '<div class="dressup-action-info"><strong>'+escapeText(selected.name)+'</strong><small>'+escapeText(hint)+'</small></div>'
+    + '<button type="button" class="dressup-primary'+(isEquipped ? ' ghost' : '')+'"'+disabled
+    + ' onclick="redeemDressup(\''+selected.id+'\')">'+label+'</button>';
+}
+function setDressupCategory(id){
+  if (!DRESSUP_CATEGORIES.some(c => c.id === id)) return;
+  dressupCategory = id;
+  if (dressupSelectedId){
+    const selected = DRESSUP_ITEMS.find(i => i.id === dressupSelectedId);
+    if (!selected || selected.category !== id) dressupSelectedId = null;
+  }
+  renderShop();
+}
+function toggleDressupPreview(id){
+  const item = DRESSUP_ITEMS.find(entry => entry.id === id);
+  if (!item) throw new Error('Unknown dress-up item: '+id);
+  const equipped = EXTRA && EXTRA.dressup && EXTRA.dressup.equipped ? EXTRA.dressup.equipped : {};
+  const isEquipped = equipped[item.slot] === item.id;
+  if (isEquipped){
+    dressupSelectedId = item.id;
+    if (dressupPreview[item.slot]) delete dressupPreview[item.slot];
+  } else if (dressupPreview[item.slot] === item.id){
+    delete dressupPreview[item.slot];
+    dressupSelectedId = null;
+  } else {
+    dressupPreview[item.slot] = item.id;
+    dressupSelectedId = item.id;
+  }
+  renderShop();
+}
+function clearDressupPreview(){
+  dressupPreview = {};
+  dressupSelectedId = null;
+  renderShop();
+}
+function redeemDressup(id){
+  const item = DRESSUP_ITEMS.find(entry => entry.id === id);
+  if (!item) throw new Error('Unknown dress-up item: '+id);
+  const outfit = getDressupState();
+  if (outfit.owned.includes(item.id)){
+    delete dressupPreview[item.slot];
+    if (outfit.equipped[item.slot] === item.id){
+      delete outfit.equipped[item.slot];
+      toast(item.name+'已卸下。');
+    } else {
+      outfit.equipped[item.slot] = item.id;
+      toast(item.name+'已穿上。');
+    }
+    dressupSelectedId = item.id;
+    saveExtra();
+    renderShop();
+    return true;
+  }
+  if (availableStars() < item.cost){
+    toast('星星还不够哦，还差 '+(item.cost-availableStars())+' 颗星，继续加油！');
+    sfx('wrong');
+    return false;
+  }
+  spent += item.cost;
+  saveSpent();
+  delete dressupPreview[item.slot];
+  outfit.owned.push(item.id);
+  outfit.equipped[item.slot] = item.id;
+  dressupSelectedId = item.id;
+  saveExtra();
+  redeems.unshift({name:item.name,cost:item.cost,date:todayStr(),type:'dressup'});
+  saveRedeems();
+  sfx('unlock');
+  burst(12);
+  toast('✨ '+item.name+' 已兑换并装扮到角色上！');
+  renderShop();
+  return true;
 }
 let pendingItem = null, gateAnswer = 0;
 function tryRedeem(id){
   const it = SHOP.find(x => x.id === id);
+  if (!it) return;
   if (availableStars() < it.cost){
-    toast('星星还不够哦，再去收集一下吧！');
+    toast('还差 '+(it.cost-availableStars())+' 颗星，继续加油！');
     sfx('wrong');
     return;
   }
@@ -820,7 +1337,8 @@ function tryRedeem(id){
   gateAnswer = a + b;
   $('#gateQ').textContent = '家长确认：' + a + ' + ' + b + ' = ?';
   $('#gateInput').value = '';
-  $('#shopItem').innerHTML = '<span class="s-icon">'+it.icon+'</span><h2>'+it.name+'</h2>'
+  $('#shopItem').innerHTML = '<span class="reward-ticket big">'+renderRewardTicket(it.id)+'</span><h2>'+escapeText(it.name)+'</h2>'
+    + '<p class="shop-detail-desc">'+escapeText(it.desc)+'</p>'
     + '<div class="s-cost">'+it.cost+' ⭐</div>'
     + '<div class="s-bal">当前可用 '+availableStars()+' ⭐，兑换后剩 '+(availableStars()-it.cost)+' ⭐</div>';
   $('#shopOverlay').classList.add('show');
@@ -848,16 +1366,16 @@ function closeShop(){ $('#shopOverlay').classList.remove('show'); }
 function openHub(){ renderHub(); showScreen('hub'); }
 function renderHub(){
   $('#hubGrid').innerHTML = [
-    {icon:'🔤', name:'自然拼读', sub:'字母音 → CVC → 小绘本', prog:'已学 '+extraArr('phonoLetters').length+'/26 个字母音', fn:"openPhonics()"},
-    {icon:'🀄', name:'拼音与识字', sub:'汉字认读 · 形近字 · 四声调', prog:'已认识 '+knownCharacterCount()+'/'+CHAR_BANK.length+' 个字', fn:"openSubject('chinese')"},
-    {icon:'🧮', name:'数学小课堂', sub:'凑十法 · 破十法动画', prog:'动画讲解 + 小练习', fn:"openLessonHome()"},
-    {icon:'🧩', name:'数学操作工具', sub:'计数 · 数轴 · 钟表 · 图形', prog:'动手探索，不计答题', fn:"openMathTools()"},
-    {icon:'📖', name:'绘本跟读', sub:'听一听 · 我来读', prog:'已读完 '+extraArr('books').length+' 本', fn:"openBooks()"},
-    {icon:'🔬', name:'科学实验', sub:'在家能做的小实验', prog:'已完成 '+extraArr('labs').length+'/6 个', fn:"openLab()"},
-    {icon:'🀄', name:'汉字主题课', sub:'分组认字 · 读音 · 组词', prog:'已学 '+extraArr('hanziLessonChars').length+' 个字', fn:"openHanziClass()"},
-    {icon:'🔠', name:'拼音系统课', sub:'声母 · 韵母 · 声调 · 拼读', prog:'已完成 '+extraArr('pinyinLessons').length+'/'+window.PINYIN_COURSE.length+' 课', fn:"openPinyinCourse()"}
+    {icon:'english', name:'自然拼读', sub:'字母音 → CVC → 小绘本', prog:'已学 '+extraArr('phonoLetters').length+'/26 个字母音', fn:"openPhonics()"},
+    {icon:'chinese', name:'拼音与识字', sub:'汉字认读 · 形近字 · 四声调', prog:'已认识 '+knownCharacterCount()+'/'+CHAR_BANK.length+' 个字', fn:"openSubject('chinese','my')"},
+    {icon:'math', name:'数学小课堂', sub:'凑十法 · 破十法动画', prog:'动画讲解 + 小练习', fn:"openLessonHome()"},
+    {icon:'shapes', name:'数学操作工具', sub:'计数 · 数轴 · 钟表 · 图形', prog:'动手探索，不计答题', fn:"openMathTools()"},
+    {icon:'learn', name:'绘本跟读', sub:'听一听 · 我来读', prog:'已读完 '+extraArr('books').length+' 本', fn:"openBooks()"},
+    {icon:'science', name:'科学实验', sub:'在家能做的小实验', prog:'已完成 '+extraArr('labs').length+'/6 个', fn:"openLab()"},
+    {icon:'chinese', name:'汉字主题课', sub:'分组认字 · 读音 · 组词', prog:'已学 '+extraArr('hanziLessonChars').length+' 个字', fn:"openHanziClass()"},
+    {icon:'sound', name:'拼音系统课', sub:'声母 · 韵母 · 声调 · 拼读', prog:'已完成 '+extraArr('pinyinLessons').length+'/'+window.PINYIN_COURSE.length+' 课', fn:"openPinyinCourse()"}
   ].map(c => '<button class="hub-card" onclick="'+c.fn+'">'
-    + '<span class="h-icon">'+c.icon+'</span>'
+    + '<span class="h-icon">'+appIconSvg(c.icon)+'</span>'
     + '<span class="h-name">'+c.name+'</span>'
     + '<span class="h-sub">'+c.sub+'</span>'
     + '<span class="h-prog">'+c.prog+'</span></button>').join('');
@@ -1810,6 +2328,8 @@ function resetAll(){
   const profileId = P.id;
   stars = {}; stats = {}; badges = {}; checkins = [];
   spent = 0; starLog = {}; daily = null; redeems = []; levelSeen = 1; EXTRA = {};
+  dressupPreview = {};
+  dressupSelectedId = null;
   reviewEntries = []; reviewsAvailable = true;
   saveStars(); saveStats(); saveBadges(); saveCheckins();
   saveSpent(); saveStarLog(); saveDaily(); saveRedeems(); saveLevel(); saveExtra();
@@ -1826,6 +2346,9 @@ function resetAll(){
   if (active){
     const id = active.id;
     if (id === 'scr-home') renderHome();
+    if (id === 'scr-learn') renderLearnHome();
+    if (id === 'scr-my') renderMyHome();
+    if (id === 'scr-parent-center') renderParentCenter();
     if (id === 'scr-subject') renderSubject(CUR.subject);
     if (id === 'scr-report') renderReport();
     if (id === 'scr-review') renderReviews();
@@ -1846,16 +2369,38 @@ function toast(msg){
 /* ================= 页面切换 ================= */
 const CUR = { subject:'chinese', game:'py' };
 let nextTimer = null;
+const GAME_ROUND_QUESTION_COUNT = 10;
+let gameRoundAnswered = 0;
+let questionFeedbackTimer = null;
 let reviewSession = null;
 let hanziClassState = null;
 let pinyinCourseState = null;
+let subjectReturnTab = 'home';
 
 function showScreen(name){
+  if (name !== 'shop'){
+    if (Object.keys(dressupPreview).length) dressupPreview = {};
+    dressupSelectedId = null;
+  }
   if (name !== 'books' && $('#scr-books').classList.contains('active')) stopRec(true);
   if (name !== 'game' && nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
   if (name !== 'game' && !(name === 'math-tools' && mathToolReturn === 'game')) reviewSession = null;
   $$('.screen').forEach(s => s.classList.remove('active'));
   $('#scr-' + name).classList.add('active');
+  const nav = $('#bottomNav');
+  if (nav){
+    const activeTab = ['home','learn','review','my'].includes(name) ? name : '';
+    nav.hidden = !activeTab;
+    nav.querySelectorAll('[data-main-tab]').forEach(button => {
+      if (button.dataset.mainTab === activeTab){
+        button.classList.add('active');
+        button.setAttribute('aria-current','page');
+      } else {
+        button.classList.remove('active');
+        button.removeAttribute('aria-current');
+      }
+    });
+  }
   window.scrollTo(0,0);
 }
 
@@ -2721,10 +3266,10 @@ function renderReviews(){
   }
   const due = dueReviewEntries(todayStr()).filter(entry => reviewGame(entry.subject, entry.game));
   const confirmCount = reviewEntries.filter(entry => !entry.mastered && entry.reviewStreak >= 3).length;
-  today.innerHTML = '<div class="card review-today"><b>📅 今天可以复习 '+due.length+' 项</b>'
+  today.innerHTML = '<div class="card review-today"><b>今天可以复习 '+due.length+' 项</b>'
     + '<p>每次最多 '+REVIEW_BATCH_SIZE+' 项，答对后隔 1、3、7 天再见；连续 3 次答对后请家长确认是否掌握。</p>'
     + (due.length ? '<ul>'+due.slice(0, REVIEW_BATCH_SIZE).map(entry => '<li>'+escapeText(questionPreview(entry.question))+'</li>').join('')+'</ul>' : '')
-    + (confirmCount ? '<p>🌱 '+confirmCount+' 项已连续答对 3 次，请家长在下方确认。</p>' : '')
+    + (confirmCount ? '<p>'+confirmCount+' 项已连续答对 3 次，请家长在下方确认。</p>' : '')
     + (due.length ? '<button class="review-action primary" id="startReviewBatch">开始今天的复习（最多 '+REVIEW_BATCH_SIZE+' 项）</button>' : '')
     + '</div>';
   const start = $('#startReviewBatch');
@@ -2738,8 +3283,11 @@ function renderReviews(){
     const game = reviewGame(e.subject, e.game);
     const date = new Date(e.lastWrongAt);
     const when = Number.isNaN(date.getTime()) ? e.lastWrongAt : date.toLocaleString('zh-CN');
+    const subjectLabel = subject
+      ? '<span class="review-subject-icon">'+appIconSvg(subject.id)+'</span>'+escapeText(subject.name)
+      : escapeText(e.subject);
     return '<article class="review-card" data-review-id="' + escapeText(e.id) + '">'
-      + '<h3>' + escapeText((subject ? subject.icon + ' ' + subject.name : e.subject) + ' · ' + (game ? game.name : e.game)) + '</h3>'
+      + '<h3>' + subjectLabel + ' · ' + escapeText(game ? game.name : e.game) + '</h3>'
       + '<div class="review-question">' + escapeText(questionPreview(e.question)) + '</div>'
       + '<div class="review-meta">上次回答：' + escapeText(e.wrongAnswer) + ' · 记录 ' + e.wrongCount + ' 次<br>最近一次：' + escapeText(when)
       + ' · 重做答对 ' + (Number.isFinite(e.reviewCount) ? e.reviewCount : 0) + ' 次</div>'
@@ -2800,7 +3348,7 @@ function reviewAction(id, action, batch){
   CUR.subject = entry.subject;
   CUR.game = entry.game;
   reviewSession = {entryId:entry.id, similar:action === 'similar', batch:!!batch, hadMistake:false};
-  $('#gameTitle').textContent = game.icon + ' ' + game.name + (reviewSession.similar ? ' · 类似题' : ' · 再练一次');
+  $('#gameTitle').textContent = game.name + (reviewSession.similar ? ' · 类似题' : ' · 再练一次');
   updateHUD();
   showScreen('game');
   renderQuestion(question);
@@ -2858,7 +3406,7 @@ function renderProfiles(){
     '<button class="picker-card" onclick="selectProfile(\''+p.id+'\')">'
     + '<span class="p-avatar"><img src="'+p.img+'" alt=""></span>'
     + '<span class="p-name">'+p.name+'</span>'
-    + '<span class="p-stars">⭐ 已收集 '+profileTotalStars(p)+' 颗星</span>'
+    + '<span class="p-stars">'+appIconSvg('star')+' 已收集 '+profileTotalStars(p)+' 颗星</span>'
     + '<span class="p-go">开始学习 →</span></button>'
   ).join('');
 }
@@ -2869,32 +3417,126 @@ function selectProfile(pid){
 }
 
 /* ================= 首页 ================= */
+function renderSubjectGrid(selector, returnTab){
+  const grid = $(selector);
+  if (!grid) return;
+  grid.innerHTML = SUBJECT_META.map(subject => {
+    const count = GAMES[subject.id].length;
+    const description = returnTab === 'home'
+      ? count+' 个关卡'
+      : subject.desc+' · '+count+' 个关卡';
+    return '<button type="button" class="subject-card '+subject.cls+'" onclick="openSubject(\''+subject.id+'\',\''+returnTab+'\')">'
+      + '<span class="subject-card-icon">'+appIconSvg(subject.id)+'</span>'
+      + '<span class="name">'+escapeText(subject.name)+'</span>'
+      + '<span class="meta">'+escapeText(description)+'</span>'
+      + '<span class="meta">星星 '+subjectStars(subject.id)+'</span></button>';
+  }).join('');
+}
+function continueProgressText(item){
+  if (item.type === 'review') return item.reason;
+  const score = stats[item.gid] || {};
+  const attempts = Number.isFinite(score.a) ? Math.max(0, Math.floor(score.a)) : 0;
+  const correct = Number.isFinite(score.c) ? Math.max(0, Math.min(attempts, Math.floor(score.c))) : 0;
+  return attempts
+    ? '已练 '+attempts+' 题 · 正确率 '+Math.round(correct / attempts * 100)+'%'
+    : '还没开始 · 从第一题开始';
+}
+function renderContinueLearningCard(){
+  const container = $('#continueLearningCard');
+  if (!container) return;
+  const recommendation = getLearningRecommendations(1)[0];
+  if (!recommendation){
+    container.innerHTML = '<button type="button" class="continue-learning-card" onclick="openMainTab(\'learn\')">'
+      + '<span class="continue-icon">'+appIconSvg('learn')+'</span>'
+      + '<span class="continue-copy"><small>准备好了吗？</small><b>开始今天的学习</b><span>选择一门学科，完成今天的小目标。</span></span>'
+      + '<span class="continue-action">开始学习 <b aria-hidden="true">→</b></span></button>';
+    return;
+  }
+  const isReview = recommendation.type === 'review';
+  const progress = continueProgressText(recommendation);
+  container.innerHTML = '<button type="button" class="continue-learning-card">'
+    + '<span class="continue-icon">'+appIconSvg(isReview ? 'review' : recommendation.sid)+'</span>'
+    + '<span class="continue-copy"><small>'+(isReview ? '今天的复习' : recommendation.subject+' · 继续练习')+'</small>'
+    + '<b>'+escapeText(recommendation.name)+'</b><span>'+escapeText(progress)+'</span></span>'
+    + '<span class="continue-action">'+(isReview ? '开始复习' : '继续学习')+' <b aria-hidden="true">→</b></span></button>';
+  container.querySelector('button').onclick = () => {
+    if (isReview) openReview();
+    else openGame(recommendation.sid, recommendation.gid);
+  };
+}
+function renderLearnHome(){
+  const hubIcon = $('#learnHubIcon');
+  if (hubIcon) hubIcon.innerHTML = appIconSvg('hub');
+  renderSubjectGrid('#learnSubjectGrid','learn');
+}
+function renderMyHome(){
+  $('#myProfileCard').innerHTML = '<div class="my-profile-card">'
+    + '<img src="'+escapeText(P.img)+'" alt="">'
+    + '<div class="my-profile-info"><b>'+escapeText(P.name)+'</b><span>累计获得 '+totalStars()+' 颗星 · 可用 '+availableStars()+' 颗</span></div>'
+    + '</div>';
+  renderLevelCard();
+  renderBoard();
+  const tools = [
+    {icon:'parent', title:'家长中心', description:'学习计划与数据报告', action:"openParentCenter()"},
+    {icon:'calendar', title:'打卡日历', description:'回顾每天的学习记录', action:"calOffset=0;renderCalendar();showScreen('calendar')"},
+    {icon:'badge', title:'我的勋章', description:'查看已获得的勋章', action:"renderBadges();showScreen('badges')"},
+    {icon:'wardrobe', title:'装扮橱窗', description:'试穿和兑换角色装扮', action:"renderShop();showScreen('shop')"},
+    {icon:'hub', title:'内容乐园', description:'拼音、绘本和科学活动', action:"openHub()"},
+    {icon:'speak', title:'口语伙伴', description:'和 Foxy 练习对话', action:"openSpeak()"}
+  ];
+  $('#myToolsGrid').innerHTML = tools.map(tool =>
+    '<button type="button" class="my-tool-card" onclick="'+tool.action+'">'
+      + '<span class="my-tool-icon">'+appIconSvg(tool.icon)+'</span>'
+      + '<span class="my-tool-copy"><b>'+escapeText(tool.title)+'</b><small>'+escapeText(tool.description)+'</small></span>'
+      + '<span class="my-tool-arrow" aria-hidden="true">›</span></button>'
+  ).join('');
+}
+function renderParentCenter(){
+  const minutes = studyClockState ? Math.floor(studyClockState.dailyActiveMs / 60000) : 0;
+  const unlocked = studyClockState && studyClockState.dailyLimitUnlocked;
+  $('#parentDailyUsage').textContent = '今日已使用 '+minutes+(unlocked ? ' 分钟 · 家长已解锁' : '/10 分钟');
+  $('#parentTimeIcon').innerHTML = appIconSvg('clock');
+  const tools = [
+    {icon:'plan', title:'学习计划', description:'每周目标与建议节奏', action:"renderPlan();showScreen('plan')"},
+    {icon:'report', title:'学习报告', description:'答题总数、正确率与薄弱关卡', action:"renderReport();showScreen('report')"}
+  ];
+  $('#parentCenterGrid').innerHTML = tools.map(tool =>
+    '<button type="button" class="parent-center-card" onclick="'+tool.action+'">'
+      + '<span class="parent-center-icon">'+appIconSvg(tool.icon)+'</span>'
+      + '<span><b>'+escapeText(tool.title)+'</b><small>'+escapeText(tool.description)+'</small></span>'
+      + '<span class="my-tool-arrow" aria-hidden="true">›</span></button>'
+  ).join('');
+}
+function openParentCenter(){
+  renderParentCenter();
+  showScreen('parent-center');
+}
+function openMainTab(tab){
+  if (tab === 'home'){
+    renderHome();
+    showScreen('home');
+  } else if (tab === 'learn'){
+    renderLearnHome();
+    showScreen('learn');
+  } else if (tab === 'review'){
+    openReview();
+  } else if (tab === 'my'){
+    renderMyHome();
+    showScreen('my');
+  } else {
+    throw new Error('Unknown main navigation tab: '+tab);
+  }
+}
+function leaveSubject(){
+  openMainTab(subjectReturnTab);
+}
 function renderHome(){
   $('#helloName').textContent = P.name;
-  $('#homeChips').innerHTML =
-    '<span class="mini-chip">🔥 连续打卡 <b>' + currentStreak() + '</b> 天</span>'
-    + '<span class="mini-chip">🏅 勋章 <b>' + BADGES.filter(b=>badges[b.id]).length + '</b>/' + BADGES.length + '</span>'
-    + '<span class="mini-chip">⏱️ 本次 <b id="studySessionMinutes">0</b> 分钟 · 今日 <b id="studyTodayMinutes">0</b> 分钟</span>';
-  renderLevelCard();
+  $('#homeChips').innerHTML = '<span class="mini-chip">'+appIconSvg('clock')
+    +'本次 <b id="studySessionMinutes">0</b> 分钟 · 今日 <b id="studyTodayMinutes">0</b><span id="studyTodayLimitSuffix">/10 分钟</span></span>';
+  renderContinueLearningCard();
   renderTasks();
-  renderBoard();
-  const recs = getLearningRecommendations(2);
-  $('#recRow').innerHTML = recs.map(r =>
-    '<button class="rec-card" onclick="'+(r.type === 'review' ? 'openReview()' : 'openGame(\''+r.sid+'\',\''+r.gid+'\')')+'">'
-    + '<span class="r-icon">'+r.icon+'</span>'
-    + '<span class="r-info"><span class="r-name">'+escapeText(r.name)+'</span>'
-    + '<span class="r-sub">'+(r.type === 'review' ? '错题复习' : escapeText(r.subject+' · '+r.sub))+'</span>'
-    + '<span class="r-reason">'+escapeText(r.reason)+'</span></span></button>'
-  ).join('');
-  $('#subjectGrid').innerHTML = SUBJECT_META.map(m => {
-    const n = GAMES[m.id].length;
-    return '<button class="subject-card '+m.cls+'" onclick="openSubject(\''+m.id+'\')">'
-      + '<span class="icon">'+m.icon+'</span>'
-      + '<span class="name">'+m.name+'</span>'
-      + '<span class="meta">'+m.desc+' · '+n+' 个关卡</span>'
-      + '<span class="meta">⭐ '+subjectStars(m.id)+' 颗星</span>'
-      + '<span class="go">进入 →</span></button>';
-  }).join('');
+  renderSubjectGrid('#subjectGrid','home');
   renderStudyClock();
   updateHUD();
 }
@@ -2903,21 +3545,22 @@ function openGame(sid, gid){
   if (g && g.speak){ openSpeak(); return; }
   startGame(sid, gid);
 }
-function openSubject(sid){
+function openSubject(sid, returnTab){
+  subjectReturnTab = ['learn','my'].includes(returnTab) ? returnTab : 'home';
   CUR.subject = sid;
   renderSubject(sid);
   showScreen('subject');
 }
 function renderSubject(sid){
   const m = SUBJECT_META.find(x => x.id === sid);
-  $('#subjectTitle').textContent = m.icon + ' ' + m.name;
+  $('#subjectTitle').textContent = m.name;
   $('#gameGrid').innerHTML = GAMES[sid].map((g, i) => {
     const unlocked = isUnlocked(sid, i);
-    const inner = '<span class="g-icon">'+g.icon+'</span>'
+    const inner = '<span class="g-icon">'+appIconSvg(gameIconName(g.id,sid))+'</span>'
       + '<span class="g-name">'+g.name+'</span>'
       + '<span class="g-sub">'+g.sub+'</span>'
       + levelDots(g.id)
-      + '<span class="g-stars">⭐ '+gameStars(g.id)+' · 第'+levelOf(g.id)+'关</span>';
+      + '<span class="g-stars">'+appIconSvg('star')+' '+gameStars(g.id)+' · 第'+levelOf(g.id)+'关</span>';
     if (!unlocked){
       const prev = GAMES[sid][i-1];
       return '<button class="game-card locked" onclick="toast(\'先在《'+prev.name+'》收集 5 颗星星就能解锁啦\')">'
@@ -2930,10 +3573,11 @@ function renderSubject(sid){
 function startGame(sid, gid){
   reviewSession = null;
   reviewBatch = null;
+  gameRoundAnswered = 0;
   CUR.subject = sid; CUR.game = gid;
   if (nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
   const g = GAMES[sid].find(x => x.id === gid);
-  $('#gameTitle').textContent = g.icon + ' ' + g.name;
+  $('#gameTitle').textContent = g.name;
   updateHUD();
   showScreen('game');
   renderQuestion();
@@ -3087,14 +3731,22 @@ function showQuestionHints(box, question, gameId){
 }
 function renderQuestion(savedQuestion){
   if (nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
+  if (questionFeedbackTimer){ clearTimeout(questionFeedbackTimer); questionFeedbackTimer = null; }
   const g = reviewGame(CUR.subject, CUR.game);
   const generatedQuestion = savedQuestion || nextFreshQuestion(g, CUR.subject, CUR.game);
   const q = savedQuestion ? savedQuestion : applyQuestionDifficulty(generatedQuestion, CUR.game);
   currentQ = q;
   const box = $('#q-box');
   let html = '<div class="prompt">'
-    + (q.speech ? '<button class="speak-btn" id="sp-btn">🔊</button>' : '')
+    + (q.speech ? '<button type="button" class="speak-btn" id="sp-btn" aria-label="播放题目">'+appIconSvg('sound')+'</button>' : '')
     + '<span>'+escapeText(q.prompt)+'</span></div>';
+  if (!reviewSession){
+    const answered = gameRoundAnswered % GAME_ROUND_QUESTION_COUNT;
+    html += '<div class="question-progress">'
+      + '<span>第 <b>'+(answered+1)+'</b> / '+GAME_ROUND_QUESTION_COUNT+' 题</span>'
+      + '<div class="question-progress-track" role="progressbar" aria-label="本轮答题进度" aria-valuemin="0" aria-valuemax="'+GAME_ROUND_QUESTION_COUNT+'" aria-valuenow="'+answered+'">'
+      + '<i style="width:'+Math.round(answered/GAME_ROUND_QUESTION_COUNT*100)+'%"></i></div></div>';
+  }
   if (q.difficultyLevel && !reviewSession){
     const labels = ['','基础','进阶','挑战'];
     html += '<div class="difficulty-tier">当前难度：<b>'+labels[q.difficultyLevel]+'</b></div>';
@@ -3116,8 +3768,8 @@ function renderQuestion(savedQuestion){
   const tools = questionMathTools(CUR.subject, CUR.game);
   if (tools.length){
     html += '<div class="math-tool-actions question-tools">'
-      + (tools.includes('count') ? '<button type="button" data-math-tool="count">🍎 摆苹果试试</button>' : '')
-      + (tools.includes('line') ? '<button type="button" data-math-tool="line">📏 用数轴看看</button>' : '') + '</div>';
+      + (tools.includes('count') ? '<button type="button" data-math-tool="count"><span class="math-tool-button-icon">'+appIconSvg('math')+'</span>摆苹果试试</button>' : '')
+      + (tools.includes('line') ? '<button type="button" data-math-tool="line"><span class="math-tool-button-icon">'+appIconSvg('number')+'</span>用数轴看看</button>' : '') + '</div>';
   }
   if (q.keypad){
     html += '<div class="keypad'+(q.options.length > 15 ? ' wide' : '')+'">'
@@ -3135,6 +3787,7 @@ function renderQuestion(savedQuestion){
         + (o.label ? escapeText(o.label) : '&nbsp;') + '</button>').join('')
       + '</div>';
   }
+  html += '<div class="question-feedback" id="questionFeedback" role="status" aria-live="polite" hidden></div>';
   box.innerHTML = html;
   box.querySelectorAll('[data-math-tool]').forEach(button => {
     button.onclick = () => openMathTools(button.dataset.mathTool, 'game');
@@ -3165,6 +3818,7 @@ function renderQuestion(savedQuestion){
           recordWrong(CUR.subject, CUR.game, q, '还不认识');
           showFeedback(false, '没关系，下次再认识这个字');
         }
+        if (!reviewSession) gameRoundAnswered = (gameRoundAnswered + 1) % GAME_ROUND_QUESTION_COUNT;
         showCharacterWordExamples(q.knownChar, () => {
           if (reviewSession) finishReview(recognized);
           else renderQuestion();
@@ -3208,6 +3862,7 @@ function renderQuestion(savedQuestion){
           d.textContent = o.name || '';
           box.appendChild(d);
         }
+        if (!reviewSession) gameRoundAnswered = (gameRoundAnswered + 1) % GAME_ROUND_QUESTION_COUNT;
         if (reviewSession) finishReview(true);
         else nextTimer = setTimeout(renderQuestion, 1400);
       } else {
@@ -3215,7 +3870,16 @@ function renderQuestion(savedQuestion){
         recordWrong(CUR.subject, CUR.game, q, [o.emoji, o.label || o.name].filter(Boolean).join(' '));
         const starLost = loseStar(CUR.game);
         btn.classList.add('wrong'); btn.disabled = true;
-        const wrongNote = [difficultyNote, starLost ? '答错了，扣除 1 颗星星' : null].filter(Boolean).join(' · ');
+        const correctIndex = q.options.findIndex(option => option.ok);
+        const correctOption = correctIndex >= 0 ? q.options[correctIndex] : null;
+        const correctButton = correctIndex >= 0 ? box.querySelector('.opt[data-i="'+correctIndex+'"]') : null;
+        if (correctButton) correctButton.classList.add('answer-reveal');
+        const correctLabel = correctOption && (correctOption.label || correctOption.name);
+        const wrongNote = [
+          difficultyNote,
+          starLost ? '答错了，扣除 1 颗星星' : null,
+          correctLabel ? '正确答案：'+correctLabel : null
+        ].filter(Boolean).join(' · ');
         showFeedback(false, wrongNote);
         showQuestionHints(box, q, CUR.game);
         const card = $('#gameCard');
@@ -3226,9 +3890,26 @@ function renderQuestion(savedQuestion){
 }
 function showFeedback(ok, note){
   sfx(ok ? 'correct' : 'wrong');
+  const good = ['太棒了！','真聪明！','答对啦！','You did it!','好厉害！'];
+  const inline = $('#questionFeedback');
+  const gameScreen = $('#scr-game');
+  if (inline && gameScreen && gameScreen.classList.contains('active')){
+    if (questionFeedbackTimer) clearTimeout(questionFeedbackTimer);
+    inline.className = 'question-feedback ' + (ok ? 'good' : 'bad');
+    inline.textContent = ok
+      ? good[Math.floor(Math.random()*good.length)] + (note ? ' · '+note : '')
+      : (note || '再想一想！');
+    inline.hidden = false;
+    requestAnimationFrame(() => inline.classList.add('show'));
+    questionFeedbackTimer = setTimeout(() => {
+      inline.classList.remove('show');
+      inline.hidden = true;
+      questionFeedbackTimer = null;
+    }, ok ? 1200 : 1600);
+    return;
+  }
   const fb = $('#feedback');
   fb.className = 'feedback ' + (ok ? 'good' : 'bad');
-  const good = ['太棒了！','真聪明！','答对啦！','You did it!','好厉害！'];
   fb.innerHTML = ok
     ? '<span class="fb-emoji">🎉</span>' + good[Math.floor(Math.random()*good.length)]
       + (note ? '<span class="fb-progress">'+note+'</span>' : '')
@@ -3273,7 +3954,7 @@ function renderPlan(){
       ? 'openReview()' : 'openGame(\''+item.sid+'\',\''+item.gid+'\')';
     const detail = item.type === 'review' ? item.reason : item.subject+' · '+item.reason;
     return '<button class="plan-focus-item" onclick="'+action+'">'
-      + '<span class="pf-icon">'+item.icon+'</span>'
+      + '<span class="pf-icon">'+appIconSvg(item.type === 'review' ? 'review' : gameIconName(item.gid,item.sid))+'</span>'
       + '<span class="pf-main"><b>'+escapeText(item.name)+'</b><small>'+escapeText(detail)+'</small></span>'
       + '<span class="pf-go">开始 →</span></button>';
   }).join('');
@@ -3295,15 +3976,15 @@ function renderReport(){
   const weak = [];
   let html = '';
   SUBJECT_META.forEach(m => {
-    html += '<h3 style="margin:18px 0 8px;">'+m.icon+' '+m.name+'</h3>'
-      + '<div class="tbl-wrap"><table class="tbl"><tr><th>关卡</th><th>⭐</th><th>做题</th><th>正确率</th></tr>';
+    html += '<h3 style="margin:18px 0 8px;">'+escapeText(m.name)+'</h3>'
+      + '<div class="tbl-wrap"><table class="tbl"><tr><th>关卡</th><th>星星</th><th>做题</th><th>正确率</th></tr>';
     GAMES[m.id].forEach(g => {
       const s = stats[g.id] || {a:0, c:0};
       ta += s.a; tc += s.c;
       const rate = s.a ? Math.round(s.c / s.a * 100) : null;
       if (s.a >= 5 && rate < 70) weak.push({name:g.name, rate:rate});
-      html += '<tr><td>'+g.icon+' '+g.name+'</td>'
-        + '<td>⭐ '+gameStars(g.id)+'</td>'
+      html += '<tr><td><span class="report-game-icon">'+appIconSvg(gameIconName(g.id,m.id))+'</span>'+escapeText(g.name)+'</td>'
+        + '<td>'+gameStars(g.id)+'</td>'
         + '<td>'+s.a+'</td>'
         + '<td class="'+(rate===null?'':(rate>=80?'ok':(rate<70?'low':'')))+'">'
         + (rate===null ? '—' : rate+'%') + '</td></tr>';
@@ -3352,7 +4033,7 @@ function renderSpeakQ(){
   $('#botBubble').textContent = q.bot;
   $('#botBubble').classList.add('en');
   $('#speakDisplay').textContent = q.show || '';
-  $('#micStatus').textContent = SR ? '点 🎤 说出你的答案，或点下面的提示卡跟读' : '你的浏览器不支持语音识别，请点提示卡跟读';
+  $('#micStatus').textContent = SR ? '点击麦克风说出答案，或点下面的提示卡跟读' : '你的浏览器不支持语音识别，请点提示卡跟读';
   $('#micBtn').style.display = SR ? '' : 'none';
   $('#hintCards').innerHTML = q.hints.map((h,i) =>
     '<button class="hint-card" onclick="useHint('+i+')">'+h+'</button>').join('');
@@ -3408,7 +4089,7 @@ function toggleMic(){
     rec.onstart = () => {
       listening = true;
       $('#micBtn').classList.add('listening');
-      $('#micStatus').textContent = '🎤 正在听…请大声说';
+      $('#micStatus').textContent = '正在聆听…请大声说';
     };
     rec.onresult = (e) => {
       const alt = [...e.results[0]].map(a => a.transcript).join(' | ');
@@ -3451,8 +4132,9 @@ $('#gameBack').onclick = () => {
   else { renderSubject(CUR.subject); showScreen('subject'); }
 };
 $('#micBtn').onclick = toggleMic;
+$('#micBtn').innerHTML = appIconSvg('mic');
 $('#muteBtn').onclick = toggleMute;
-$('#muteBtn').textContent = muted ? '🔇' : '🔊';
+$('#muteBtn').innerHTML = appIconSvg(muted ? 'mute' : 'sound');
 $('#badgeOverlay').onclick = closeBadge;
 $('#levelOverlay').onclick = closeLevel;
 $('#shopCancel').onclick = closeShop;
@@ -3460,6 +4142,6 @@ $('#shopConfirm').onclick = confirmRedeem;
 $('#shopOverlay').onclick = e => { if (e.target === $('#shopOverlay')) closeShop(); };
 $('#gateInput').addEventListener('keydown', e => { if (e.key === 'Enter') confirmRedeem(); });
 document.addEventListener('click', e => {
-  if (e.target.closest('.subject-card,.game-card,.quick-link,.back-btn,.scene-card,.picker-card,.rec-card,.hint-card,.cal-nav,.badge-modal .btn-ok')) sfx('click');
+  if (e.target.closest('.subject-card,.game-card,.my-tool-card,.parent-center-card,.continue-learning-card,.hub-entry,.bottom-nav button,.back-btn,.scene-card,.picker-card,.hint-card,.cal-nav,.badge-modal .btn-ok')) sfx('click');
 });
 document.addEventListener('DOMContentLoaded', boot);

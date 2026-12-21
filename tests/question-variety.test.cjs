@@ -28,7 +28,10 @@ function setup(questionGenerator, interactive = false){
     },
     get innerHTML(){ return this._innerHTML; },
     querySelectorAll(selector){ return selector === '.opt' ? this.options : []; },
-    querySelector(){ return null; },
+    querySelector(selector){
+      const match = selector.match(/data-i="(\d+)"/);
+      return match ? this.options.find(option => option.dataset.i === match[1]) || null : null;
+    },
     appendChild(){}
   } : {innerHTML:'', querySelectorAll:() => [], querySelector:() => null};
   const gameCard = {classList:makeClassList(), offsetWidth:0};
@@ -37,11 +40,13 @@ function setup(questionGenerator, interactive = false){
   let generation = 0;
   const context = vm.createContext({
     CUR:{subject:'math',game:'clock'}, P:{id:'one'}, nextTimer:null, currentQ:null, reviewSession:null,
+    GAME_ROUND_QUESTION_COUNT:10, gameRoundAnswered:0, questionFeedbackTimer:null,
     stats:{clock:{a:0,c:0}},
     reviewGame:() => ({gen:questionGenerator || (() => {
       const number = Math.floor(generation++ / 2);
       return {prompt:`题目 ${number}`, display:'', options:[{label:'正确',ok:true}]};
     })}),
+    appIconSvg:() => '<svg class="ui-icon"></svg>',
     applyQuestionDifficulty:q => q, escapeText:String,
     questionKey:(subject,game,q) => JSON.stringify([subject,game,q.prompt,q.display]),
     $:selector => selector === '#q-box' ? box : (selector === '#gameCard' ? gameCard : null),
@@ -95,19 +100,46 @@ test('wrong answers cost one star and a new question clears the prior selection'
   let generation = 0;
   const {box, context, feedback, gameCard, lostStars} = setup(() => questions[Math.min(generation++, 1)], true);
   vm.runInContext('renderQuestion()', context);
+  assert.match(box.innerHTML, /第 <b>1<\/b> \/ 10 题/);
   const previousOptions = box.options;
   previousOptions[0].onclick();
   assert.equal(lostStars(), 1);
   assert.equal(gameCard.classList.contains('shake'), true);
   assert.equal(previousOptions[0].classList.contains('wrong'), true);
-  assert.match(feedback.at(-1).note, /扣除 1 颗星星/);
+  assert.equal(previousOptions[1].classList.contains('answer-reveal'), true);
+  assert.match(feedback.at(-1).note, /扣除 1 颗星星.*正确答案：正确/);
   previousOptions[1].onclick();
   assert.ok(previousOptions.every(option => option.disabled));
 
   vm.runInContext('renderQuestion()', context);
   assert.equal(context.currentQ.prompt, '题目二');
+  assert.match(box.innerHTML, /第 <b>2<\/b> \/ 10 题/);
+  assert.equal(context.gameRoundAnswered, 1);
   assert.ok(box.options.every(option => !option.disabled
     && !option.classList.contains('wrong') && !option.classList.contains('correct')));
+});
+
+test('game answer feedback appears inline without covering the question', () => {
+  const start = source.indexOf('function showFeedback(ok, note){');
+  const end = source.indexOf('\n/* ================= 12 周课表', start);
+  assert.ok(start >= 0 && end > start);
+  const classes = new Set();
+  const inline = {
+    className:'', textContent:'', hidden:true,
+    classList:{add:name => classes.add(name), remove:name => classes.delete(name)}
+  };
+  const context = vm.createContext({
+    questionFeedbackTimer:null,
+    $:selector => selector === '#questionFeedback' ? inline
+      : (selector === '#scr-game' ? {classList:{contains:() => true}} : {className:'',innerHTML:''}),
+    sfx(){}, requestAnimationFrame:callback => callback(), setTimeout(){ return 1; }, clearTimeout(){}
+  });
+  vm.runInContext(source.slice(start,end), context);
+  vm.runInContext("showFeedback(false,'扣除 1 颗星星 · 正确答案：2')", context);
+  assert.equal(inline.hidden, false);
+  assert.match(inline.className, /bad/);
+  assert.equal(classes.has('show'), true);
+  assert.match(inline.textContent, /正确答案：2/);
 });
 
 test('small pools cycle through older questions and history is isolated by profile', () => {
