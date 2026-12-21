@@ -14,6 +14,11 @@ let speechAudio = null;
 let speechRequestId = 0;
 let speechResolve = null;
 function speechUrl(text, lang){
+  if (typeof location !== 'undefined' && /\.github\.io$/i.test(location.hostname)){
+    const language = String(lang || 'zh-CN').toLowerCase().startsWith('en') ? 'en' : 'zh';
+    return 'https://fanyi.baidu.com/gettts?lan=' + language
+      + '&text=' + encodeURIComponent(text) + '&spd=5&source=web';
+  }
   return '/api/tts?text=' + encodeURIComponent(text)
     + '&lang=' + encodeURIComponent(lang || 'zh-CN') + '&v=1';
 }

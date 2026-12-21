@@ -70,6 +70,24 @@ test('speech can be prefetched using the same cached URL as playback', async () 
   await playback;
 });
 
+test('GitHub Pages uses a public online voice endpoint instead of the local Python route', async () => {
+  const hosted = vm.createContext({
+    window:{speechSynthesis:speech},
+    speechSynthesis:speech,
+    SpeechSynthesisUtterance:class {},
+    Audio:FakeAudio,
+    location:{hostname:'maynardyan-bsg.github.io'},
+    fetch:() => Promise.resolve({})
+  });
+  vm.runInContext(source.slice(start, end), hosted);
+  assert.match(hosted.speechUrl('苹果', 'zh-CN'), /^https:\/\/fanyi\.baidu\.com\/gettts\?lan=zh&text=%E8%8B%B9%E6%9E%9C/);
+  assert.match(hosted.speechUrl('apple', 'en-US'), /^https:\/\/fanyi\.baidu\.com\/gettts\?lan=en&text=apple/);
+  const playback = hosted.speak('苹果', 'zh-CN');
+  assert.match(FakeAudio.instances.at(-1).src, /^https:\/\/fanyi\.baidu\.com\/gettts/);
+  FakeAudio.instances.at(-1).emit('ended');
+  assert.equal(await playback, 'online-ended');
+});
+
 test('correct-answer flow waits for option speech before scheduling the next question', () => {
   const correctStart = source.indexOf('const optionSpeech = q.optSpeech');
   const correctEnd = source.indexOf('\n      } else {', correctStart);
