@@ -145,6 +145,7 @@ const PROFILES = [
 let P = null;            // 当前账号
 let stars = {};          // {gameId: 星星数}
 let stats = {};          // {gameId: {a:尝试, c:正确}}
+let mastery = {};        // {skillId: {首次正确、提示、掌握度等证据}}
 let startDate = null;    // 该账号开始学习的时间
 let badges = {};         // {badgeId: 时间戳}
 let checkins = [];       // ['2026-12-09', ...]
@@ -175,6 +176,7 @@ function loadProfile(pid){
   dressupCategory = 'head';
   try { stars = JSON.parse(localStorage.getItem(lsKey('stars')) || '{}') || {}; } catch(e){ stars = {}; }
   try { stats = JSON.parse(localStorage.getItem(lsKey('stats')) || '{}') || {}; } catch(e){ stats = {}; }
+  try { mastery = JSON.parse(localStorage.getItem(lsKey('mastery')) || '{}') || {}; } catch(e){ mastery = {}; }
   try { badges = JSON.parse(localStorage.getItem(lsKey('badges')) || '{}') || {}; } catch(e){ badges = {}; }
   try { checkins = JSON.parse(localStorage.getItem(lsKey('checkins')) || '[]') || []; } catch(e){ checkins = []; }
   try { spent = Number(localStorage.getItem(lsKey('spent')) || 0) || 0; } catch(e){ spent = 0; }
@@ -197,6 +199,7 @@ function loadProfile(pid){
 }
 function saveStars(){ try { localStorage.setItem(lsKey('stars'), JSON.stringify(stars)); } catch(e){} }
 function saveStats(){ try { localStorage.setItem(lsKey('stats'), JSON.stringify(stats)); } catch(e){} }
+function saveMastery(){ try { localStorage.setItem(lsKey('mastery'), JSON.stringify(mastery)); } catch(e){} }
 function saveBadges(){ try { localStorage.setItem(lsKey('badges'), JSON.stringify(badges)); } catch(e){} }
 function saveCheckins(){ try { localStorage.setItem(lsKey('checkins'), JSON.stringify(checkins)); } catch(e){} }
 function saveSpent(){ try { localStorage.setItem(lsKey('spent'), String(spent)); } catch(e){} }
@@ -249,6 +252,7 @@ function currentProfileRecordSnapshot(){
     startDate,
     stars,
     stats,
+    mastery:typeof mastery === 'undefined' ? {} : mastery,
     badges,
     checkins,
     spent,
@@ -2207,25 +2211,44 @@ function stopRec(silent){
 /* ---------- 科学实验 ---------- */
 const LABS = [
   {id:'rainbow', icon:'🍬', name:'彩虹糖彩虹', mats:['彩虹糖一包','白盘子','温水'], steps:[
-    '把彩虹糖在盘子边缘摆成一个圆圈','沿着盘子中间慢慢倒入温水','安静等一等，不要碰盘子','糖衣的颜色会向中间流动，变成彩虹！'],
-   principle:'糖衣上的色素遇到水会溶解，水面向中间流动，就形成了彩虹。'},
+    '把彩虹糖在盘子边缘摆成一个圆圈','沿着盘子中间慢慢倒入温水','安静等一等，不要碰盘子','观察颜色向哪里流动'],
+   principle:'糖衣上的色素遇到水会溶解，水带着色素向盘子中间流动，就形成了彩虹。',
+   prediction:{q:'猜一猜：倒入温水后，彩虹糖的颜色会怎样？', options:['向盘子中间流动','立刻全部消失','变成一种新颜色']},
+   observation:{q:'实验中，糖衣的颜色主要向哪个方向移动？', options:['向盘子中间','向盘子外面','向上飞走'], answer:'向盘子中间'},
+   conclusion:{q:'颜色能形成“彩虹”，主要是因为什么？', options:['色素溶解在水里，并随着水流动','颜色变成了石头','盘子把颜色吸走了'], answer:'色素溶解在水里，并随着水流动'}},
   {id:'float', icon:'⚓', name:'沉与浮', mats:['一盆水','积木','钥匙','橡皮','水果'], steps:[
-    '先把每样东西猜一猜：会沉还是浮？','把它们轻轻放进水里','看一看谁沉谁浮','把结果画在自己的小本子上'],
-   principle:'比较重、比较实的东西容易沉；比较轻、里面有空气的东西容易浮。'},
+    '先把每样东西猜一猜：会沉还是浮？','把它们轻轻放进水里','观察哪些浮起来、哪些沉下去','把实验结果记下来'],
+   principle:'物体有的浮、有的沉，和它有多重、里面有没有空气等因素有关；不能只看大小。',
+   prediction:{q:'猜一猜：把钥匙放进水里，它会怎样？', options:['沉下去','浮在水面','漂到空中']},
+   observation:{q:'把钥匙、橡皮、积木和水果放进水里，哪一组更容易浮起来？', options:['积木和水果','钥匙和橡皮','它们全都沉底'], answer:'积木和水果'},
+   conclusion:{q:'积木和水果容易浮起来，下面哪种解释更合理？', options:['它们相对较轻，有些内部还有空气','它们比钥匙更小','水会把所有东西都托起来'], answer:'它们相对较轻，有些内部还有空气'}},
   {id:'bean', icon:'🌱', name:'种豆宝宝', mats:['绿豆几颗','纸巾','透明杯子','水'], steps:[
-    '把纸巾打湿，铺进杯子底','把绿豆放在湿纸巾上','每天喷一点水，保持湿润','几天后，豆豆就发芽啦'],
-   principle:'种子有了水、空气和合适的温度，就会发芽长大。'},
+    '把纸巾打湿，铺进杯子底部','把绿豆放在湿纸巾上','每天喷一点水，保持湿润','连续几天观察绿豆的变化'],
+   principle:'种子萌发需要适量的水、空气和合适的温度，还要给它一点时间。',
+   prediction:{q:'猜一猜：放在湿纸巾上的绿豆，几天后会怎样？', options:['吸水膨胀并长出新芽','马上变成石头','颜色完全消失']},
+   observation:{q:'要让绿豆顺利发芽，杯子里应该一直保持什么状态？', options:['纸巾湿润，同时能接触空气','完全泡在没有空气的油里','放在太阳下烤干'], answer:'纸巾湿润，同时能接触空气'},
+   conclusion:{q:'绿豆从种子长成豆芽，最需要下面哪一组条件？', options:['水、空气和合适的温度','糖果、玩具和阳光','大风、冰块和沙子'], answer:'水、空气和合适的温度'}},
   {id:'ice', icon:'❄️', name:'冰块化化', mats:['两块冰','两个盘子'], steps:[
-    '一块冰放在桌上','另一块冰握在手心里','比一比，哪一块化得快？','想一想：为什么手心里的化得快？'],
-   principle:'温度越高，冰化得越快。手心的温度比桌子高，所以冰化得快。'},
+    '一块冰放在桌上的盘子里','另一块冰握在手心里','同时观察两块冰的大小变化','比较哪一块化得更快'],
+   principle:'温度越高，冰融化得越快。手心比桌面温暖，所以手心里的冰通常化得更快。',
+   prediction:{q:'猜一猜：哪里的冰块会更快融化？', options:['手心里的冰块','桌上的冰块','两块同时完全融化']},
+   observation:{q:'观察时，应该重点比较什么？', options:['同一时间里两块冰剩下的大小','盘子的颜色','手心里有几条纹路'], answer:'同一时间里两块冰剩下的大小'},
+   conclusion:{q:'手心里的冰更快融化，主要因为什么？', options:['手心的温度比桌面高','手心会把冰变没有','冰块害怕手掌'], answer:'手心的温度比桌面高'}},
   {id:'shadow', icon:'💡', name:'影子变变变', mats:['手电筒','小玩偶','白墙'], steps:[
-    '把房间灯关暗一点','用手电筒照亮玩偶','慢慢移动手电筒，看影子的变化','手电筒离得近影子大，离得远影子小'],
-   principle:'光被玩偶挡住就形成了影子；手电筒远近变化，影子大小也会变。'},
+    '把房间灯光调暗一点','用手电筒照亮墙前的玩偶','慢慢改变手电筒到玩偶的距离','比较影子的大小变化'],
+   principle:'光被不透明物体挡住会形成影子；光源越近，影子通常越大。',
+   prediction:{q:'猜一猜：手电筒靠近玩偶时，墙上的影子会怎样？', options:['变大','一定变小','马上消失']},
+   observation:{q:'要让墙上的影子变大，可以怎样移动手电筒？', options:['靠近玩偶','远离玩偶','关掉手电筒'], answer:'靠近玩偶'},
+   conclusion:{q:'墙上为什么会出现玩偶的影子？', options:['光被玩偶挡住，不能到达后面的墙','玩偶会发光','白墙自己画出了影子'], answer:'光被玩偶挡住，不能到达后面的墙'}},
   {id:'volcano', icon:'🌋', name:'小苏打火山', mats:['小苏打','白醋','小杯子','托盘','红色素'], steps:[
-    '在杯子里放两勺小苏打','加几滴红色素，搅一搅','把杯子放在托盘上','慢慢倒入白醋','泡泡涌出来，像火山喷发！'],
-   principle:'小苏打和白醋混合，会产生很多二氧化碳气泡，就像火山喷发。', safe:'请在家长陪同下进行，别让泡泡进眼睛。'}
+    '在杯子里放两勺小苏打','加几滴红色素，搅一搅','把杯子放在托盘上','慢慢倒入白醋，仔细观察'],
+   principle:'小苏打和白醋混合会产生二氧化碳气泡，大量气泡带着液体涌出来，看起来像火山喷发。',
+   safe:'请在家长陪同下进行，别让泡泡或醋进入眼睛。',
+   prediction:{q:'猜一猜：把小苏打和白醋混合，会看到什么？', options:['产生很多气泡','立刻结成一块冰','什么变化也没有']},
+   observation:{q:'白醋倒进小苏打后，最明显的变化是什么？', options:['不断冒出大量气泡','杯子变大了','红色素消失了'], answer:'不断冒出大量气泡'},
+   conclusion:{q:'泡泡不断涌出来，说明混合后产生了什么？', options:['一种气体','一块石头','更多的小苏打'], answer:'一种气体'}}
 ];
-let LAB = { lab:null, step:0, mats:{} };
+let LAB = { lab:null, step:0, mats:{}, prediction:null, observation:null, observationTried:[], conclusion:null, conclusionTried:[], feedback:'' };
 function openLab(){
   const done = extraArr('labs');
   $('#labGrid').innerHTML = '<div class="lab-grid">'
@@ -2233,38 +2256,106 @@ function openLab(){
         + '<span class="l-icon">'+l.icon+'</span><span class="l-name">'+l.name+'</span>'
         + (done.includes(l.id) ? '<span class="l-done">✅ 做过啦</span>' : '')
         + '</button>').join('')
-    + '</div><p class="ph-note">每个实验都有材料清单和步骤，做完点「我做完了」奖励 ⭐。</p>';
+    + '</div><p class="ph-note">每个实验都要经历“猜一猜、做一做、记一记、想一想”，完成探究记录奖励 ⭐。</p>';
   $('#labGrid').style.display = 'block';
   $('#labDetail').style.display = 'none';
   showScreen('lab');
 }
 function openLabDetail(id){
   LAB.lab = LABS.find(l => l.id === id);
-  LAB.step = 1;
+  LAB.step = 0;
   LAB.mats = {};
+  LAB.prediction = null;
+  LAB.observation = null;
+  LAB.observationTried = [];
+  LAB.conclusion = null;
+  LAB.conclusionTried = [];
+  LAB.feedback = '';
   $('#labGrid').style.display = 'none';
   $('#labDetail').style.display = 'block';
+  renderLabDetail();
+}
+function selectLabPrediction(index){
+  const l = LAB.lab;
+  if (!l || !l.prediction.options[index]) return;
+  LAB.prediction = index;
+  LAB.feedback = '预测已记录。接下来动手做实验，看看结果和你想的一样吗？';
+  renderLabDetail();
+}
+function answerLabObservation(index){
+  const l = LAB.lab, text = l.observation.options[index];
+  if (!text) return;
+  if (text !== l.observation.answer){
+    if (!LAB.observationTried.includes(index)) LAB.observationTried.push(index);
+    LAB.feedback = '再仔细观察一次实验现象，然后重新选择。';
+    renderLabDetail();
+    return;
+  }
+  LAB.observation = text;
+  LAB.feedback = '观察记录正确！再想一想，这个现象说明了什么？';
+  sfx('correct');
+  renderLabDetail();
+}
+function answerLabConclusion(index){
+  const l = LAB.lab, text = l.conclusion.options[index];
+  if (!text) return;
+  if (text !== l.conclusion.answer){
+    if (!LAB.conclusionTried.includes(index)) LAB.conclusionTried.push(index);
+    LAB.feedback = '这个解释还不太合适，结合刚才的观察再想一想。';
+    renderLabDetail();
+    return;
+  }
+  LAB.conclusion = text;
+  LAB.feedback = '探究完成！你已经把预测、观察和结论连起来了。';
+  sfx('correct');
   renderLabDetail();
 }
 function renderLabDetail(){
   const l = LAB.lab;
   const done = extraArr('labs').includes(l.id);
+  const oldRecord = EXTRA.labRecords && EXTRA.labRecords[l.id];
   let html = '<div class="card" style="text-align:left;padding:18px;">'
     + '<div style="font-size:20px;font-weight:800;margin-bottom:10px;">'+l.icon+' '+l.name+'</div>'
+    + (l.safe ? '<div class="safety" style="margin:0 0 12px;">⚠️ '+l.safe+'</div>' : '')
     + '<div style="font-size:13px;font-weight:700;color:#7a6a50;margin-bottom:8px;">🧺 材料清单（点一点打勾）</div>'
     + l.mats.map((m,i) => '<div class="mat-item'+(LAB.mats[i]?' done':'')+'" onclick="toggleMat('+i+')">'
         + '<span class="cb">'+(LAB.mats[i]?'✅':'⬜')+'</span>'+m+'</div>').join('')
-    + '<div style="font-size:13px;font-weight:700;color:#7a6a50;margin:14px 0 8px;">📝 实验步骤</div>';
-  for (let i=0;i<LAB.step;i++){
-    html += '<div class="lab-step"><span class="sn">'+(i+1)+'</span>'+l.steps[i]+'</div>';
+    + '<section class="lab-inquiry-block'+(LAB.prediction!==null?' done':'')+'"><h3><span>1</span>猜一猜</h3><p>'+l.prediction.q+'</p>'
+    + '<div class="lab-choice-row">'+l.prediction.options.map((option,index) =>
+      '<button class="lab-choice'+(LAB.prediction===index?' selected':'')+'" onclick="selectLabPrediction('+index+')">'+option+'</button>').join('')+'</div>'
+    + (LAB.prediction!==null ? '<small>我的预测：'+l.prediction.options[LAB.prediction]+'</small>' : '')+'</section>';
+  if (LAB.prediction!==null){
+    html += '<section class="lab-inquiry-block"><h3><span>2</span>做一做</h3><p>准备好材料后，按步骤慢慢完成实验。</p>';
+    for (let i=0;i<Math.max(1,LAB.step);i++){
+      html += '<div class="lab-step"><span class="sn">'+(i+1)+'</span>'+l.steps[i]+'</div>';
+    }
+    html += '<div class="les-btns">';
+    if (LAB.step < l.steps.length){
+      html += '<button class="les-btn primary" onclick="LAB.step++;renderLabDetail()">'+(LAB.step===0?'开始实验':'下一步')+' ➡</button>';
+    } else {
+      html += '<span class="lab-ready-note">实验做完了，把看到的现象记下来。</span>';
+    }
+    html += '</div></section>';
   }
-  html += '<div class="les-btns">';
-  if (LAB.step < l.steps.length) html += '<button class="les-btn primary" onclick="LAB.step++;renderLabDetail()">下一步 ➡</button>';
-  else html += '<button class="les-btn primary" onclick="finishLab()">' + (done ? '再做一次 ✅' : '我做完了 🎉') + '</button>';
-  html += '<button class="les-btn" onclick="openLab()">⬅ 返回</button></div>';
-  if (LAB.step >= l.steps.length){
+  if (LAB.prediction!==null && LAB.step >= l.steps.length){
+    html += '<section class="lab-inquiry-block'+(LAB.observation?' done':'')+'"><h3><span>3</span>记一记</h3><p>'+l.observation.q+'</p>'
+      + '<div class="lab-choice-row">'+l.observation.options.map((option,index) =>
+        '<button class="lab-choice'+(LAB.observation===option?' selected':'')+(LAB.observationTried.includes(index)?' wrong':'')+'" onclick="answerLabObservation('+index+')"'+(LAB.observation?' disabled':'')+'>'+option+'</button>').join('')+'</div></section>';
+  }
+  if (LAB.observation){
+    html += '<section class="lab-inquiry-block'+(LAB.conclusion?' done':'')+'"><h3><span>4</span>想一想</h3><p>'+l.conclusion.q+'</p>'
+      + '<div class="lab-choice-row">'+l.conclusion.options.map((option,index) =>
+        '<button class="lab-choice'+(LAB.conclusion===option?' selected':'')+(LAB.conclusionTried.includes(index)?' wrong':'')+'" onclick="answerLabConclusion('+index+')"'+(LAB.conclusion?' disabled':'')+'>'+option+'</button>').join('')+'</div></section>';
+  }
+  if (LAB.feedback) html += '<p class="lab-feedback" role="status">'+escapeText(LAB.feedback)+'</p>';
+  if (LAB.conclusion){
     html += '<div class="principle">💡 '+l.principle+'</div>';
-    if (l.safe) html += '<div class="safety">⚠️ '+l.safe+'</div>';
+    html += '<div class="les-btns"><button class="les-btn primary" onclick="finishLab()">'+(done?'再做一次 ✅':'完成探究记录 🎉')+'</button></div>';
+  }
+  html += '<div class="les-btns"><button class="les-btn" onclick="openLab()">⬅ 返回</button></div>';
+  if (oldRecord && LAB.prediction===null){
+    html += '<div class="lab-old-record"><b>上次探究记录</b><br>预测：'+escapeText(oldRecord.prediction)
+      +'<br>观察：'+escapeText(oldRecord.observation)+'<br>结论：'+escapeText(oldRecord.conclusion)+'</div>';
   }
   html += '</div>';
   $('#labDetail').innerHTML = html;
@@ -2272,6 +2363,14 @@ function renderLabDetail(){
 function toggleMat(i){ LAB.mats[i] = !LAB.mats[i]; renderLabDetail(); }
 function finishLab(){
   const arr = extraArr('labs');
+  if (!EXTRA.labRecords || typeof EXTRA.labRecords !== 'object') EXTRA.labRecords = {};
+  EXTRA.labRecords[LAB.lab.id] = {
+    prediction:LAB.lab.prediction.options[LAB.prediction],
+    observation:LAB.observation,
+    conclusion:LAB.conclusion,
+    date:todayStr()
+  };
+  saveExtra();
   if (!arr.includes(LAB.lab.id)){
     arr.push(LAB.lab.id); saveExtra();
     grantReward(3, null, '完成实验《'+LAB.lab.name+'》');
@@ -2367,12 +2466,12 @@ function track(gid, ok, adjustDifficulty){
 function resetAll(){
   if (!confirm('确定清空「' + P.name + '」的所有星星、练习和错题复习记录吗？')) return;
   const profileId = P.id;
-  stars = {}; stats = {}; badges = {}; checkins = [];
+  stars = {}; stats = {}; mastery = {}; badges = {}; checkins = [];
   spent = 0; starLog = {}; daily = null; redeems = []; levelSeen = 1; EXTRA = {};
   dressupPreview = {};
   dressupSelectedId = null;
   reviewEntries = []; reviewsAvailable = true;
-  saveStars(); saveStats(); saveBadges(); saveCheckins();
+  saveStars(); saveStats(); saveMastery(); saveBadges(); saveCheckins();
   saveSpent(); saveStarLog(); saveDaily(); saveRedeems(); saveLevel(); saveExtra();
   startStudyTimer();
   const reviewsSaved = saveReviews();
@@ -2884,59 +2983,105 @@ const GAMES = {
         hintSteps:[task.hint], explanation:task.hint,
         options:shuffle(task.options.map(label => ({label, ok:label === task.answer})))};
     }},
-    {id:'word', name:'生活应用题', icon:'🛒', sub:'读题解决 20 以内问题', gen(){
-      const add = Math.random() < .5;
+    {id:'word', name:'生活应用题', icon:'🛒', sub:'先理解情境 · 再解决问题', gen(){
       const difficulty = currentDifficultyLevel('word');
-      let a, b;
-      if (add){
-        const minA = difficulty === 1 ? 2 : (difficulty === 2 ? 3 : 6);
-        const maxA = difficulty === 1 ? 6 : (difficulty === 2 ? 10 : 14);
-        a = minA + Math.floor(Math.random() * (maxA - minA + 1));
-        const maxB = Math.min(difficulty === 1 ? 4 : (difficulty === 2 ? 8 : 10), 20 - a);
-        b = 1 + Math.floor(Math.random() * maxB);
+      const twoStep = difficulty === 3 && Math.random() < .4;
+      const add = Math.random() < .5;
+      let a, b, c = 0, answer, storyType, story, operation, relation;
+      if (twoStep){
+        a = 8 + Math.floor(Math.random()*5);
+        b = 2 + Math.floor(Math.random()*5);
+        while (a + b > 18) b--;
+        c = 2 + Math.floor(Math.random()*Math.min(4, a + b - 2));
+        answer = a + b - c;
+        storyType = 'two-step'; operation = '+ −'; relation = '先合起来，再送出一部分';
+      } else if (add){
+        const levels = [
+          {minA:2,maxA:6,maxB:5},{minA:3,maxA:10,maxB:8},{minA:6,maxA:14,maxB:10}
+        ][difficulty-1];
+        a = levels.minA + Math.floor(Math.random()*(levels.maxA-levels.minA+1));
+        b = 1 + Math.floor(Math.random()*Math.min(levels.maxB, 20-a));
+        answer = a+b; storyType = 'addition'; operation = '+'; relation = '两部分合起来';
       } else {
-        a = difficulty === 1 ? 12 + Math.floor(Math.random()*8)
-          : (difficulty === 2 ? 11 + Math.floor(Math.random()*9) : 11 + Math.floor(Math.random()*10));
+        a = difficulty === 1 ? 11 + Math.floor(Math.random()*7)
+          : (difficulty === 2 ? 12 + Math.floor(Math.random()*8) : 13 + Math.floor(Math.random()*7));
         const units = a % 10;
-        const minB = difficulty === 1 ? 1 : (difficulty === 2 ? units + 1 : 1);
-        const maxB = difficulty === 1 ? Math.max(1, units) : Math.min(difficulty === 2 ? minB + 4 : 12, a - 1);
-        b = minB + Math.floor(Math.random() * (maxB - minB + 1));
+        const minB = difficulty === 1 ? Math.max(1, units - 2) : (difficulty === 2 ? units + 1 : 2);
+        const maxB = difficulty === 1 ? Math.min(a - 1, units + 2)
+          : (difficulty === 2 ? Math.min(a - 1, minB + 4) : Math.min(12, a - 2));
+        b = Math.max(1, minB + Math.floor(Math.random()*(Math.max(1,maxB-minB+1))));
+        if (b >= a) b = a - 1;
+        answer = a-b; storyType = 'subtraction'; operation = '−'; relation = '从总数里去掉一部分';
       }
-      const answer = add ? a+b : a-b;
-      const item = [
-        {name:'苹果', emoji:'🍎'}, {name:'气球', emoji:'🎈'},
-        {name:'贴纸', emoji:'⭐'}, {name:'积木', emoji:'🧱'}
-      ][Math.floor(Math.random()*4)];
-      const story = add
-        ? '小明有 '+a+' 个'+item.name+'，又得到 '+b+' 个，现在一共有多少个？'
-        : '盒子里有 '+a+' 个'+item.name+'，拿走 '+b+' 个，还剩多少个？';
+      const people = ['小明','小红','乐乐','朵朵','安安'];
+      const name = people[Math.floor(Math.random()*people.length)];
+      const items = [
+        {name:'苹果',emoji:'🍎'},{name:'橘子',emoji:'🍊'},{name:'贴纸',emoji:'⭐'},
+        {name:'积木',emoji:'🧱'},{name:'饼干',emoji:'🍪'},{name:'气球',emoji:'🎈'}
+      ];
+      const item = items[Math.floor(Math.random()*items.length)];
+      if (twoStep){
+        story = name+'有 '+a+' 个'+item.name+'，又得到 '+b+' 个，送给朋友 '+c+' 个，现在有多少个？';
+      } else if (add){
+        const templates = [
+          name+'有 '+a+' 个'+item.name+'，又得到 '+b+' 个，现在一共有多少个？',
+          name+'先拿来 '+a+' 个'+item.name+'，又拿来 '+b+' 个，一共有多少个？',
+          '盘子里有 '+a+' 个'+item.name+'，又放进 '+b+' 个，现在有多少个？'
+        ];
+        story = templates[Math.floor(Math.random()*templates.length)];
+      } else {
+        const templates = [
+          name+'有 '+a+' 个'+item.name+'，拿走 '+b+' 个，还剩多少个？',
+          name+'原来有 '+a+' 个'+item.name+'，用掉 '+b+' 个，还剩多少个？',
+          '篮子里有 '+a+' 个'+item.name+'，送出 '+b+' 个，还剩多少个？'
+        ];
+        story = templates[Math.floor(Math.random()*templates.length)];
+      }
       const values = new Set([answer]);
-      while (values.size < 4){
-        const offset = 1 + Math.floor(Math.random()*3);
-        values.add(Math.max(0, Math.min(20, answer + (Math.random()<.5 ? -offset : offset))));
+      const likelyMistakes = twoStep ? [a+b, Math.max(0,a-c), a+b+c]
+        : (add ? [Math.max(0,a-b),a+b+1,a+b-1,a+1] : [a+b,Math.max(0,b-1),answer+1,answer-1]);
+      likelyMistakes.forEach(value => { if (value !== answer && value >= 0 && value <= 20 && values.size < 4) values.add(value); });
+      for (let offset=1; values.size<4 && offset<10; offset++){
+        for (const candidate of [answer-offset,answer+offset]){
+          if (candidate>=0 && candidate<=20 && values.size<4) values.add(candidate);
+        }
       }
-      const firstGroup = Array.from({length:a}, (_, index) =>
-        '<span class="story-fruit'+(!add && index >= answer ? ' take-away' : '')+'" style="--item-index:'+index+'">'+item.emoji+'</span>'
-      ).join('');
-      const changedGroup = Array.from({length:b}, (_, index) =>
-        '<span class="story-fruit '+(add ? 'arriving' : 'taken')+'" style="--item-index:'+index+'">'+item.emoji+'</span>'
-      ).join('');
-      const operation = add ? '+' : '−';
-      const changeLabel = add ? '又得到 '+b+' 个' : '拿走 '+b+' 个';
-      const storyDisplay = '<div class="story-scene '+(add ? 'addition' : 'subtraction')+'">'
-        + '<div class="story-equation">'+a+' '+operation+' '+b+' = ?</div>'
-        + '<div class="story-groups">'
-        + '<div class="story-group"><div class="story-group-title">原来有 '+a+' 个'+item.name+'</div><div class="story-fruits">'+firstGroup+'</div></div>'
-        + '<div class="story-operation">'+operation+'</div>'
-        + '<div class="story-group"><div class="story-group-title">'+changeLabel+'</div><div class="story-fruits">'+changedGroup+'</div></div>'
-        + '</div><div class="story-question">'+(add ? '现在一共有多少个？' : '还剩多少个？')+'</div></div>';
-      return { prompt:'读一读，想一想，再列式计算', speech:story,
-        display:storyDisplay,
-        hintSteps:add
-          ? ['先找出原来有多少个，又得到多少个。','把两个数量合起来，用加法计算。']
-          : ['先找出原来有多少个，又拿走多少个。','从原来的数量里减去拿走的数量。'],
-        explanation:a+' '+operation+' '+b+' = '+answer+'。',
-        options:shuffle([...values].map(v=>({label:String(v), ok:v===answer}))) };
+      let storyDisplay;
+      if (twoStep){
+        storyDisplay = '<div class="story-scene addition story-two-step">'
+          + '<div class="story-story-text">'+story+'</div>'
+          + '<div class="story-two-step-flow"><span>原来 '+a+' 个</span><b>→</b><span>又得到 '+b+' 个</span><b>→</b><span>送出 '+c+' 个</span></div>'
+          + '<div class="story-question">先想清楚每一步发生了什么，再计算。</div></div>';
+      } else {
+        const firstGroup = Array.from({length:a}, (_, index) =>
+          '<span class="story-fruit'+(!add && index >= answer ? ' take-away' : '')+'" style="--item-index:'+index+'">'+item.emoji+'</span>'
+        ).join('');
+        const changedGroup = Array.from({length:b}, (_, index) =>
+          '<span class="story-fruit '+(add ? 'arriving' : 'taken')+'" style="--item-index:'+index+'">'+item.emoji+'</span>'
+        ).join('');
+        const sign = add ? '＋' : '－';
+        const changeLabel = add ? '又得到 '+b+' 个' : '拿走 '+b+' 个';
+        storyDisplay = '<div class="story-scene '+(add ? 'addition' : 'subtraction')+'">'
+          + '<div class="story-story-text">'+story+'</div>'
+          + '<div class="story-groups">'
+          + '<div class="story-group"><div class="story-group-title">原来有 '+a+' 个'+item.name+'</div><div class="story-fruits">'+firstGroup+'</div></div>'
+          + '<div class="story-operation">'+sign+'</div>'
+          + '<div class="story-group"><div class="story-group-title">'+changeLabel+'</div><div class="story-fruits">'+changedGroup+'</div></div>'
+          + '</div><div class="story-question">看懂了故事，再算一算。</div></div>';
+      }
+      const hintSteps = twoStep
+        ? ['先找出原来有多少个，又得到多少个。','把这两部分合起来，再找出送出了多少个。','从合起来的总数里减去送出的数量。']
+        : (add
+          ? ['先找出原来有多少个。','“又得到、又拿来、又放进”表示增加，要把两部分合起来。','用加法计算总数。']
+          : ['先找出原来一共有多少个。','“拿走、用掉、送出”表示减少。','从总数里去掉一部分，用减法计算。']);
+      return {
+        prompt:'读一读，先想清楚发生了什么，再算出答案', speech:story,
+        display:storyDisplay, storyType, hintSteps,
+        explanation:twoStep
+          ? a+' + '+b+' − '+c+' = '+answer+'。先算 '+a+' + '+b+' = '+(a+b)+'，再算 '+(a+b)+' − '+c+' = '+answer+'。'
+          : a+' '+operation+' '+b+' = '+answer+'。'+relation+'，所以用'+(add?'加法':'减法')+'。',
+        options:shuffle([...values].map(v=>({label:String(v), ok:v===answer})))
+      };
     }},
     {id:'add10', name:'10以内加法', icon:'➕', sub:'一位数进位 · 和超过10', gen(){
       const difficulty = currentDifficultyLevel('add10');
@@ -3108,7 +3253,7 @@ const GAMES = {
       };
     }},
     {id:'en-picture-word', stage:'talk', name:'看图认词', icon:'🖼️', sub:'从听懂过渡到认读单词', gen(){
-      const pool = window.ENGLISH_COURSE.allWords;
+      const pool = window.ENGLISH_COURSE.wordThemes.flatMap(theme => theme.words.slice(0, 4));
       const t = pool[Math.floor(Math.random()*pool.length)];
       const wrong = pick(pool, 2, [t]);
       return {
@@ -3226,6 +3371,186 @@ const SUBJECT_META = [
   {id:'science', name:'科学', icon:'🔬', cls:'c-science', desc:'五感 · 生物 · 天气'}
 ];
 
+/* ================= 知识点掌握度 ================= */
+const MASTERY_SKILLS = {
+  ch_radicals:{subject:'chinese', label:'偏旁与形近字', gameId:'hanzi-shapes'},
+  ch_hanzi:{subject:'chinese', label:'汉字认读', gameId:'py'},
+  ch_sentence:{subject:'chinese', label:'句子语境', gameId:'sent'},
+  ch_antonym:{subject:'chinese', label:'反义词', gameId:'antonym'},
+  ch_whole:{subject:'chinese', label:'整体认读', gameId:'zhengti'},
+  math_carry_add:{subject:'math', label:'一位数进位加法', gameId:'add10'},
+  math_make_ten:{subject:'math', label:'凑十进位加法', gameId:'add20'},
+  math_add_plain:{subject:'math', label:'20以内不进位加法', gameId:'add20'},
+  math_sub_borrow:{subject:'math', label:'20以内退位减法', gameId:'sub20'},
+  math_sub_plain:{subject:'math', label:'20以内不退位减法', gameId:'sub20'},
+  math_word_add:{subject:'math', label:'应用题·加法', gameId:'word'},
+  math_word_sub:{subject:'math', label:'应用题·减法', gameId:'word'},
+  math_word_two_step:{subject:'math', label:'两步应用题', gameId:'word'},
+  math_compare:{subject:'math', label:'比大小', gameId:'compare'},
+  math_pattern:{subject:'math', label:'找规律', gameId:'pattern'},
+  math_clock_whole:{subject:'math', label:'整点拨钟', gameId:'clock'},
+  math_clock_half:{subject:'math', label:'半点认读与拨钟', gameId:'clock'},
+  math_sharing:{subject:'math', label:'平均分', gameId:'life-tools'},
+  math_life_compare:{subject:'math', label:'比多少', gameId:'life-tools'},
+  math_life_add:{subject:'math', label:'生活加法', gameId:'life-tools'},
+  math_life_sub:{subject:'math', label:'生活减法', gameId:'life-tools'},
+  en_letters:{subject:'english', label:'字母大小写', gameId:'en-letters-am'},
+  en_listen:{subject:'english', label:'听词选图', gameId:'en-colors'},
+  en_picture_word:{subject:'english', label:'看图认词', gameId:'en-picture-word'},
+  en_talk:{subject:'english', label:'生活短句', gameId:'en-talk'},
+  en_phonics:{subject:'english', label:'短元音拼读', gameId:'en-phonics'},
+  en_reading:{subject:'english', label:'听句选图', gameId:'en-reading'},
+  sci_classify:{subject:'science', label:'动物植物与非生物', gameId:'sort'},
+  sci_odd:{subject:'science', label:'找不同类', gameId:'sort'},
+  sci_weather:{subject:'science', label:'天气与生活', gameId:'weather'},
+  sci_senses:{subject:'science', label:'五感观察', gameId:'senses'},
+  sci_homes:{subject:'science', label:'动物的家', gameId:'home'}
+};
+function masterySkillFor(subject, gameId, question){
+  const prompt = String(question && question.prompt || '');
+  if (subject === 'chinese'){
+    if (gameId === 'hanzi-shapes') return 'ch_radicals';
+    if (gameId === 'py') return 'ch_hanzi';
+    if (gameId === 'sent') return 'ch_sentence';
+    if (gameId === 'antonym') return 'ch_antonym';
+    if (gameId === 'zhengti') return 'ch_whole';
+  }
+  if (subject === 'math'){
+    if (gameId === 'add10') return 'math_carry_add';
+    if (gameId === 'add20'){
+      const m = prompt.match(/(\d+)\s*\+\s*(\d+)/);
+      return m && (Number(m[1]) % 10 + Number(m[2]) % 10 >= 10) ? 'math_make_ten' : 'math_add_plain';
+    }
+    if (gameId === 'sub20'){
+      const m = prompt.match(/(\d+)\s*[−-]\s*(\d+)/);
+      return m && Number(m[1]) % 10 < Number(m[2]) % 10 ? 'math_sub_borrow' : 'math_sub_plain';
+    }
+    if (gameId === 'word'){
+      if (question && question.storyType === 'two-step') return 'math_word_two_step';
+      if (question && question.storyType === 'subtraction') return 'math_word_sub';
+      if (/story-scene subtraction/.test(String(question && question.display))) return 'math_word_sub';
+      return 'math_word_add';
+    }
+    if (gameId === 'compare') return 'math_compare';
+    if (gameId === 'pattern') return 'math_pattern';
+    if (gameId === 'clock'){
+      return question && question.clockTask && question.clockTask.targetMinutes % 60 === 30
+        ? 'math_clock_half' : 'math_clock_whole';
+    }
+    if (gameId === 'life-tools'){
+      if (prompt.includes('平均分')) return 'math_sharing';
+      if (prompt.includes('谁的多')) return 'math_life_compare';
+      if (prompt.includes('钟面')) return 'math_clock_half';
+      return prompt.includes('还剩') ? 'math_life_sub' : 'math_life_add';
+    }
+  }
+  if (subject === 'english'){
+    if (gameId === 'en-letters-am' || gameId === 'en-letters-nz') return 'en_letters';
+    if (['en-colors','en-animals','en-daily'].includes(gameId)) return 'en_listen';
+    if (gameId === 'en-picture-word') return 'en_picture_word';
+    if (gameId === 'en-talk') return 'en_talk';
+    if (gameId === 'en-phonics') return 'en_phonics';
+    if (gameId === 'en-reading') return 'en_reading';
+  }
+  if (subject === 'science'){
+    if (gameId === 'sort') return prompt.includes('属于哪一类') ? 'sci_classify' : 'sci_odd';
+    if (gameId === 'weather') return 'sci_weather';
+    if (gameId === 'senses') return 'sci_senses';
+    if (gameId === 'home') return 'sci_homes';
+  }
+  return '';
+}
+function masteryMetrics(record){
+  const firstAttempts = Number(record && record.firstAttempts) || 0;
+  const firstCorrect = Number(record && record.firstCorrect) || 0;
+  const attempts = Number(record && record.attempts) || 0;
+  const correct = Number(record && record.correct) || 0;
+  const hintUses = Number(record && record.hintUses) || 0;
+  const correctDays = Array.isArray(record && record.correctDays) ? record.correctDays.length : 0;
+  const firstAccuracy = firstAttempts ? firstCorrect / firstAttempts : 0;
+  const accuracy = attempts ? correct / attempts : 0;
+  const hintRate = firstAttempts ? Math.min(1, hintUses / firstAttempts) : 0;
+  const score = firstAttempts
+    ? Math.round(100 * (0.7 * firstAccuracy + 0.2 * accuracy + 0.1 * Math.min(1, correctDays / 3)) * (1 - hintRate * 0.15))
+    : 0;
+  let level = 0;
+  if (firstAttempts){
+    level = 1;
+    if (firstAttempts >= 3 && score >= 62) level = 2;
+    if (firstAttempts >= 5 && score >= 82 && correctDays >= 3) level = 3;
+  }
+  const labels = ['未开始','学习中','熟悉','已掌握'];
+  return {
+    score, level, label:labels[level], firstAccuracy, accuracy, hintUses, correctDays,
+    firstAttempts, firstCorrect, attempts, correct
+  };
+}
+function nextMasteryReviewDate(correct, streak){
+  const intervals = [1, 2, 4, 7, 14];
+  if (!correct) return todayStr();
+  const parts = todayStr().split('-').map(Number);
+  const date = new Date(parts[0], parts[1] - 1, parts[2]);
+  date.setDate(date.getDate() + intervals[Math.min(intervals.length - 1, Math.max(0, streak - 1))]);
+  return todayStr(date);
+}
+function recordMasteryEvidence(subject, gameId, question, evidence){
+  const skillId = masterySkillFor(subject, gameId, question);
+  if (!skillId || !MASTERY_SKILLS[skillId]) return null;
+  const correct = evidence && evidence.correct === true;
+  const hintUsed = evidence && evidence.hintUsed === true;
+  const record = mastery[skillId] || {
+    attempts:0, correct:0, firstAttempts:0, firstCorrect:0, hintUses:0,
+    correctDays:[], streak:0, totalElapsedMs:0, recoveries:0
+  };
+  record.attempts++;
+  if (correct) record.correct++;
+  if (!evidence || evidence.firstTry !== false){
+    record.firstAttempts++;
+    if (correct) record.firstCorrect++;
+  } else if (correct){
+    record.recoveries = (record.recoveries || 0) + 1;
+  }
+  if (hintUsed) record.hintUses++;
+  const today = todayStr();
+  if (correct && !record.correctDays.includes(today)) record.correctDays.push(today);
+  if (record.correctDays.length > 14) record.correctDays = record.correctDays.slice(-14);
+  record.streak = correct ? (record.lastResult === 'correct' ? (record.streak || 0) + 1 : 1) : 0;
+  record.lastResult = correct ? 'correct' : 'wrong';
+  record.lastAt = new Date().toISOString();
+  record.lastDate = today;
+  record.totalElapsedMs = (Number(record.totalElapsedMs) || 0) + Math.max(0, Math.min(600000, Number(evidence && evidence.elapsedMs) || 0));
+  record.nextReviewDate = nextMasteryReviewDate(correct, record.streak);
+  mastery[skillId] = record;
+  saveMastery();
+  return skillId;
+}
+function masteryRecommendations(limit){
+  const rows = Object.entries(mastery).map(([id, record]) => {
+    const meta = MASTERY_SKILLS[id];
+    if (!meta) return null;
+    const metrics = masteryMetrics(record);
+    const due = !record.nextReviewDate || record.nextReviewDate <= todayStr();
+    let priority = 0;
+    if (metrics.score < 60) priority = 130;
+    else if (metrics.score < 78) priority = due ? 118 : 96;
+    else if (due && metrics.level < 3) priority = 88;
+    return priority ? {id, meta, record, metrics, due, priority} : null;
+  }).filter(Boolean).sort((a, b) => b.priority - a.priority || a.metrics.score - b.metrics.score);
+  return rows.slice(0, Math.max(0, limit || 2)).map(row => {
+    const subject = SUBJECT_META.find(item => item.id === row.meta.subject);
+    const game = (GAMES[row.meta.subject] || []).find(item => item.id === row.meta.gameId);
+    if (!game) return null;
+    const reason = row.metrics.score < 60
+      ? '掌握度 '+row.metrics.score+'% · 先补牢这个知识点'
+      : (row.due ? '到了巩固时间 · 掌握度 '+row.metrics.score+'%' : '掌握度 '+row.metrics.score+'% · 再练到稳定');
+    return {
+      type:'game', sid:row.meta.subject, gid:row.meta.gameId, game,
+      icon:game.icon || subject.icon, name:row.meta.label,
+      subject:subject.name, sub:game.sub, reason, mastery:true, skillId:row.id
+    };
+  }).filter(Boolean);
+}
+
 /* ================= 个性化推荐与学习计划 ================= */
 function getGameLearningStates(){
   const pendingByGame = new Map();
@@ -3264,6 +3589,7 @@ function getGameLearningStates(){
 function getLearningRecommendations(limit){
   const maxItems = Number.isInteger(limit) && limit > 0 ? limit : 2;
   const items = [];
+  const chosenGames = new Set();
   const pendingCount = reviewEntries.filter(entry => !entry.mastered).length;
   if (pendingCount){
     items.push({
@@ -3271,8 +3597,14 @@ function getLearningRecommendations(limit){
       reason:'有 '+pendingCount+' 项待复习'
     });
   }
+  masteryRecommendations(maxItems).forEach(item => {
+    if (items.length >= maxItems || chosenGames.has(item.sid + ':' + item.gid)) return;
+    chosenGames.add(item.sid + ':' + item.gid);
+    items.push(item);
+  });
   getGameLearningStates().forEach(state => {
     if (items.length >= maxItems) return;
+    if (chosenGames.has(state.subject.id + ':' + state.game.id)) return;
     if (pendingCount && state.pending) return;
     let reason = '继续练习，积累熟悉度';
     if (state.pending) reason = '这关有 '+state.pending+' 项待复习';
@@ -3392,6 +3724,7 @@ function snapshotQuestion(q){
     autoSpeech:q.autoSpeech || '', autoSpeechLang:q.autoSpeechLang || '',
     optSpeechLang:q.optSpeechLang || '', keypad:!!q.keypad, parentJudgment:!!q.parentJudgment,
     knownChar:q.knownChar || '', showWordAfter:!!q.showWordAfter,
+    storyType:q.storyType || '',
     clockTask:q.clockTask ? {
       targetMinutes:q.clockTask.targetMinutes,
       targetLabel:q.clockTask.targetLabel,
@@ -3456,6 +3789,7 @@ function reviewGame(sid, gid){
 }
 function reviewSkillKey(gameId, question){
   if (gameId === 'word'){
+    if (question.storyType === 'two-step') return 'two-step';
     if (/story-scene addition/.test(question.display)) return 'addition';
     if (/story-scene subtraction/.test(question.display)) return 'subtraction';
     return null;
@@ -3693,6 +4027,7 @@ function renderSubjectGrid(selector, returnTab){
 }
 function continueProgressText(item){
   if (item.type === 'review') return item.reason;
+  if (item.mastery) return item.reason;
   const score = stats[item.gid] || {};
   const attempts = Number.isFinite(score.a) ? Math.max(0, Math.floor(score.a)) : 0;
   const correct = Number.isFinite(score.c) ? Math.max(0, Math.min(attempts, Math.floor(score.c))) : 0;
@@ -3798,7 +4133,177 @@ function renderHome(){
   renderStudyClock();
   updateHUD();
 }
+/* ================= 英语微课：先学、再带练、后闯关 ================= */
+const EL = { gameId:null, cards:[], played:[], phase:'learn', guided:[], index:0, options:[], feedback:'', locked:false, token:0 };
+function englishLessonCards(gameId){
+  const course = window.ENGLISH_COURSE;
+  if (!course) return [];
+  if (gameId === 'en-letters-am' || gameId === 'en-letters-nz'){
+    const pool = gameId === 'en-letters-am' ? course.alphabet.slice(0, 13) : course.alphabet.slice(13);
+    return pool.map(item => ({
+      emoji:item.emoji, main:item.L, title:item.L+' '+item.l,
+      detail:item.word+' · '+item.zh, speak:item.L+'. '+item.word,
+      tip:'先听字母名，再跟读后面的例词。'
+    }));
+  }
+  if (gameId === 'en-colors' || gameId === 'en-animals' || gameId === 'en-daily'){
+    const themeId = {'en-colors':'basics','en-animals':'animals','en-daily':'daily'}[gameId];
+    const theme = course.wordThemes.find(item => item.id === themeId);
+    return theme.words.map(item => ({
+      emoji:item.emoji, main:'', title:item.en, detail:item.zh,
+      speak:item.en, tip:'听一听，指着图片跟读两遍。'
+    }));
+  }
+  if (gameId === 'en-picture-word'){
+    return course.wordThemes.flatMap(theme => theme.words.slice(0, 4)).map(item => ({
+      emoji:item.emoji, main:'', title:item.en, detail:item.zh,
+      speak:item.en, tip:'先看图片想英语，再点卡片核对发音。'
+    }));
+  }
+  if (gameId === 'en-talk'){
+    return course.situations.map(item => ({
+      emoji:item.emoji, main:'', title:item.answer, detail:course.phrases[item.answer] || '',
+      speak:item.answer, tip:item.zh
+    }));
+  }
+  if (gameId === 'en-phonics'){
+    return course.phonics.map(item => ({
+      emoji:item.e, main:item.w.split('').join(' '), title:item.w, detail:item.zh,
+      speak:item.w, tip:'把每个字母的声音连起来，再完整读一遍。'
+    }));
+  }
+  if (gameId === 'en-reading'){
+    return course.reading.map(item => ({
+      emoji:item.ok.e, main:'', title:item.s, detail:item.zh,
+      speak:item.s, tip:'先听整句，再找出句子里的关键词。'
+    }));
+  }
+  return [];
+}
+function startEnglishLesson(gameId){
+  const game = GAMES.english.find(item => item.id === gameId);
+  const cards = englishLessonCards(gameId);
+  if (!game || !cards.length){
+    startGame('english', gameId);
+    return;
+  }
+  const middle = Math.floor(cards.length / 2);
+  const guided = cards.length > 3 ? [cards[1], cards[middle]] : cards.slice(0, 2);
+  EL.gameId = gameId;
+  EL.cards = cards;
+  EL.played = [];
+  EL.phase = 'learn';
+  EL.guided = guided;
+  EL.index = 0;
+  EL.options = [];
+  EL.feedback = '';
+  EL.locked = false;
+  EL.token++;
+  renderEnglishLesson();
+  showScreen('english-lesson');
+}
+function playEnglishLessonCard(index){
+  const card = EL.cards[index];
+  if (!card) return;
+  if (!EL.played.includes(index)) EL.played.push(index);
+  speak(card.speak, 'en-US');
+  renderEnglishLesson();
+}
+function beginEnglishGuided(){
+  if (EL.played.length < Math.min(3, EL.cards.length)) return;
+  EL.phase = 'guided';
+  EL.index = 0;
+  EL.feedback = '';
+  EL.locked = false;
+  prepareEnglishGuidedQuestion();
+  renderEnglishLesson();
+}
+function prepareEnglishGuidedQuestion(){
+  const card = EL.guided[EL.index];
+  const others = EL.cards.filter(item => item !== card && item.title !== card.title).slice().sort(() => Math.random() - .5).slice(0, 2);
+  EL.options = shuffle([{card, ok:true}, ...others.map(item => ({card:item, ok:false}))]);
+  EL.feedback = '';
+  EL.locked = false;
+}
+function replayEnglishGuidedCard(){
+  const target = EL.guided[EL.index];
+  if (target) speak(target.speak, 'en-US');
+}
+function answerEnglishGuided(index){
+  const choice = EL.options[index];
+  const target = EL.guided[EL.index];
+  if (!choice || !target || EL.locked) return;
+  if (!choice.ok){
+    EL.feedback = '再听一听：'+target.title+'。不扣星星，慢慢来。';
+    speak(target.speak, 'en-US');
+    renderEnglishLesson();
+    return;
+  }
+  sfx('correct');
+  EL.locked = true;
+  EL.feedback = '答对啦！跟读一遍：'+target.title;
+  speak(target.speak, 'en-US');
+  renderEnglishLesson();
+  const token = EL.token;
+  setTimeout(() => {
+    if (token !== EL.token || EL.phase !== 'guided') return;
+    if (EL.index + 1 < EL.guided.length){
+      EL.index++;
+      prepareEnglishGuidedQuestion();
+    } else {
+      EL.phase = 'ready';
+    }
+    renderEnglishLesson();
+  }, 1100);
+}
+function renderEnglishLesson(){
+  const game = GAMES.english.find(item => item.id === EL.gameId);
+  if (!game){
+    $('#englishLessonBody').innerHTML = '<div class="card">微课内容暂时不可用。</div>';
+    return;
+  }
+  $('#englishLessonTitle').textContent = game.icon+' '+game.name+' · 先学后练';
+  const labels = {learn:'① 学一学', guided:'② 带一带', ready:'③ 去闯关'};
+  let html = '<div class="english-micro-steps">'
+    + ['learn','guided','ready'].map(phase => '<span class="'+(EL.phase === phase ? 'active' : '')+'">'+labels[phase]+'</span>').join('')
+    + '</div>';
+  if (EL.phase === 'learn'){
+    const need = Math.min(3, EL.cards.length);
+    html += '<section class="english-micro-panel"><div class="english-micro-intro"><h2>先听一听、读一读</h2>'
+      + '<p>点卡片听标准发音，并跟着读两遍。至少听 '+need+' 张卡片，再进入带练。</p></div>'
+      + '<div class="english-card-grid">'+EL.cards.map((card, index) =>
+        '<button class="english-micro-card'+(EL.played.includes(index) ? ' played' : '')+'" onclick="playEnglishLessonCard('+index+')">'
+        + '<span class="em-emoji">'+card.emoji+'</span>'
+        + (card.main ? '<b class="em-main">'+escapeText(card.main)+'</b>' : '')
+        + '<span class="em-title">'+escapeText(card.title)+'</span>'
+        + '<small>'+escapeText(card.detail)+'</small>'
+        + '<span class="em-tip">'+escapeText(card.tip)+'</span></button>').join('')+'</div>'
+      + '<div class="english-micro-actions"><span>已听 '+EL.played.length+'/'+EL.cards.length+' 张</span>'
+      + '<button class="les-btn primary" onclick="beginEnglishGuided()"'+(EL.played.length < need ? ' disabled' : '')+'>我学完了，带我练一练 →</button></div></section>';
+  } else if (EL.phase === 'guided'){
+    const target = EL.guided[EL.index];
+    html += '<section class="english-micro-panel guided"><div class="english-micro-intro"><h2>带一带 · 第 '+(EL.index+1)+'/'+EL.guided.length+' 题</h2>'
+      + '<p>这一轮不扣星星。听一听，再从下面选出刚才学过的内容。</p></div>'
+      + '<div class="english-guided-card"><span>'+target.emoji+'</span><p>'+escapeText(target.detail)+'</p>'
+      + '<button type="button" class="les-btn" onclick="replayEnglishGuidedCard()">🔊 再听一遍</button></div>'
+      + '<div class="english-guided-options">'+EL.options.map((option, index) =>
+        '<button class="eng-guided-option'+(option.ok && EL.locked ? ' correct' : '')+'" onclick="answerEnglishGuided('+index+')"'+(EL.locked?' disabled':'')+'>'+escapeText(option.card.title)+'</button>').join('')+'</div>'
+      + (EL.feedback ? '<p class="english-guided-feedback" role="status">'+escapeText(EL.feedback)+'</p>' : '')+'</section>';
+  } else {
+    html += '<section class="english-micro-panel ready"><span class="ready-emoji">🎉</span>'
+      + '<h2>准备好了，去闯关！</h2><p>刚才已经听过并跟读了 '+EL.cards.length+' 张卡片，还完成了 2 次带练。'
+      + '接下来独立答题，答对可以收集星星。</p>'
+      + '<div class="english-micro-actions"><button class="les-btn" onclick="startEnglishLesson(\''+EL.gameId+'\')">↺ 再学一遍</button>'
+      + '<button class="les-btn primary" onclick="startGame(\'english\',\''+EL.gameId+'\')">开始独立闯关 →</button></div></section>';
+  }
+  $('#englishLessonBody').innerHTML = html;
+}
 function openGame(sid, gid){
+  const englishGame = sid === 'english' && GAMES.english.find(item => item.id === gid);
+  if (englishGame && window.ENGLISH_COURSE && englishLessonCards(gid).length){
+    startEnglishLesson(gid);
+    return;
+  }
   startGame(sid, gid);
 }
 function openSubject(sid, returnTab){
@@ -3830,7 +4335,7 @@ function renderSubject(sid){
           + '<div class="english-stage-games">'+games.map(game =>
             '<button class="game-card english-game-card" onclick="openGame(\'english\',\''+game.id+'\')">'
             + '<span class="g-icon">'+game.icon+'</span><span class="g-name">'+game.name+'</span>'
-            + '<span class="g-sub">'+game.sub+'</span>'+levelDots(game.id)
+            + '<span class="g-sub">先学后练 · '+game.sub+'</span>'+levelDots(game.id)
             + '<span class="g-stars">'+appIconSvg('star')+' '+gameStars(game.id)+' · 第'+levelOf(game.id)+'关</span></button>'
           ).join('')+'</div></section>';
       }).join('')+'</div>';
@@ -3866,6 +4371,7 @@ function startGame(sid, gid){
 let currentQ = null;
 const recentQuestions = new Map();
 let questionRenderId = 0;
+let masteryAttempt = null;
 function nextFreshQuestion(game, subject, gameId){
   const profile = P ? P.id : '';
   const historyKey = JSON.stringify([profile, subject, gameId]);
@@ -3994,6 +4500,7 @@ function showQuestionHints(box, question, gameId){
   const steps = getQuestionHintSteps(question, gameId);
   let stepIndex = 0;
   button.onclick = () => {
+    if (typeof masteryAttempt !== 'undefined' && masteryAttempt) masteryAttempt.usedHint = true;
     text.textContent = steps[stepIndex];
     stepIndex++;
     if (stepIndex >= steps.length){
@@ -4015,6 +4522,12 @@ function renderQuestion(savedQuestion){
   const generatedQuestion = savedQuestion || nextFreshQuestion(g, CUR.subject, CUR.game);
   const q = savedQuestion ? savedQuestion : applyQuestionDifficulty(generatedQuestion, CUR.game);
   currentQ = q;
+  masteryAttempt = {
+    skillId:masterySkillFor(CUR.subject, CUR.game, q),
+    recorded:false,
+    usedHint:false,
+    startedAt:Date.now()
+  };
   const box = $('#q-box');
   let html = '<div class="prompt">'
     + (q.speech ? '<button type="button" class="speak-btn" id="sp-btn" aria-label="播放题目">'+appIconSvg('sound')+'</button>' : '')
@@ -4080,6 +4593,13 @@ function renderQuestion(savedQuestion){
       button.onclick = () => {
         const recognized = button.dataset.recognized === 'true';
         track(CUR.game, recognized, false);
+        if (masteryAttempt && masteryAttempt.skillId && !masteryAttempt.recorded){
+          masteryAttempt.recorded = true;
+          recordMasteryEvidence(CUR.subject, CUR.game, q, {
+            correct:recognized, firstTry:true, hintUsed:false,
+            elapsedMs:Date.now() - masteryAttempt.startedAt
+          });
+        }
         box.querySelectorAll('.recognition-action').forEach(action => action.disabled = true);
         box.querySelectorAll('[data-hanzi-level]').forEach(action => action.disabled = true);
         if (recognized){
@@ -4134,6 +4654,20 @@ function renderQuestion(savedQuestion){
         : selectedOption;
       const progress = track(CUR.game.startsWith('lesson-') ? 'lesson' : CUR.game, !!o.ok);
       const difficultyNote = difficultyChangeMessage(progress);
+      if (masteryAttempt && masteryAttempt.skillId){
+        if (!masteryAttempt.recorded){
+          masteryAttempt.recorded = true;
+          recordMasteryEvidence(CUR.subject, CUR.game, q, {
+            correct:!!o.ok, firstTry:true, hintUsed:masteryAttempt.usedHint,
+            elapsedMs:Date.now() - masteryAttempt.startedAt
+          });
+        } else if (o.ok){
+          recordMasteryEvidence(CUR.subject, CUR.game, q, {
+            correct:true, firstTry:false, hintUsed:masteryAttempt.usedHint,
+            elapsedMs:0
+          });
+        }
+      }
       if (o.ok){
         if (q.knownChar) markCharacterKnown(q.knownChar);
         btn.classList.add('correct');
@@ -4301,13 +4835,41 @@ function renderReport(){
     });
     html += '</table></div>';
   });
+  const practicedSkills = Object.keys(MASTERY_SKILLS).filter(id => {
+    const record = mastery[id];
+    return record && Number(record.firstAttempts) > 0;
+  });
+  const masteryHtml = practicedSkills.length
+    ? '<div class="mastery-map">' + SUBJECT_META.map(subject => {
+      const ids = practicedSkills.filter(id => MASTERY_SKILLS[id].subject === subject.id);
+      if (!ids.length) return '';
+      return '<section class="mastery-subject"><h3>'+subject.icon+' '+subject.name+'</h3><div class="mastery-skill-list">'
+        + ids.sort((a, b) => masteryMetrics(mastery[a]).score - masteryMetrics(mastery[b]).score).map(id => {
+          const meta = MASTERY_SKILLS[id];
+          const metrics = masteryMetrics(mastery[id]);
+          const record = mastery[id];
+          return '<article class="mastery-skill level-'+metrics.level+'">'
+            + '<div class="mastery-skill-head"><b>'+escapeText(meta.label)+'</b><span>'+metrics.label+' · '+metrics.score+'%</span></div>'
+            + '<div class="mastery-bar" role="progressbar" aria-label="'+escapeText(meta.label)+'掌握度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+metrics.score+'"><i style="width:'+metrics.score+'%"></i></div>'
+            + '<small>首次正确 '+metrics.firstCorrect+'/'+metrics.firstAttempts+' · 提示 '+metrics.hintUses+' 次 · 保持 '+metrics.correctDays+' 天'
+            + (record.nextReviewDate ? ' · 下次巩固 '+escapeText(record.nextReviewDate) : '')+'</small></article>';
+        }).join('') + '</div></section>';
+    }).join('') + '</div>'
+    : '<div class="card mastery-empty">完成几道题后，这里会显示每个知识点的首次正确率、提示使用和隔日保持情况。</div>';
+  const masteryTarget = $('#masteryReport');
+  if (masteryTarget) masteryTarget.innerHTML = masteryHtml;
   $('#reportBody').innerHTML = html;
   $('#repStars').textContent = totalStars();
   $('#repAnswered').textContent = ta;
   $('#repRate').textContent = ta ? Math.round(tc/ta*100)+'%' : '—';
-  $('#repWeak').textContent = weak.length
-    ? '建议多练：' + weak.map(w => '《'+w.name+'》('+w.rate+'%)').join('、')
-    : '暂无明显薄弱点，继续保持！';
+  const weakSkills = practicedSkills.map(id => ({meta:MASTERY_SKILLS[id], metrics:masteryMetrics(mastery[id])}))
+    .filter(item => item.metrics.level < 3 || item.metrics.score < 78)
+    .sort((a, b) => a.metrics.score - b.metrics.score);
+  $('#repWeak').textContent = weakSkills.length
+    ? '优先巩固：' + weakSkills.slice(0, 3).map(item => item.meta.label + '（掌握度 ' + item.metrics.score + '%）').join('、')
+    : (weak.length
+      ? '建议多练：' + weak.map(w => '《'+w.name+'》('+w.rate+'%)').join('、')
+      : '暂无明显薄弱点，继续保持！');
 }
 
 /* ================= 初始化 ================= */
@@ -4327,6 +4889,11 @@ function boot(){
   }
 }
 $('#profileChip').onclick = () => { renderProfiles(); showScreen('profiles'); };
+$('#englishLessonBack').onclick = () => {
+  EL.token++;
+  stopSpeech();
+  openSubject('english','home');
+};
 $('#gameBack').onclick = () => {
   if (reviewSession){ reviewBatch = null; renderReviews(); showScreen('review'); }
   else { renderSubject(CUR.subject); showScreen('subject'); }

@@ -42,6 +42,7 @@ function setup(questionGenerator, interactive = false){
     CUR:{subject:'math',game:'clock'}, P:{id:'one'}, nextTimer:null, currentQ:null, reviewSession:null,
     GAME_ROUND_QUESTION_COUNT:10, gameRoundAnswered:0, questionFeedbackTimer:null,
     stats:{clock:{a:0,c:0}},
+    masterySkillFor:() => '', recordMasteryEvidence:() => null,
     reviewGame:() => ({gen:questionGenerator || (() => {
       const number = Math.floor(generation++ / 2);
       return {prompt:`题目 ${number}`, display:'', options:[{label:'正确',ok:true}]};
@@ -287,6 +288,33 @@ test('expanded fixed question banks have valid, distinct answers and sufficient 
   assert.ok(Math.min(...additionLevels[0].sums) >= 11 && Math.min(...additionLevels[1].sums) >= 12
     && Math.min(...additionLevels[2].sums) >= 13);
   assert.ok(additionLevels.every(level => level.optionMax === 18 && level.allCorrect));
+  const wordLevels = [1,2,3].map(level => {
+    context.currentDifficultyLevel = () => level;
+    return JSON.parse(vm.runInContext(`JSON.stringify(Array.from({length:320}, () =>
+      GAMES.math.find(game => game.id === 'word').gen()))`, context));
+  });
+  for (const questions of wordLevels){
+    for (const question of questions){
+      assert.match(question.prompt, /先想清楚发生了什么/);
+      assert.match(question.display, /story-story-text/);
+      assert.doesNotMatch(question.display, /story-equation/);
+      assert.doesNotMatch(question.display, /\d+\s*[+＋−-]\s*\d+\s*=/);
+      assert.equal(question.options.filter(option => option.ok).length, 1);
+      assert.equal(new Set(question.options.map(option => option.label)).size, 4);
+      const answer = question.options.find(option => option.ok).label;
+      assert.ok(Number(answer) >= 0 && Number(answer) <= 20);
+      assert.match(question.explanation, new RegExp('= '+answer));
+      assert.ok(question.hintSteps.length >= 3);
+    }
+  }
+  assert.ok(wordLevels[0].every(question => question.storyType !== 'two-step'));
+  assert.ok(wordLevels[1].every(question => question.storyType !== 'two-step'));
+  const twoStepWords = wordLevels[2].filter(question => question.storyType === 'two-step');
+  assert.ok(twoStepWords.length >= 40);
+  assert.ok(twoStepWords.every(question => /又得到.*送给朋友/.test(question.display)
+    && question.hintSteps.length === 3 && /\d+ \+ \d+ − \d+ =/.test(question.explanation)));
+  assert.ok(wordLevels[0].some(question => question.storyType === 'subtraction'));
+  assert.ok(wordLevels[0].some(question => question.storyType === 'addition'));
   const sortSamples = JSON.parse(vm.runInContext(`JSON.stringify(Array.from({length:240}, () =>
     GAMES.science.find(game => game.id === 'sort').gen()))`, context));
   assert.ok(sortSamples.some(question => /属于哪一类/.test(question.prompt)));

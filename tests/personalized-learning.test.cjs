@@ -34,6 +34,7 @@ function setupLearning({stats = {}, reviewEntries = [], extra = {}, today} = {})
       {id:'math', name:'数学'}
     ],
     stats, reviewEntries, EXTRA:extra, reviewsAvailable:true, studyClockState:null,
+    masteryRecommendations:() => [],
     saveExtra:() => { saves++; },
     renderPlan:() => { renders++; },
     todayStr:() => today || new Date().toLocaleDateString('en-CA')
