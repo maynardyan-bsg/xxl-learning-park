@@ -430,10 +430,10 @@ header {
 .opt.wrong { border-color: #e05a5a; background: #fdeaea; color: #b03030; opacity: .55; }
 .opt.answer-reveal { border-color:#3b9a5c; background:#e8f6ea; color:#236d3c; box-shadow:0 0 0 2px rgba(59,154,92,.14); }
 .opt.clock-submit-opt {
-  min-width:190px; border-color:#218b52; background:#2cae68; color:#fff;
-  box-shadow:0 7px 18px rgba(37,143,82,.24);
+  min-width:190px; border-color:#53b77d; background:#e9f8ee; color:#17633a;
+  box-shadow:0 5px 14px rgba(37,143,82,.13);
 }
-.opt.clock-submit-opt:hover { border-color:#197747; background:#279f60; color:#fff; }
+.opt.clock-submit-opt:hover { border-color:#3c9f68; background:#dff4e7; color:#145a34; transform:translateY(-1px); }
 .opt.clock-submit-opt.correct {
   border-color:#0f6f3c; background:#168e52; color:#fff;
   box-shadow:0 0 0 6px rgba(44,174,104,.22), 0 10px 24px rgba(20,112,64,.28);
@@ -1110,7 +1110,7 @@ footer b { color: #7a6a50; }
     transform:none;
   }
   .opt:not(.correct):hover { border-color:#eee; background:#fbfbfb; transform:none; }
-  .opt.clock-submit-opt:not(.correct):hover { border-color:#197747; background:#279f60; }
+  .opt.clock-submit-opt:not(.correct):hover { border-color:#53b77d; background:#e9f8ee; color:#17633a; box-shadow:0 5px 14px rgba(37,143,82,.13); }
   .english-micro-card:hover { border-color:#e1eee9; }
 }
 @media (max-width:380px) {

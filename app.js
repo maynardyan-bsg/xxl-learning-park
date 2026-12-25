@@ -1919,7 +1919,6 @@ function renderLesson(){
   else btns += '<button class="les-btn primary" onclick="showLesQuiz()">你来试一试 ✏️</button>';
   btns += '<button class="les-btn" onclick="startLesson(LES.type)">再讲一题 🔄</button>';
   $('#lessonBtns').innerHTML = btns;
-  speak(s.speech, 'zh-CN');
 }
 function lesStep(n){ LES.step += n; renderLesson(); }
 function showLesQuiz(){
@@ -1933,7 +1932,6 @@ function showLesQuiz(){
   $('#lessonText').textContent = '用刚才学的方法算一算吧！';
   $('#lessonBtns').innerHTML = opts.map(v =>
     '<button class="les-btn primary" onclick="answerLesQuiz('+v+')">'+v+'</button>').join('');
-  speak('用刚才学的方法算一算', 'zh-CN');
 }
 function answerLesQuiz(v){
   const ok = v === LES.quiz.ans;
@@ -3076,7 +3074,7 @@ const GAMES = {
           ? ['先找出原来有多少个。','“又得到、又拿来、又放进”表示增加，要把两部分合起来。','用加法计算总数。']
           : ['先找出原来一共有多少个。','“拿走、用掉、送出”表示减少。','从总数里去掉一部分，用减法计算。']);
       return {
-        prompt:'读一读，先想清楚发生了什么，再算出答案', speech:story,
+        prompt:'读一读，先想清楚发生了什么，再算出答案',
         display:storyDisplay, storyType, hintSteps,
         explanation:twoStep
           ? a+' + '+b+' − '+c+' = '+answer+'。先算 '+a+' + '+b+' = '+(a+b)+'，再算 '+(a+b)+' − '+c+' = '+answer+'。'
@@ -3098,7 +3096,7 @@ const GAMES = {
       const e1 = ['🍎','🐥','⭐','🎈','🍋'][Math.floor(Math.random()*5)];
       const e2 = ['🔵','🍪','🌟','🧸','🌸'][Math.floor(Math.random()*5)];
       const opts = []; for (let v=0; v<=18; v++) opts.push({label:String(v), ok:v===a+b});
-      return { prompt:a+' + '+b+' = ?', speech:a+'加'+b+'等于几？',
+      return { prompt:a+' + '+b+' = ?',
         display:'<div class="emoji-row">'+e1.repeat(a)+'</div><div style="font-size:26px;font-weight:800;margin:4px 0;">+</div><div class="emoji-row">'+e2.repeat(b)+'</div>',
         options:opts, keypad:true };
     }},
@@ -3114,7 +3112,7 @@ const GAMES = {
       const e1 = ['🍎','🐥','⭐','🎈','🍋','🍓'][Math.floor(Math.random()*6)];
       const e2 = ['🔵','🍪','🌟','🧸','🌸','🦋'][Math.floor(Math.random()*6)];
       const opts = []; for (let v=0; v<=20; v++) opts.push({label:String(v), ok:v===a+b});
-      return { prompt:a+' + '+b+' = ?', speech:a+'加'+b+'等于几？',
+      return { prompt:a+' + '+b+' = ?',
         display:'<div class="emoji-row" style="font-size:30px;">'+e1.repeat(a)+'</div><div style="font-size:26px;font-weight:800;margin:4px 0;">+</div><div class="emoji-row" style="font-size:30px;">'+e2.repeat(b)+'</div>',
         options:opts, keypad:true };
     }},
@@ -3129,7 +3127,7 @@ const GAMES = {
       const b = minB + Math.floor(Math.random()*(maxB-minB+1));
       const e = ['🍎','🐥','⭐','🎈','🍋'][Math.floor(Math.random()*5)];
       const opts = []; for (let v=0; v<=20; v++) opts.push({label:String(v), ok:v===a-b});
-      return { prompt:a+' − '+b+' = ?', speech:a+'减'+b+'等于几？',
+      return { prompt:a+' − '+b+' = ?',
         display:'<div class="emoji-row" style="font-size:30px;">'+e.repeat(a)+'</div><div style="font-size:14px;color:#a09070;margin-top:8px;">拿走 '+b+' 个，还剩几个？</div>',
         options:opts, keypad:true };
     }},
@@ -3138,20 +3136,19 @@ const GAMES = {
       if (Math.random() < .25){ b = a; }
       else { do { b = 1 + Math.floor(Math.random()*20); } while (b === a); }
       const sign = a > b ? '>' : (a < b ? '<' : '=');
-      return { prompt:'在中间填上合适的符号', speech:a+'和'+b+'之间填什么符号？',
+      return { prompt:'在中间填上合适的符号',
         display:'<div class="comparison-equation"><span class="comparison-value">'+a+'</span>'
           + '<span class="comparison-slot" aria-label="待填符号">?</span>'
           + '<span class="comparison-value">'+b+'</span></div>',
         hintSteps:['先比较两个数的十位。','十位相同再比个位；两个数一样时用“=”。'],
         explanation:a+' '+sign+' '+b+'。',
-        options:shuffle(['>','<','='].map(label => ({label, ok:label===sign}))),
-        optSpeech:x=>x.label==='>' ? '大于' : (x.label==='<' ? '小于' : '等于') };
+        options:shuffle(['>','<','='].map(label => ({label, ok:label===sign}))) };
     }},
     {id:'pattern', name:'找规律', icon:'🧩', sub:'数字排队', gen(){
       const t = PATTERN_BANK[Math.floor(Math.random()*PATTERN_BANK.length)];
       const set = new Set([t.a]);
       while (set.size < 3) set.add(Math.max(1, t.a + (Math.random()<.5?1:-1)*(1+Math.floor(Math.random()*2))));
-      return { prompt:'找规律，下一个是几？', speech:'找一找规律，下一个数字是几？',
+      return { prompt:'找规律，下一个是几？',
         display:'<div style="font-size:36px;font-weight:800;letter-spacing:6px;">'+t.seq.join('　')+'　<span style="color:#d0483e;">？</span></div>',
         hintSteps:['看看相邻两个数相差多少。','按照同样的变化规律往后推一步。'],
         explanation:'这组数按相同的步数变化，下一个数是'+t.a+'。',
@@ -4622,6 +4619,7 @@ function showQuestionHints(box, question, gameId){
   box.appendChild(panel);
 }
 function renderQuestion(savedQuestion){
+  if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
   if (typeof stopSpeech === 'function') stopSpeech();
   const renderId = ++questionRenderId;
   if (nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
@@ -4629,7 +4627,9 @@ function renderQuestion(savedQuestion){
   const g = reviewGame(CUR.subject, CUR.game);
   const generatedQuestion = savedQuestion || nextFreshQuestion(g, CUR.subject, CUR.game);
   const q = savedQuestion ? savedQuestion : applyQuestionDifficulty(generatedQuestion, CUR.game);
+  const noMathVoice = CUR.subject === 'math';
   const noClockVoice = CUR.game === 'clock' || !!q.clockTask;
+  const noQuestionVoice = noMathVoice || noClockVoice;
   currentQ = q;
   masteryAttempt = {
     skillId:masterySkillFor(CUR.subject, CUR.game, q),
@@ -4639,7 +4639,7 @@ function renderQuestion(savedQuestion){
   };
   const box = $('#q-box');
   let html = '<div class="prompt">'
-    + (q.speech && !noClockVoice ? '<button type="button" class="speak-btn" id="sp-btn" aria-label="播放题目">'+appIconSvg('sound')+'</button>' : '')
+    + (q.speech && !noQuestionVoice ? '<button type="button" class="speak-btn" id="sp-btn" aria-label="播放题目">'+appIconSvg('sound')+'</button>' : '')
     + '<span>'+escapeText(q.prompt)+'</span></div>';
   if (!reviewSession){
     const answered = gameRoundAnswered % GAME_ROUND_QUESTION_COUNT;
@@ -4687,7 +4687,7 @@ function renderQuestion(savedQuestion){
   html += '<div class="question-feedback" id="questionFeedback" role="status" aria-live="polite" hidden></div>';
   box.innerHTML = html;
   const optionSpeechLang = q.optSpeechLang || q.speechLang || 'zh-CN';
-  if (q.optSpeech && !noClockVoice && typeof prefetchSpeech === 'function'){
+  if (q.optSpeech && !noQuestionVoice && typeof prefetchSpeech === 'function'){
     const correctOption = q.options.find(option => option.ok);
     if (correctOption) prefetchSpeech(q.optSpeech(correctOption), optionSpeechLang);
   }
@@ -4741,10 +4741,10 @@ function renderQuestion(savedQuestion){
   const sp = $('#sp-btn');
   if (sp) sp.onclick = () => speak(q.speech, q.speechLang);
   const replay = reviewSession && box.querySelector('.display .speak-btn');
-  if (replay && q.autoSpeech && !noClockVoice) replay.onclick = () => speak(q.autoSpeech, q.autoSpeechLang);
-  if (q.autoSpeech && !noClockVoice) setTimeout(() => speak(q.autoSpeech, q.autoSpeechLang), 350);
+  if (replay && q.autoSpeech && !noQuestionVoice) replay.onclick = () => speak(q.autoSpeech, q.autoSpeechLang);
+  if (q.autoSpeech && !noQuestionVoice) setTimeout(() => speak(q.autoSpeech, q.autoSpeechLang), 350);
   box.querySelectorAll('.opt').forEach(btn => {
-    if (q.optSpeech && !noClockVoice && typeof prefetchSpeech === 'function' && btn.addEventListener){
+    if (q.optSpeech && !noQuestionVoice && typeof prefetchSpeech === 'function' && btn.addEventListener){
       const warmOptionSpeech = () => {
         const option = q.options[+btn.dataset.i];
         if (option) prefetchSpeech(q.optSpeech(option), optionSpeechLang);
@@ -4752,7 +4752,8 @@ function renderQuestion(savedQuestion){
       btn.addEventListener('pointerenter', warmOptionSpeech, {once:true});
       btn.addEventListener('focus', warmOptionSpeech, {once:true});
     }
-    btn.onclick = () => {
+    btn.onclick = event => {
+      if (event && event.detail > 0 && typeof btn.blur === 'function') btn.blur();
       const selectedOption = q.options[+btn.dataset.i];
       const o = q.clockTask
         ? {
@@ -4792,7 +4793,7 @@ function renderQuestion(savedQuestion){
           if (earnsStar) addStar(CUR.game, btn);
           dailyEvent('answer', CUR.subject);
         }
-        const optionSpeech = noClockVoice ? '' : (q.optSpeech ? q.optSpeech(o) : o.reviewSpeech);
+        const optionSpeech = noQuestionVoice ? '' : (q.optSpeech ? q.optSpeech(o) : o.reviewSpeech);
         if (q.showWordAfter){
           const d = document.createElement('div');
           d.style.cssText = 'font-size:26px;font-weight:800;color:#2ea44f;margin-top:12px;';

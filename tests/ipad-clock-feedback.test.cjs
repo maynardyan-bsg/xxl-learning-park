@@ -34,16 +34,37 @@ test('clock gameplay has no voice button, speech wait, preview, or review playba
   const clockGenerator = app.slice(clockStart, clockEnd);
   assert.doesNotMatch(clockGenerator, /speech:|optSpeech|autoSpeech|speak\(/);
   assert.match(app, /const noClockVoice = CUR\.game === 'clock' \|\| !!q\.clockTask/);
-  assert.match(app, /q\.speech && !noClockVoice/);
-  assert.match(app, /const optionSpeech = noClockVoice \? ''/);
+  assert.match(app, /q\.speech && !noQuestionVoice/);
+  assert.match(app, /const optionSpeech = noQuestionVoice \? ''/);
   assert.match(app, /q\.clockTask \? 1250 : 700/);
+});
+
+test('all math questions skip voice and advance directly after a correct answer', () => {
+  const mathStart = app.indexOf('  math: [');
+  const mathEnd = app.indexOf('\n  english: [', mathStart);
+  assert.ok(mathStart >= 0 && mathEnd > mathStart);
+  const mathGames = app.slice(mathStart, mathEnd);
+  assert.doesNotMatch(mathGames, /speech:|optSpeech|autoSpeech|speak\(/);
+  const lessonStart = app.indexOf('function renderLesson(){');
+  const lessonEnd = app.indexOf('\nfunction answerLesQuiz(', lessonStart);
+  assert.ok(lessonStart >= 0 && lessonEnd > lessonStart);
+  assert.doesNotMatch(app.slice(lessonStart, lessonEnd), /speak\(/);
+  assert.match(app, /const noMathVoice = CUR\.subject === 'math'/);
+  assert.match(app, /const noQuestionVoice = noMathVoice \|\| noClockVoice/);
+  assert.match(app, /const noQuestionVoice = noMathVoice \|\| noClockVoice[\s\S]*?const optionSpeech = noQuestionVoice \? ''/);
+});
+
+test('new questions clear focus and touch hover cannot make the next button look selected', () => {
+  assert.match(app, /if \(document\.activeElement && typeof document\.activeElement\.blur === 'function'\) document\.activeElement\.blur\(\)/);
+  assert.match(app, /if \(event && event\.detail > 0 && typeof btn\.blur === 'function'\) btn\.blur\(\)/);
+  assert.match(css, /\.opt\.clock-submit-opt:not\(\.correct\):hover \{ border-color:#53b77d; background:#e9f8ee; color:#17633a/);
 });
 
 test('clock submit and answer feedback use distinct, prominent visual states', () => {
   assert.match(app, /' clock-submit-opt' : ''/);
   assert.match(app, /showFeedback\(false, wrongNote, q\.clockTask \? 0 : undefined\)/);
   assert.match(app, /const hideAfter = duration === undefined \? \(ok \? 1200 : 1600\) : duration/);
-  assert.match(css, /\.opt\.clock-submit-opt \{[^}]*background:#2cae68; color:#fff/);
+  assert.match(css, /\.opt\.clock-submit-opt \{[^}]*background:#e9f8ee; color:#17633a/);
   assert.match(css, /\.opt\.clock-submit-opt\.correct::after \{[^}]*✓ 已拨对/);
   assert.match(css, /\.question-feedback\.bad \{[^}]*border:2px solid #ed8a80[^}]*color:#9e2c2c/);
   assert.match(css, /\.question-feedback\.bad\.show::before \{ content:'❌'/);
