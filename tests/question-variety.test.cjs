@@ -124,7 +124,7 @@ test('wrong answers cost one star and a new question clears the prior selection'
 });
 
 test('game answer feedback appears inline without covering the question', () => {
-  const start = source.indexOf('function showFeedback(ok, note){');
+  const start = source.indexOf('function showFeedback(ok, note, duration){');
   const end = source.indexOf('\n/* ================= 12 周课表', start);
   assert.ok(start >= 0 && end > start);
   const classes = new Set();
@@ -331,7 +331,8 @@ test('expanded fixed question banks have valid, distinct answers and sufficient 
   assert.ok(clockSamples.every(question => question.clockTask
     && question.clockTask.initialMinutes !== question.clockTask.targetMinutes
     && question.prompt.includes(question.clockTask.targetLabel)
-    && question.options.filter(option => option.ok).length === 1));
+    && question.options.filter(option => option.ok).length === 1
+    && !question.speech && !question.optSpeech));
   assert.ok(clockSamples.some(question => question.clockTask.targetLabel.endsWith(' 点')));
   assert.ok(clockSamples.some(question => question.clockTask.targetLabel.endsWith('点半')));
   vm.runInContext(`for (const subject of Object.keys(GAMES)){

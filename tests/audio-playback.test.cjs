@@ -89,12 +89,12 @@ test('GitHub Pages uses a public online voice endpoint instead of the local Pyth
 });
 
 test('correct-answer flow waits for option speech before scheduling the next question', () => {
-  const correctStart = source.indexOf('const optionSpeech = q.optSpeech');
+  const correctStart = source.indexOf('const optionSpeech = noClockVoice');
   const correctEnd = source.indexOf('\n      } else {', correctStart);
   assert.ok(correctStart >= 0 && correctEnd > correctStart);
   const block = source.slice(correctStart, correctEnd);
   assert.match(block, /Promise\.resolve\(speak\(optionSpeech, optionSpeechLang\)\)\.then\(advanceAfterSpeech\)/);
-  assert.match(block, /optionSpeech \? 450 : 700/);
+  assert.match(block, /optionSpeech \? 450 : \(q\.clockTask \? 1250 : 700\)/);
   assert.doesNotMatch(block, /setTimeout\(renderQuestion, 1400\)/);
   assert.match(source, /prefetchSpeech\(q\.optSpeech\(correctOption\), optionSpeechLang\)/);
   assert.match(source, /addEventListener\('pointerenter', warmOptionSpeech/);

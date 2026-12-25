@@ -2,7 +2,18 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<script>
+(function(){
+  function blockZoom(event){ event.preventDefault(); }
+  document.addEventListener('gesturestart', blockZoom, {passive:false});
+  document.addEventListener('gesturechange', blockZoom, {passive:false});
+  document.addEventListener('gestureend', blockZoom, {passive:false});
+  document.addEventListener('touchmove', function(event){
+    if (event.touches && event.touches.length > 1) event.preventDefault();
+  }, {passive:false});
+})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="小小学习乐园">
@@ -85,6 +96,43 @@
   <p class="parent-center-reset">
     家长操作：<button type="button" class="reset-link" onclick="resetAll()">清空当前账号记录</button>
   </p>
+</section>
+
+<!-- ================= GitHub 手动云备份 ================= -->
+<section class="screen" id="scr-github-sync">
+  <div class="topbar">
+    <button class="back-btn" onclick="openParentCenter()">← 家长中心</button>
+    <span class="page-title">GitHub 云备份</span>
+  </div>
+  <div class="github-sync-card">
+    <div class="github-sync-intro">
+      <span>☁️</span>
+      <div>
+        <h2>上传本地数据 / 拉取覆盖本地</h2>
+        <p>两个孩子的学习记录会先在当前浏览器加密，再保存到你的 GitHub 仓库。每次操作都由你手动点击。</p>
+      </div>
+    </div>
+    <div class="github-sync-tip">
+      <b>推荐配置：</b>新建一个独立的 <strong>私有仓库</strong>并勾选 <code>Add a README</code>，例如 <code>xxl-learning-park-backup</code>，
+      并创建只允许该仓库 <strong>Contents: Read and write</strong> 的 Fine-grained Token。
+      备份文件和 Token 不放在代码仓库里；请牢记备份口令，忘记后无法解密恢复。
+    </div>
+    <div class="github-sync-form">
+      <label>GitHub 用户名<input id="githubSyncOwner" type="text" placeholder="maynardyan-bsg" autocomplete="off" spellcheck="false"></label>
+      <label>私有备份仓库<input id="githubSyncRepo" type="text" placeholder="xxl-learning-park-backup" autocomplete="off" spellcheck="false"></label>
+      <label>分支<input id="githubSyncBranch" type="text" value="main" autocomplete="off" spellcheck="false"></label>
+      <label>备份文件路径<input id="githubSyncPath" type="text" value="learning-backup.enc.json" autocomplete="off" spellcheck="false"></label>
+      <label class="github-sync-wide">Fine-grained Token<input id="githubSyncToken" type="password" placeholder="github_pat_..." autocomplete="new-password" spellcheck="false"></label>
+      <label class="github-sync-wide">备份口令（至少 8 位）<input id="githubSyncPassphrase" type="password" placeholder="请设置并牢记，不会上传" autocomplete="new-password" spellcheck="false"></label>
+    </div>
+    <label class="github-sync-remember"><input id="githubSyncRemember" type="checkbox" checked>记住仓库配置、Token 和口令（仅保存在当前浏览器，不包含在备份中）</label>
+    <div class="github-sync-actions">
+      <button type="button" class="les-btn primary" id="githubSyncUploadBtn" onclick="uploadGitHubBackup()">⬆ 上传本地数据到 GitHub</button>
+      <button type="button" class="les-btn" id="githubSyncPullBtn" onclick="pullGitHubBackup()">⬇ 拉取最新数据覆盖本地</button>
+    </div>
+    <p class="github-sync-status" id="githubSyncStatus" role="status" aria-live="polite"></p>
+  </div>
+  <p class="github-sync-note">“拉取”会覆盖当前浏览器中两个孩子的学习数据，但不会覆盖本页的 GitHub 配置。上传文件使用 AES-256-GCM 加密，建议仍使用私有仓库。</p>
 </section>
 
 <!-- ================= 学科页 ================= -->
@@ -440,6 +488,7 @@
 <script src="pinyin-course.js"></script>
 <script src="english-course.js"></script>
 <script src="clock-practice.js"></script>
+<script src="github-sync.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

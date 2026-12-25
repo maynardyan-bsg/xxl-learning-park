@@ -905,6 +905,7 @@ function appIconSvg(name){
     parent:'<circle cx="19" cy="16" r="7"/><path d="M6 40c1-7 6-11 13-11s12 4 13 11M32 13a6 6 0 0 1 0 12M35 30c4 1 6 4 7 9"/>',
     plan:'<rect x="7" y="9" width="34" height="32" rx="4"/><path d="M15 6v8M33 6v8M7 18h34M15 28l5 5 11-11"/>',
     report:'<path d="M8 40V24h8v16M20 40V14h8v26M32 40V7h8v33M5 41h38"/>',
+    cloud:'<path d="M14 36h22a8 8 0 0 0 1-16 13 13 0 0 0-24-3 10 10 0 0 0 1 19z"/><path d="M24 32V19m-5 5 5-5 5 5"/>',
     badge:'<circle cx="24" cy="18" r="12"/><path d="m18 29-3 14 9-5 9 5-3-14M24 11l2.2 4.5 5 .7-3.6 3.5.8 5-4.4-2.4-4.4 2.4.8-5-3.6-3.5 5-.7z"/>',
     wardrobe:'<path d="M8 15h32L24 7 8 15zM12 16v25M36 16v25M8 41h32M18 16v25M30 16v25"/>',
     hub:'<path d="M8 12h26v29H8zM14 7h26v29M14 18h14M14 25h14M14 32h9"/>',
@@ -3170,15 +3171,13 @@ const GAMES = {
       const nextHour = time.hour % 12 + 1;
       return {
         prompt:'拨一拨：请把钟表拨到 '+time.answer,
-        speech:'请把钟表拨到'+time.answer,
         display:'',
         clockTask:{targetMinutes, targetLabel:time.answer, initialMinutes},
         hintSteps:time.minute === 0
           ? ['长针（分针）指向 12 时，表示整点。','短针（时针）指向 '+time.hour+'，就是 '+time.answer+'。']
           : ['长针（分针）指向 6 时，表示半小时。','短针（时针）在 '+time.hour+' 和 '+nextHour+' 中间，就是 '+time.answer+'。'],
         explanation:'钟面显示 '+time.answer+'，也可以写成 '+(time.hour % 12 || 12)+':'+(time.minute === 0 ? '00' : '30')+'。',
-        options:[{label:'我拨好了', emoji:'✅', ok:true}],
-        optSpeech:()=>time.answer
+        options:[{label:'我拨好了', emoji:'✅', ok:true}]
       };
     }}
   ],
@@ -4091,7 +4090,8 @@ function renderParentCenter(){
   $('#parentTimeIcon').innerHTML = appIconSvg('clock');
   const tools = [
     {icon:'plan', title:'学习计划', description:'每周目标与建议节奏', action:"renderPlan();showScreen('plan')"},
-    {icon:'report', title:'学习报告', description:'答题总数、正确率与薄弱关卡', action:"renderReport();showScreen('report')"}
+    {icon:'report', title:'学习报告', description:'答题总数、正确率与薄弱关卡', action:"renderReport();showScreen('report')"},
+    {icon:'cloud', title:'GitHub 云备份', description:'上传或拉取孩子学习记录', action:"openGitHubSync()"}
   ];
   $('#parentCenterGrid').innerHTML = tools.map(tool =>
     '<button type="button" class="parent-center-card" onclick="'+tool.action+'">'
@@ -4103,6 +4103,114 @@ function renderParentCenter(){
 function openParentCenter(){
   renderParentCenter();
   showScreen('parent-center');
+}
+/* ================= GitHub 手动云备份 ================= */
+const GITHUB_SYNC_CONFIG_KEY = 'xxl4-github-sync-config';
+let githubSyncBusy = false;
+function githubSyncDefaults(){
+  return {owner:'maynardyan-bsg', repo:'xxl-learning-park-backup', branch:'main', path:'learning-backup.enc.json', token:'', passphrase:'', remember:true};
+}
+function loadGitHubSyncConfig(){
+  const defaults = githubSyncDefaults();
+  try {
+    const saved = JSON.parse(localStorage.getItem(GITHUB_SYNC_CONFIG_KEY) || 'null');
+    return saved && typeof saved === 'object' ? {...defaults, ...saved, remember:true} : defaults;
+  } catch(e){ return defaults; }
+}
+function openGitHubSync(){
+  const config = loadGitHubSyncConfig();
+  $('#githubSyncOwner').value = config.owner || '';
+  $('#githubSyncRepo').value = config.repo || '';
+  $('#githubSyncBranch').value = config.branch || 'main';
+  $('#githubSyncPath').value = config.path || 'learning-backup.enc.json';
+  $('#githubSyncToken').value = config.token || '';
+  $('#githubSyncPassphrase').value = config.passphrase || '';
+  $('#githubSyncRemember').checked = true;
+  $('#githubSyncStatus').textContent = '';
+  $('#githubSyncStatus').className = 'github-sync-status';
+  showScreen('github-sync');
+}
+function readGitHubSyncForm(){
+  if (!window.GitHubSync) throw new Error('云备份模块尚未加载，请刷新页面后重试');
+  const remember = $('#githubSyncRemember').checked;
+  const normalized = window.GitHubSync.normalizeConfig({
+    owner:$('#githubSyncOwner').value, repo:$('#githubSyncRepo').value,
+    branch:$('#githubSyncBranch').value, path:$('#githubSyncPath').value,
+    token:$('#githubSyncToken').value
+  });
+  const passphrase = $('#githubSyncPassphrase').value;
+  if (passphrase.length < 8) throw new Error('备份口令至少需要 8 个字符');
+  const config = {...normalized, passphrase, remember};
+  try {
+    if (remember) localStorage.setItem(GITHUB_SYNC_CONFIG_KEY, JSON.stringify(config));
+    else localStorage.removeItem(GITHUB_SYNC_CONFIG_KEY);
+  } catch(e){}
+  return config;
+}
+function setGitHubSyncStatus(message, error){
+  const node = $('#githubSyncStatus');
+  node.textContent = message;
+  node.className = 'github-sync-status' + (error ? ' error' : '');
+}
+function setGitHubSyncBusy(busy){
+  githubSyncBusy = busy;
+  $('#githubSyncUploadBtn').disabled = busy;
+  $('#githubSyncPullBtn').disabled = busy;
+}
+async function uploadGitHubBackup(){
+  if (githubSyncBusy) return false;
+  try {
+    const config = readGitHubSyncForm();
+    setGitHubSyncBusy(true);
+    setGitHubSyncStatus('正在加密并上传到 GitHub……');
+    const profileIds = PROFILES.map(profile => profile.id);
+    const backup = window.GitHubSync.collectBackup(localStorage, profileIds);
+    const result = await window.GitHubSync.uploadBackup(config, backup, config.passphrase);
+    const time = new Date(result.createdAt).toLocaleString('zh-CN');
+    setGitHubSyncStatus('上传成功：'+Object.keys(backup.profiles).length+' 个孩子档案，加密文件约 '
+      +Math.max(1, Math.ceil(result.bytes/1024))+' KB。备份时间：'+time);
+    toast('✅ 学习数据已加密上传到 GitHub');
+    return true;
+  } catch(error){
+    setGitHubSyncStatus(error.message || '上传失败，请稍后重试', true);
+    sfx('wrong');
+    return false;
+  } finally {
+    setGitHubSyncBusy(false);
+  }
+}
+async function pullGitHubBackup(){
+  if (githubSyncBusy) return false;
+  try {
+    const config = readGitHubSyncForm();
+    if (!confirm('将从 GitHub 拉取最新备份，并覆盖当前浏览器里两个孩子的学习数据。继续吗？')) return false;
+    setGitHubSyncBusy(true);
+    setGitHubSyncStatus('正在从 GitHub 拉取并解密最新备份……');
+    const profileIds = PROFILES.map(profile => profile.id);
+    const backup = await window.GitHubSync.downloadBackup(config, config.passphrase);
+    const savedTime = backup.backupCreatedAt || backup.createdAt;
+    const time = savedTime ? new Date(savedTime).toLocaleString('zh-CN') : '未知时间';
+    const names = Object.keys(backup.profiles).map(id => {
+      const profile = PROFILES.find(item => item.id === id);
+      return profile ? profile.name : id;
+    }).join('、');
+    if (!confirm('GitHub 备份时间：'+time+'\n包含档案：'+(names || '无')+'\n\n确认用这份备份覆盖本地数据吗？')) return false;
+    try {
+      const previous = window.GitHubSync.collectBackup(localStorage, profileIds);
+      localStorage.setItem('xxl4-before-github-restore', JSON.stringify(previous));
+    } catch(e){}
+    const applied = window.GitHubSync.applyBackup(localStorage, backup, profileIds);
+    setGitHubSyncStatus('恢复成功：已覆盖 '+applied.profiles+' 个孩子档案，正在重新加载页面……');
+    toast('✅ 已恢复 GitHub 最新备份');
+    setTimeout(() => location.reload(), 800);
+    return true;
+  } catch(error){
+    setGitHubSyncStatus(error.message || '拉取失败，请稍后重试', true);
+    sfx('wrong');
+    return false;
+  } finally {
+    setGitHubSyncBusy(false);
+  }
 }
 function openMainTab(tab){
   if (tab === 'home'){
@@ -4521,6 +4629,7 @@ function renderQuestion(savedQuestion){
   const g = reviewGame(CUR.subject, CUR.game);
   const generatedQuestion = savedQuestion || nextFreshQuestion(g, CUR.subject, CUR.game);
   const q = savedQuestion ? savedQuestion : applyQuestionDifficulty(generatedQuestion, CUR.game);
+  const noClockVoice = CUR.game === 'clock' || !!q.clockTask;
   currentQ = q;
   masteryAttempt = {
     skillId:masterySkillFor(CUR.subject, CUR.game, q),
@@ -4530,7 +4639,7 @@ function renderQuestion(savedQuestion){
   };
   const box = $('#q-box');
   let html = '<div class="prompt">'
-    + (q.speech ? '<button type="button" class="speak-btn" id="sp-btn" aria-label="播放题目">'+appIconSvg('sound')+'</button>' : '')
+    + (q.speech && !noClockVoice ? '<button type="button" class="speak-btn" id="sp-btn" aria-label="播放题目">'+appIconSvg('sound')+'</button>' : '')
     + '<span>'+escapeText(q.prompt)+'</span></div>';
   if (!reviewSession){
     const answered = gameRoundAnswered % GAME_ROUND_QUESTION_COUNT;
@@ -4570,7 +4679,7 @@ function renderQuestion(savedQuestion){
       + '</div>';
   } else {
     html += '<div class="options">'
-      + q.options.map((o,i)=>'<button class="opt" data-i="'+i+'">'
+      + q.options.map((o,i)=>'<button class="opt'+(q.clockTask ? ' clock-submit-opt' : '')+'" data-i="'+i+'">'
         + (o.emoji ? '<span class="opt-emoji">'+escapeText(o.emoji)+'</span>' : '')
         + (o.label ? escapeText(o.label) : '&nbsp;') + '</button>').join('')
       + '</div>';
@@ -4578,7 +4687,7 @@ function renderQuestion(savedQuestion){
   html += '<div class="question-feedback" id="questionFeedback" role="status" aria-live="polite" hidden></div>';
   box.innerHTML = html;
   const optionSpeechLang = q.optSpeechLang || q.speechLang || 'zh-CN';
-  if (q.optSpeech && typeof prefetchSpeech === 'function'){
+  if (q.optSpeech && !noClockVoice && typeof prefetchSpeech === 'function'){
     const correctOption = q.options.find(option => option.ok);
     if (correctOption) prefetchSpeech(q.optSpeech(correctOption), optionSpeechLang);
   }
@@ -4632,10 +4741,10 @@ function renderQuestion(savedQuestion){
   const sp = $('#sp-btn');
   if (sp) sp.onclick = () => speak(q.speech, q.speechLang);
   const replay = reviewSession && box.querySelector('.display .speak-btn');
-  if (replay && q.autoSpeech) replay.onclick = () => speak(q.autoSpeech, q.autoSpeechLang);
-  if (q.autoSpeech) setTimeout(() => speak(q.autoSpeech, q.autoSpeechLang), 350);
+  if (replay && q.autoSpeech && !noClockVoice) replay.onclick = () => speak(q.autoSpeech, q.autoSpeechLang);
+  if (q.autoSpeech && !noClockVoice) setTimeout(() => speak(q.autoSpeech, q.autoSpeechLang), 350);
   box.querySelectorAll('.opt').forEach(btn => {
-    if (q.optSpeech && typeof prefetchSpeech === 'function' && btn.addEventListener){
+    if (q.optSpeech && !noClockVoice && typeof prefetchSpeech === 'function' && btn.addEventListener){
       const warmOptionSpeech = () => {
         const option = q.options[+btn.dataset.i];
         if (option) prefetchSpeech(q.optSpeech(option), optionSpeechLang);
@@ -4683,7 +4792,7 @@ function renderQuestion(savedQuestion){
           if (earnsStar) addStar(CUR.game, btn);
           dailyEvent('answer', CUR.subject);
         }
-        const optionSpeech = q.optSpeech ? q.optSpeech(o) : o.reviewSpeech;
+        const optionSpeech = noClockVoice ? '' : (q.optSpeech ? q.optSpeech(o) : o.reviewSpeech);
         if (q.showWordAfter){
           const d = document.createElement('div');
           d.style.cssText = 'font-size:26px;font-weight:800;color:#2ea44f;margin-top:12px;';
@@ -4699,7 +4808,7 @@ function renderQuestion(savedQuestion){
             nextTimer = setTimeout(() => {
               nextTimer = null;
               if (renderId === questionRenderId) renderQuestion();
-            }, optionSpeech ? 450 : 700);
+            }, optionSpeech ? 450 : (q.clockTask ? 1250 : 700));
           }
         };
         if (optionSpeech){
@@ -4719,12 +4828,19 @@ function renderQuestion(savedQuestion){
         const correctLabel = q.clockTask
           ? q.clockTask.targetLabel
           : (correctOption && (correctOption.label || correctOption.name));
-        const wrongNote = [
-          difficultyNote,
-          starLost ? '答错了，扣除 1 颗星星' : null,
-          correctLabel ? '正确答案：'+correctLabel : null
-        ].filter(Boolean).join(' · ');
-        showFeedback(false, wrongNote);
+        const wrongNote = q.clockTask
+          ? [
+            difficultyNote,
+            starLost ? '扣除 1 颗星星' : null,
+            '还没拨对：你拨到的是 '+(clockControl ? clockControl.getLabel() : '' ),
+            '目标是 '+correctLabel+'，调整后再点“我拨好了”'
+          ].filter(Boolean).join(' · ')
+          : [
+            difficultyNote,
+            starLost ? '答错了，扣除 1 颗星星' : null,
+            correctLabel ? '正确答案：'+correctLabel : null
+          ].filter(Boolean).join(' · ');
+        showFeedback(false, wrongNote, q.clockTask ? 0 : undefined);
         showQuestionHints(box, q, CUR.game);
         const card = $('#gameCard');
         card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
@@ -4732,7 +4848,7 @@ function renderQuestion(savedQuestion){
     };
   });
 }
-function showFeedback(ok, note){
+function showFeedback(ok, note, duration){
   sfx(ok ? 'correct' : 'wrong');
   const good = ['太棒了！','真聪明！','答对啦！','You did it!','好厉害！'];
   const inline = $('#questionFeedback');
@@ -4744,12 +4860,20 @@ function showFeedback(ok, note){
       ? good[Math.floor(Math.random()*good.length)] + (note ? ' · '+note : '')
       : (note || '再想一想！');
     inline.hidden = false;
-    requestAnimationFrame(() => inline.classList.add('show'));
-    questionFeedbackTimer = setTimeout(() => {
-      inline.classList.remove('show');
-      inline.hidden = true;
-      questionFeedbackTimer = null;
-    }, ok ? 1200 : 1600);
+    requestAnimationFrame(() => {
+      inline.classList.add('show');
+      if (typeof inline.scrollIntoView === 'function'){
+        inline.scrollIntoView({block:'nearest', behavior:'smooth'});
+      }
+    });
+    const hideAfter = duration === undefined ? (ok ? 1200 : 1600) : duration;
+    if (hideAfter > 0){
+      questionFeedbackTimer = setTimeout(() => {
+        inline.classList.remove('show');
+        inline.hidden = true;
+        questionFeedbackTimer = null;
+      }, hideAfter);
+    }
     return;
   }
   const fb = $('#feedback');
