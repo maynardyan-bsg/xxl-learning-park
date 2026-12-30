@@ -28,7 +28,13 @@ window.PINYIN_COURSE = [
     ],
     quiz:[
       {prompt:'“bā（八）”的声母是什么？',options:['b','p','m'],answer:'b',hint:'听音节开头的声音。'},
-      {prompt:'“shū（书）”的声母是什么？',options:['s','sh','ch'],answer:'sh',hint:'注意这是翘舌音，舌尖要向上翘。'}
+      {prompt:'“shū（书）”的声母是什么？',options:['s','sh','ch'],answer:'sh',hint:'注意这是翘舌音，舌尖要向上翘。'},
+      {prompt:'“mā（妈）”的声母是什么？',options:['m','n','b'],answer:'m',hint:'双唇闭合，声音从鼻子出来。'},
+      {prompt:'“fēi（飞）”的声母是什么？',options:['f','p','b'],answer:'f',hint:'上齿轻轻碰下唇吹气。'},
+      {prompt:'“lái（来）”的声母是什么？',options:['l','n','r'],answer:'l',hint:'舌尖碰上齿龈，声音从两边出来。'},
+      {prompt:'“zì（字）”的声母是平舌音还是翘舌音？',options:['z（平舌）','zh（翘舌）','c（平舌）'],answer:'z（平舌）',hint:'舌尖靠近上齿背，不往上翘。'},
+      {prompt:'“jī（鸡）”的声母是什么？',options:['j','q','x'],answer:'j',hint:'舌面抬起，不送气，发音轻而短。'},
+      {prompt:'“wǔ（五）”开头的声母是什么？',options:['w','y','u'],answer:'w',hint:'常用来帮助 u 开头的音节拼写。'}
     ]
   },
   {
@@ -60,7 +66,13 @@ window.PINYIN_COURSE = [
     ],
     quiz:[
       {prompt:'“爱 ài”的韵母是什么？',options:['ai','ei','ao'],answer:'ai',hint:'听一听音节后面从“a”滑向哪个音。'},
-      {prompt:'“月 yuè”的韵母是什么？',options:['üe','ie','ui'],answer:'üe',hint:'“月”的音节里，声母后面是带两点的韵母。'}
+      {prompt:'“月 yuè”的韵母是什么？',options:['üe','ie','ui'],answer:'üe',hint:'“月”的音节里，声母后面是带两点的韵母。'},
+      {prompt:'“kǒu（口）”的韵母是什么？',options:['ou','ao','iu'],answer:'ou',hint:'声音从“o”滑向“u”。'},
+      {prompt:'“hǎo（好）”的韵母是什么？',options:['ao','ou','ai'],answer:'ao',hint:'声音从“a”滑向“o”。'},
+      {prompt:'“rén（人）”的韵母是前鼻音还是后鼻音？',options:['en','eng','in'],answer:'en',hint:'以 n 收尾，舌尖轻碰上齿龈。'},
+      {prompt:'“fáng（房）”的韵母是什么？',options:['ang','an','eng'],answer:'ang',hint:'嘴巴张大，以后鼻音 ng 收尾。'},
+      {prompt:'“xīng（星）”的韵母是什么？',options:['ing','in','eng'],answer:'ing',hint:'i 后面接的是后鼻音 ng。'},
+      {prompt:'“ér（儿）”是什么韵母？',options:['er（特殊韵母）','en','ei'],answer:'er（特殊韵母）',hint:'它带卷舌，可以单独成音节。'}
     ]
   },
   {
@@ -72,7 +84,12 @@ window.PINYIN_COURSE = [
     ],
     quiz:[
       {prompt:'“bǎ（把）”是第几声？',options:['一声','二声','三声','四声'],answer:'三声',hint:'听听声音是不是先低下来，再向上拐。'},
-      {prompt:'“mā（妈）”是第几声？',options:['一声','二声','三声','四声'],answer:'一声',hint:'一声平平的，声音保持平稳。'}
+      {prompt:'“mā（妈）”是第几声？',options:['一声','二声','三声','四声'],answer:'一声',hint:'一声平平的，声音保持平稳。'},
+      {prompt:'“bá（拔）”是第几声？',options:['一声','二声','三声','四声'],answer:'二声',hint:'二声从低往高扬起来，像提问“啊？”。'},
+      {prompt:'“bà（爸）”是第几声？',options:['一声','二声','三声','四声'],answer:'四声',hint:'四声从高处快速往下降。'},
+      {prompt:'“mǎ（马）”是第几声？',options:['一声','二声','三声','四声'],answer:'三声',hint:'声音先向下拐个弯，再轻轻上扬。'},
+      {prompt:'“táng（糖）”是第几声？',options:['一声','二声','三声','四声'],answer:'二声',hint:'读读“糖 táng”，声音往上扬。'},
+      {prompt:'“yī（一）”标平平的一声，声音怎么走？',options:['平平的','往上扬','往下掉'],answer:'平平的',hint:'一声像平稳的小汽车直直开。'}
     ]
   },
   {
@@ -96,7 +113,12 @@ window.PINYIN_COURSE = [
     ],
     quiz:[
       {prompt:'“zhi”属于哪一类？',options:['整体认读音节','两拼音节','三拼音节'],answer:'整体认读音节',hint:'它要连起来读，不拆成声母和韵母。'},
-      {prompt:'下面哪个是整体认读音节？',options:['yue','nü','qia'],answer:'yue',hint:'“月 yuè”的拼音要整体认读。'}
+      {prompt:'下面哪个是整体认读音节？',options:['yue','nü','qia'],answer:'yue',hint:'“月 yuè”的拼音要整体认读。'},
+      {prompt:'下面哪个是整体认读音节？',options:['shi','sha','shao'],answer:'shi',hint:'整体认读不能拆开拼读。'},
+      {prompt:'“yú（鱼）”的拼音属于哪一类？',options:['整体认读音节','两拼音节','三拼音节'],answer:'整体认读音节',hint:'书写时 ü 上两点要省略。'},
+      {prompt:'“yīng（鹰）”要怎么读？',options:['整体直接读 yīng','拆成 y 和 ing'],answer:'整体直接读 yīng',hint:'ying 是 16 个整体认读音节之一。'},
+      {prompt:'下面哪个不是整体认读音节？',options:['jia','zi','yuan'],answer:'jia',hint:'jia 是由 j-i-a 拼成的三拼音节。'},
+      {prompt:'“yún（云）”对应的整体认读音节是？',options:['yun','ying','yin'],answer:'yun',hint:'听一听“白云”的“云”。'}
     ]
   },
   {
@@ -107,7 +129,12 @@ window.PINYIN_COURSE = [
     ],
     quiz:[
       {prompt:'“m + ao”合起来是什么？',options:['mao','mou','mei'],answer:'mao',hint:'把声母“m”和韵母“ao”连起来。'},
-      {prompt:'两拼音节由哪两部分组成？',options:['声母 + 韵母','声母 + 介母 + 韵母','两个声母'],answer:'声母 + 韵母',hint:'两拼只有前后两部分。'}
+      {prompt:'两拼音节由哪两部分组成？',options:['声母 + 韵母','声母 + 介母 + 韵母','两个声母'],answer:'声母 + 韵母',hint:'两拼只有前后两部分。'},
+      {prompt:'“b + a”合起来是什么？',options:['ba','bo','bi'],answer:'ba',hint:'声母 b 轻短，韵母 a 读响亮。'},
+      {prompt:'“m + a”合起来是什么？',options:['ma','mo','me'],answer:'ma',hint:'妈妈的“妈”就是由 m 和 a 拼成的。'},
+      {prompt:'“p + ao”合起来是什么？',options:['pao','pou','pai'],answer:'pao',hint:'把 p 和 ao 碰在一起快速读出来。'},
+      {prompt:'“d + a”合起来是什么？',options:['da','de','di'],answer:'da',hint:'大人的“大”读作 dà。'},
+      {prompt:'下面哪个是两拼音节？',options:['ma','hua','gua'],answer:'ma',hint:'hua 和 gua 中间都有介母 u，是三拼音节。'}
     ]
   },
   {
@@ -118,7 +145,55 @@ window.PINYIN_COURSE = [
     ],
     quiz:[
       {prompt:'“g + u + a”合起来是什么？',options:['gua','ga','guo'],answer:'gua',hint:'三拼音节要把声母、介母、韵母连起来。'},
-      {prompt:'三拼音节中间的“u”或“i”常叫作什么？',options:['介母','声调','声母'],answer:'介母',hint:'它在声母和韵母之间。'}
+      {prompt:'三拼音节中间的“u”或“i”常叫作什么？',options:['介母','声调','声母'],answer:'介母',hint:'它在声母和韵母之间。'},
+      {prompt:'“h + u + a”合起来是什么？',options:['hua','ha','hui'],answer:'hua',hint:'花朵的“花”是三拼音节。'},
+      {prompt:'“x + i + ao”合起来是什么？',options:['xiao','xie','xin'],answer:'xiao',hint:'x 是声母，i 是介母，ao 是韵母。'},
+      {prompt:'“j + i + a”合起来是什么？',options:['jia','ja','jie'],answer:'jia',hint:'家庭的“家”是三拼音节 jiā。'},
+      {prompt:'“q + i + ao”合起来是什么？',options:['qiao','qie','qiu'],answer:'qiao',hint:'小桥的“桥”由 q、i、ao 连读。'},
+      {prompt:'下面哪个是三拼音节？',options:['guo','ge','ma'],answer:'guo',hint:'中间有介母 u 或 i 的音节才是三拼。'}
+    ]
+  }
+];
+
+window.PINYIN_SPECIAL_TOPICS = [
+  {
+    id:'bdpq',
+    title:'b / d / p / q 分分清',
+    subtitle:'方向儿歌 + 易混字形快速辨析',
+    icon:'🪞',
+    cards:[
+      {symbol:'b', sound:'bā', example:'八', note:'右下半圆 b-b-b（肚子朝右在下边）。'},
+      {symbol:'d', sound:'dà', example:'大', note:'左下半圆 d-d-d（肚子朝左在下边）。'},
+      {symbol:'p', sound:'pǎo', example:'跑', note:'右上半圆 p-p-p（气球朝右在上边）。'},
+      {symbol:'q', sound:'qī', example:'七', note:'左上半圆 q-q-q（小旗朝左在上边）。'}
+    ],
+    quiz:[
+      {prompt:'“右下半圆”是哪个声母？', options:['b','d','p','q'], answer:'b', hint:'伸出右手大拇指朝上，像不像 b？'},
+      {prompt:'“左下半圆”是哪个声母？', options:['d','b','p','q'], answer:'d', hint:'半圆在左边而且在下面。'},
+      {prompt:'“右上半圆”是哪个声母？', options:['p','b','d','q'], answer:'p', hint:'半圆在右边而且在上面，像小旗子。'},
+      {prompt:'“左上半圆”是哪个声母？', options:['q','p','b','d'], answer:'q', hint:'像数字 9，圆圈在左上方。'},
+      {prompt:'“bǎ（把）”开头的声母和“dà（大）”一样吗？', options:['不一样，b 朝右，d 朝左','一样，都是 d'], answer:'不一样，b 朝右，d 朝左', hint:'看一看半圆分别在竖线的哪一边。'},
+      {prompt:'“píng（苹）”的声母是哪一个？', options:['p','q','b','d'], answer:'p', hint:'竖画往下走，半圆在右上方。'}
+    ]
+  },
+  {
+    id:'tone-mark',
+    title:'标调歌小互动',
+    subtitle:'有 a 不放过，没 a 找 o、e，i、u 并列标在后',
+    icon:'🎼',
+    cards:[
+      {symbol:'有 a 找 a', sound:'hǎo', example:'好', note:'只要韵母里有 a，声调帽子一定戴在 a 上（如 hǎo、jiā、xiǎo）。'},
+      {symbol:'没 a 找 o、e', sound:'guǒ', example:'果', note:'没有 a 就看有没有 o 或 e，有就标在 o 或 e 上（如 guǒ、xiě）。'},
+      {symbol:'i、u 并列标在后', sound:'liù', example:'六', note:'i 和 u 排在一起时，谁在后面标在谁头上：iu 标在 u 上，ui 标在 i 上。'},
+      {symbol:'i 上标调去小点', sound:'yī', example:'一', note:'给小 i 戴声调帽子时，要把原来的小圆点去掉（如 yī、qí、nǐ）。'}
+    ],
+    quiz:[
+      {prompt:'给“hao（好）”标三声，声调应该标在哪个字母上？', options:['a（hǎo）','o（haǒ）','h（ȟao）'], answer:'a（hǎo）', hint:'标调歌第一句：有 a 不放过！'},
+      {prompt:'给“guo（果）”标三声，声调标在哪里？', options:['o（guǒ）','u（gǔo）','g（ǧuo）'], answer:'o（guǒ）', hint:'没 a 找 o、e，所以标在 o 上。'},
+      {prompt:'给“liu（六）”标四声，应该标在哪个字母上？', options:['u（liù）','i（lìu）','l（l̀iu）'], answer:'u（liù）', hint:'i、u 并列标在后，u 在后面。'},
+      {prompt:'给“hui（回）”标二声，应该标在哪个字母上？', options:['i（huí）','u（húi）','h（h́ui）'], answer:'i（huí）', hint:'i、u 并列标在后，i 在后面（记得去小点）。'},
+      {prompt:'给“xie（写）”标三声，应该标在哪里？', options:['e（xiě）','i（xǐe）','x（x̌ie）'], answer:'e（xiě）', hint:'没有 a 和 o，就找 e！'},
+      {prompt:'下面哪个声调标法是正确的？', options:['nǐ（去掉 i 上的点）','nǐ̇（保留点再加调）'], answer:'nǐ（去掉 i 上的点）', hint:'i 上标调要去点哦。'}
     ]
   }
 ];

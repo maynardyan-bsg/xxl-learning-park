@@ -177,6 +177,11 @@ window.ENGLISH_COURSE = (() => {
       id:'fat-cat', title:'A Fat Cat', zhTitle:'胖胖的小猫', cover:'🐱',
       focus:'短元音 a · -at 词族',
       parentTip:'读的时候请孩子找找每页里以 -at 结尾的单词（cat、fat、hat、mat、sat），感受押韵节奏。',
+      questions:[
+        {prompt:'What color is the cat\'s hat?（小猫的帽子是什么颜色？）', options:['Red · 红色','Blue · 蓝色','Green · 绿色'], answer:0, hint:'回头看看第 3 页：a red hat。'},
+        {prompt:'Where did the cat sit?（小猫坐在哪里？）', options:['On a mat · 垫子上','In a box · 盒子里','On a bus · 公交车上'], answer:0, hint:'看看第 4 页：sat on a mat。'}
+      ],
+      sequence:[0,2,4],
       pages:[
         {e:'🐱', en:'I see a cat.', zh:'我看见一只猫。'},
         {e:'🐈', en:'The cat is fat.', zh:'这只猫胖胖的。'},
@@ -194,6 +199,11 @@ window.ENGLISH_COURSE = (() => {
       id:'red-bus', title:'The Red Bus', zhTitle:'红色公交车', cover:'🚌',
       focus:'短元音 e / u · 生活出行',
       parentTip:'一边听读，一边请孩子指出公交车、太阳和奔跑的小朋友，熟悉 red、bus、sun、run。',
+      questions:[
+        {prompt:'What color is the bus?（公交车是什么颜色？）', options:['Red · 红色','Yellow · 黄色','Black · 黑色'], answer:0, hint:'看看第 2 页：a red bus。'},
+        {prompt:'How many kids sit on the bus?（几个小朋友坐在车上？）', options:['Ten · 十个','Six · 六个','Two · 两个'], answer:0, hint:'看看第 4 页：Ten kids。'}
+      ],
+      sequence:[0,1,3],
       pages:[
         {e:'☀️', en:'The sun is up.', zh:'太阳升起来了。'},
         {e:'🚌', en:'I see a red bus.', zh:'我看见一辆红色公交车。'},
@@ -211,6 +221,11 @@ window.ENGLISH_COURSE = (() => {
       id:'big-pig', title:'A Big Pig', zhTitle:'大大的小猪', cover:'🐷',
       focus:'短元音 i · -ig 词族',
       parentTip:'让孩子先听整句，再点一点 pig、big、dig、mud 这些三字母词，试试自己拼读出来。',
+      questions:[
+        {prompt:'What does the pig like?（小猪喜欢什么？）', options:['Mud · 泥巴','Milk · 牛奶','Apples · 苹果'], answer:0, hint:'看看第 2 页：likes mud。'},
+        {prompt:'How many bugs does the pig see?（它看见几只小虫？）', options:['Six · 六只','Three · 三只','Ten · 十只'], answer:0, hint:'看看第 4 页：six bugs。'}
+      ],
+      sequence:[0,2,4],
       pages:[
         {e:'🐷', en:'This is a big pig.', zh:'这是一只大猪。'},
         {e:'🐷🟤', en:'The pig likes mud.', zh:'小猪喜欢泥巴。'},
@@ -228,6 +243,11 @@ window.ENGLISH_COURSE = (() => {
       id:'pet-dog', title:'My Pet Dog', zhTitle:'我的小宠物狗', cover:'🐶',
       focus:'短元音 o · -og / -ox 词族',
       parentTip:'可以和孩子用动作演一演 hop（单脚跳）和 run（跑），把动词和身体动作连起来记忆。',
+      questions:[
+        {prompt:'Where is the fox?（狐狸在哪里？）', options:['In a box · 盒子里','On a log · 木头上','In a park · 公园里'], answer:0, hint:'看看第 3 页：A fox is in a box。'},
+        {prompt:'What can my dog do?（我的小狗会做什么？）', options:['Hop on a log · 跳上木头','Read a book · 看书','Sing a song · 唱歌'], answer:0, hint:'看看第 2 页：hop on a log。'}
+      ],
+      sequence:[0,1,2],
       pages:[
         {e:'🐶', en:'This is my dog.', zh:'这是我的小狗。'},
         {e:'🪵🐶', en:'My dog can hop on a log.', zh:'我的小狗能跳上木头。'},
@@ -245,6 +265,11 @@ window.ENGLISH_COURSE = (() => {
       id:'fun-picnic', title:'A Fun Picnic', zhTitle:'开心的野餐', cover:'🧺',
       focus:'高频句型 I have / I like 复习',
       parentTip:'读完后可以指着家里的牛奶、苹果或水杯，和孩子轮流用 I have... 和 I like... 造句。',
+      questions:[
+        {prompt:'Where do we go?（我们去哪里？）', options:['The park · 公园','The school · 学校','The shop · 商店'], answer:0, hint:'看看第 1 页：go to the park。'},
+        {prompt:'What do I drink?（我喝了什么？）', options:['Milk · 牛奶','Water · 水','Juice · 果汁'], answer:0, hint:'看看第 3 页：I drink milk。'}
+      ],
+      sequence:[0,2,4],
       pages:[
         {e:'🌳🧺', en:'We go to the park.', zh:'我们去公园。'},
         {e:'🥯☕', en:'I have a bun and a cup.', zh:'我有一个小面包和一个杯子。'},

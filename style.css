@@ -1,21 +1,40 @@
 :root {
+  /* 方案 A · 绘本暖纸 + 3D 积木按压风 Design Tokens */
   --color-page:#fbfaf7;
-  --color-surface:#fff;
+  --color-page-warm:#f6f1e7;
+  --color-surface:#ffffff;
+  --color-surface-soft:#fdfbf6;
   --color-ink:#443d36;
   --color-muted:#746b63;
-  --color-border:#ece7df;
+  --color-border:#e8e0d2;
+  --color-accent:#e69b2c;
+  --color-accent-deep:#c67c14;
+  --color-accent-soft:#fff4dd;
   --color-chinese:#cf7b74;
-  --color-math:#6fa5d0;
-  --color-english:#70ad82;
-  --color-science:#927cb2;
-  --color-chinese-soft:#f6e6e3;
-  --color-math-soft:#e6f0f7;
-  --color-english-soft:#e8f2e9;
-  --color-science-soft:#efeaf5;
-  --radius-card:20px;
+  --color-chinese-deep:#b05b54;
+  --color-math:#5f99c9;
+  --color-math-deep:#4177a6;
+  --color-english:#60a477;
+  --color-english-deep:#418257;
+  --color-science:#8d73b2;
+  --color-science-deep:#6c5391;
+  --color-chinese-soft:#f8ebe8;
+  --color-math-soft:#e8f2f9;
+  --color-english-soft:#e8f5ec;
+  --color-science-soft:#f1ecf8;
+  --subject-accent:var(--color-accent);
+  --subject-deep:var(--color-accent-deep);
+  --subject-soft:var(--color-accent-soft);
+  --radius-sm:12px;
   --radius-control:12px;
-  --shadow-card:0 3px 12px rgba(58,45,36,.07);
-  --shadow-raised:0 7px 20px rgba(58,45,36,.12);
+  --radius-card:20px;
+  --radius-stage:28px;
+  --radius-pill:999px;
+  --shadow-card:0 4px 14px rgba(68,53,38,.07), 0 1px 2px rgba(68,53,38,.04);
+  --shadow-raised:0 10px 26px rgba(68,53,38,.12);
+  --shadow-dock:0 10px 30px rgba(68,53,38,.16);
+  --btn-depth:4px;
+  --font-rounded:"SF Pro Rounded", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html {
@@ -1251,3 +1270,513 @@ footer b { color: #7a6a50; }
   color:#1f715d; font-size:24px; font-weight:900;
 }
 .book-en-zh { margin:6px 0 10px; color:#5a746d; font-size:17px; font-weight:700; }
+
+/* =========================================================================
+   UI 2.0 · 方案 A（绘本暖纸 + 3D 积木按压风）+ 5 项界面体验升级
+   ========================================================================= */
+
+/* 1. 暖纸背景纹理、清晰排印与语义辅助类 */
+body {
+  font-family:var(--font-rounded);
+  background:
+    radial-gradient(circle at 12% 8%, rgba(255,232,196,.42) 0%, transparent 42%),
+    radial-gradient(circle at 88% 14%, rgba(226,240,252,.36) 0%, transparent 38%),
+    var(--color-page);
+}
+.stars, .game-stars, .comparison-equation, .les-eq, .study-break-countdown,
+.question-progress, .stat-box .num, .clock-numbers, .pinyin, .hanzi-class-pinyin {
+  font-variant-numeric:tabular-nums;
+}
+.card-left { text-align:left; }
+.card-pad { padding:18px; }
+.card-gap { padding:16px; margin-bottom:14px; }
+.card-gap-sm { padding:14px 18px; margin-bottom:14px; }
+.card-sub-note { font-size:14px; color:#7a6a50; margin-bottom:8px; line-height:1.6; }
+.card-sub-text { font-size:14px; color:#7a6a50; line-height:1.6; }
+.week-highlight { color:#d4770c; font-weight:900; }
+.info-note { font-size:14px; color:var(--color-muted); margin-top:14px; line-height:1.65; }
+.info-note-tight { margin-top:6px; }
+.info-note-sm { margin-top:10px; }
+.cal-streak { text-align:center; font-size:14px; color:#7a6a50; margin-top:12px; }
+.penalty-icon { font-size:24px; }
+.ui-select {
+  margin-top:4px; border:1.5px solid var(--color-border); border-radius:var(--radius-sm);
+  padding:7px 11px; color:var(--color-ink); background:#fff; font:inherit;
+}
+.book-audio-player { width:100%; margin-top:10px; }
+
+/* 2. 轻量化吸顶毛玻璃顶栏 & 悬浮胶囊底栏（Floating Dock） */
+header {
+  position:sticky; top:0; z-index:42;
+  max-width:1060px; margin:0 auto 6px;
+  padding:10px 20px;
+  background:rgba(251,250,247,.88);
+  border-bottom:1px solid rgba(232,224,210,.72);
+  backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+}
+.profile-chip, .mute-btn, .stars {
+  border:1.5px solid var(--color-border);
+  box-shadow:0 3px 0 #e6ddd0, 0 4px 10px rgba(68,53,38,.06);
+  transition:transform .12s ease, box-shadow .12s ease;
+}
+.profile-chip:active, .mute-btn:active {
+  transform:translateY(2px);
+  box-shadow:0 1px 0 #e6ddd0;
+}
+.bottom-nav {
+  bottom:calc(10px + env(safe-area-inset-bottom));
+  width:min(calc(100% - 24px), 520px);
+  padding:6px 8px;
+  border:1.5px solid rgba(232,224,210,.9);
+  border-radius:26px;
+  background:rgba(255,255,255,.94);
+  box-shadow:var(--shadow-dock);
+  backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+}
+.bottom-nav button {
+  min-height:50px; border-radius:20px;
+  transition:background .16s ease, color .16s ease, transform .14s ease;
+}
+.bottom-nav button.active {
+  background:linear-gradient(180deg,#fff6e0,#fce7bc);
+  color:#7a4e10;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85), 0 2px 6px rgba(184,120,36,.16);
+}
+.bottom-nav button.active svg { transform:translateY(-1px) scale(1.06); }
+.screen { padding-bottom:104px; }
+
+/* 3. 3D 实体积木按压按钮体系（玩具触感） */
+.opt {
+  border:2.5px solid #e6dfd4;
+  border-radius:18px;
+  background:#fff;
+  box-shadow:0 var(--btn-depth) 0 #dfd5c5, 0 6px 14px rgba(68,53,38,.07);
+  transition:transform .11s cubic-bezier(.22,1,.36,1), box-shadow .11s ease, border-color .14s ease, background .14s ease;
+}
+.opt:active:not(:disabled) {
+  transform:translateY(3px);
+  box-shadow:0 1px 0 #dfd5c5;
+}
+.opt.correct {
+  box-shadow:0 4px 0 #1b7a45, 0 0 0 5px rgba(47,174,104,.18), 0 8px 18px rgba(34,148,85,.18);
+}
+.opt.wrong {
+  box-shadow:0 2px 0 #e2a2a2;
+  transform:translateY(2px);
+}
+.keypad .opt {
+  border-radius:15px;
+  box-shadow:0 4px 0 #dfd5c5;
+}
+.les-btn {
+  border:1.5px solid #e3dacb;
+  background:#fff; color:#5c5043;
+  box-shadow:0 3px 0 #dfd5c5;
+  transition:transform .11s ease, box-shadow .11s ease, background .14s ease;
+}
+.les-btn:active:not(:disabled) {
+  transform:translateY(2px);
+  box-shadow:0 1px 0 #dfd5c5;
+}
+.les-btn.primary {
+  border-color:#e2a235;
+  background:linear-gradient(180deg,#ffdf95,#f5b949);
+  color:#6a3d00;
+  box-shadow:0 4px 0 #cf8a1d, 0 6px 14px rgba(214,146,35,.22);
+}
+.les-btn.primary:active:not(:disabled) {
+  transform:translateY(3px);
+  box-shadow:0 1px 0 #cf8a1d;
+}
+.back-btn {
+  border:1.5px solid var(--color-border);
+  box-shadow:0 3px 0 #e4dacb;
+}
+.back-btn:active {
+  transform:translateY(2px);
+  box-shadow:0 1px 0 #e4dacb;
+}
+.recognition-action {
+  box-shadow:0 4px 0 rgba(88,72,54,.16);
+}
+.recognition-action.known {
+  box-shadow:0 4px 0 #89c99b;
+}
+.recognition-action.unknown {
+  box-shadow:0 4px 0 #dfc28a;
+}
+.recognition-action:active:not(:disabled) {
+  transform:translateY(3px);
+  box-shadow:0 1px 0 rgba(88,72,54,.16);
+}
+.eng-guided-option, .pinyin-quiz-option {
+  box-shadow:0 4px 0 #d5e2dc;
+  transition:transform .11s ease, box-shadow .11s ease;
+}
+.eng-guided-option:active:not(:disabled), .pinyin-quiz-option:active:not(:disabled) {
+  transform:translateY(3px);
+  box-shadow:0 1px 0 #d5e2dc;
+}
+.continue-learning-card {
+  border:1.5px solid #e6dac6;
+  box-shadow:0 5px 0 #e8dcc8, var(--shadow-raised);
+}
+.continue-learning-card:active {
+  transform:translateY(3px);
+  box-shadow:0 2px 0 #e8dcc8;
+}
+.continue-action {
+  background:linear-gradient(180deg,#ffe19c,#f5c260);
+  color:#664004;
+  box-shadow:0 3px 0 #d4982c;
+}
+.subject-card {
+  border:1.5px solid rgba(95,75,55,.11);
+  box-shadow:0 5px 0 rgba(95,75,55,.12), var(--shadow-card);
+}
+.subject-card:active {
+  transform:translateY(3px);
+  box-shadow:0 2px 0 rgba(95,75,55,.12);
+}
+
+/* 4. 学科主题氛围（进入语文/数学/英语/科学关卡自动换主题色） */
+#scr-game[data-subject="chinese"], #scr-subject[data-subject="chinese"] {
+  --subject-accent:var(--color-chinese);
+  --subject-deep:var(--color-chinese-deep);
+  --subject-soft:var(--color-chinese-soft);
+}
+#scr-game[data-subject="math"], #scr-subject[data-subject="math"] {
+  --subject-accent:var(--color-math);
+  --subject-deep:var(--color-math-deep);
+  --subject-soft:var(--color-math-soft);
+}
+#scr-game[data-subject="english"], #scr-subject[data-subject="english"] {
+  --subject-accent:var(--color-english);
+  --subject-deep:var(--color-english-deep);
+  --subject-soft:var(--color-english-soft);
+}
+#scr-game[data-subject="science"], #scr-subject[data-subject="science"] {
+  --subject-accent:var(--color-science);
+  --subject-deep:var(--color-science-deep);
+  --subject-soft:var(--color-science-soft);
+}
+#scr-game[data-subject] #gameCard {
+  position:relative; overflow:hidden;
+  border:1.5px solid var(--color-border);
+  box-shadow:0 10px 26px rgba(68,53,38,.09);
+}
+#scr-game[data-subject] #gameCard::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:6px;
+  background:linear-gradient(90deg, var(--subject-accent), var(--subject-deep));
+}
+#scr-game[data-subject] .question-progress-track i {
+  background:linear-gradient(90deg, var(--subject-accent), var(--subject-deep));
+}
+#scr-game[data-subject] .difficulty-tier {
+  background:var(--subject-soft); color:var(--subject-deep);
+}
+#scr-game[data-subject] .question-hint-panel {
+  border-color:color-mix(in srgb, var(--subject-accent) 32%, #ffffff);
+  background:var(--subject-soft);
+}
+#scr-game[data-subject] .question-hint-panel strong { color:var(--subject-deep); }
+#scr-game[data-subject] .question-hint-button {
+  background:#fff; color:var(--subject-deep);
+  border:1.5px solid color-mix(in srgb, var(--subject-accent) 38%, #ffffff);
+  box-shadow:0 3px 0 color-mix(in srgb, var(--subject-accent) 26%, #ffffff);
+}
+#scr-subject[data-subject] .game-card {
+  position:relative; overflow:hidden;
+  border:1.5px solid var(--color-border);
+  box-shadow:0 4px 0 #e6ddd0, var(--shadow-card);
+}
+#scr-subject[data-subject] .game-card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:4px;
+  background:var(--subject-accent); opacity:.82;
+}
+#scr-subject[data-subject] .game-card .g-icon {
+  background:var(--subject-soft); color:var(--subject-deep);
+}
+#scr-subject[data-subject] .game-card:active {
+  transform:translateY(2px);
+  box-shadow:0 2px 0 #e6ddd0;
+}
+
+/* 5. 绘本书脊封面、摊开双页绘本、科学实验徽章卡与统一毛玻璃弹窗 */
+.book-cover {
+  position:relative; overflow:hidden;
+  border:1.5px solid #eadfce;
+  border-left:10px solid #e7b56b;
+  border-radius:10px 20px 20px 10px;
+  background:linear-gradient(155deg,#fffef9 0%,#fff6e6 100%);
+  box-shadow:0 5px 0 #e5d8c4, 0 8px 18px rgba(68,53,38,.09);
+  padding:22px 14px 18px 16px;
+}
+.book-cover::before {
+  content:''; position:absolute; top:0; bottom:0; left:4px; width:2px;
+  background:rgba(255,255,255,.72);
+}
+.book-cover.en-book-cover {
+  border-left-color:#5ba589;
+  background:linear-gradient(155deg,#fafffc 0%,#eaf7f2 100%);
+  box-shadow:0 5px 0 #cbe2d8, 0 8px 18px rgba(35,83,74,.09);
+}
+.book-cover:active { transform:translateY(3px); }
+.book-art-stage {
+  display:grid; place-items:center;
+  min-height:132px; margin:10px auto 12px; padding:14px;
+  border-radius:20px;
+  background:radial-gradient(circle at 50% 45%,#fff 0%,#fff6e3 75%,#f9ead0 100%);
+  border:1.5px solid #f2e2c6;
+}
+.book-spread-en .book-art-stage {
+  background:radial-gradient(circle at 50% 45%,#fff 0%,#edf9f4 75%,#dcf1e8 100%);
+  border-color:#d2e9df;
+}
+.lab-card {
+  position:relative; overflow:hidden;
+  border:1.5px solid #e5dcf2;
+  background:linear-gradient(180deg,#ffffff 0%,#faf7ff 100%);
+  box-shadow:0 4px 0 #dfd4ee, var(--shadow-card);
+  padding:20px 14px 16px;
+}
+.lab-card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:5px;
+  background:linear-gradient(90deg,#9b80c4,#c49bd8);
+}
+.lab-card.is-done::before {
+  background:linear-gradient(90deg,#64b383,#8fd0a6);
+}
+.lab-num {
+  position:absolute; top:11px; left:12px;
+  padding:2px 8px; border-radius:999px;
+  background:#f0e9fa; color:#6d5294; font-size:11.5px; font-weight:800;
+}
+.lab-card .l-icon {
+  display:grid; place-items:center;
+  width:58px; height:58px; margin:12px auto 8px;
+  border-radius:18px; background:#f3ecff; font-size:34px;
+}
+.lab-card .l-tag {
+  display:inline-block; margin-top:6px; padding:3px 10px; border-radius:999px;
+  background:#f3f0f8; color:#746489; font-size:12.5px; font-weight:700;
+}
+.lab-card:active { transform:translateY(2px); box-shadow:0 2px 0 #dfd4ee; }
+
+/* 家长中心折叠抽屉 */
+.parent-meta-row { display:grid; grid-template-columns:1fr; gap:10px; margin-top:14px; }
+.parent-meta-row .parent-center-time { margin-top:0; }
+.parent-drawers { display:grid; grid-template-columns:1fr; gap:12px; margin-top:14px; }
+.parent-drawer { margin-top:0; padding:0; overflow:hidden; }
+.parent-drawer-summary {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  min-height:54px; padding:14px 18px; list-style:none; cursor:pointer;
+  font-size:16px; font-weight:800; color:#4a3b2a;
+}
+.parent-drawer-summary::-webkit-details-marker { display:none; }
+.parent-drawer-summary small {
+  padding:3px 10px; border-radius:999px; background:#f7f2e8; color:#7e6a50;
+  font-size:12.5px; font-weight:700;
+}
+.parent-drawer-summary::after {
+  content:'▾'; color:#8d7b61; font-size:16px; margin-left:4px; transition:transform .18s ease;
+}
+.parent-drawer[open] > .parent-drawer-summary { border-bottom:1px solid var(--color-border); background:#fdfaf3; }
+.parent-drawer[open] > .parent-drawer-summary::after { transform:rotate(180deg); }
+.parent-drawer-body { padding:14px 18px 18px; }
+
+/* 统一毛玻璃遮罩与弹性弹窗 */
+.badge-overlay, .level-overlay, .shop-overlay, .study-break-overlay, .daily-limit-overlay {
+  backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+}
+.badge-modal, .level-modal, .shop-modal, .study-break-card {
+  border:1.5px solid rgba(255,255,255,.85);
+  box-shadow:0 20px 54px rgba(45,35,24,.24);
+  animation:modalPop .32s cubic-bezier(.22,1,.36,1);
+}
+@keyframes modalPop {
+  from { opacity:0; transform:scale(.88) translateY(14px); }
+  to { opacity:1; transform:none; }
+}
+
+/* 6. iPad 横屏与桌面大屏双栏布局（>= 860px） */
+@media (min-width:860px) {
+  .screen { max-width:1040px; padding:6px 26px 112px; }
+  footer { max-width:1040px; }
+
+  /* 首页双栏：左侧欢迎+继续学习+今日任务，右侧四大学科 */
+  .home-layout {
+    display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);
+    gap:22px; align-items:start;
+  }
+  .home-main .hero { text-align:left; margin:2px 0 14px; }
+  .home-main .hero-header { justify-content:flex-start; }
+  .home-main .chip-row { justify-content:flex-start; }
+  .home-side .section-title:first-child { margin-top:4px; }
+
+  /* 装扮橱窗双栏：左侧固定舞台，右侧挑衣橱 */
+  .dressup-section {
+    display:grid; grid-template-columns:320px minmax(0,1fr);
+    gap:20px; align-items:start;
+  }
+  .dressup-stage-card { position:sticky; top:84px; }
+  .dressup-wardrobe-col { min-width:0; }
+  .dressup-help { text-align:left; }
+  .dressup-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+
+  /* 绘本双页摊开布局：左图右文 + 书脊中缝 */
+  .book-page.book-spread {
+    position:relative;
+    display:grid; grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);
+    gap:28px; align-items:start; text-align:left;
+    padding:28px 30px;
+    background:linear-gradient(90deg,#fffef9 0%,#fffdf7 46%,#f6efe2 50%,#fffdf7 54%,#ffffff 100%);
+    border:1.5px solid #e9dfd0;
+  }
+  .book-spread-art { text-align:center; padding-right:8px; }
+  .book-spread-art .hanzi-class-back { margin:0 auto 10px 0; }
+  .book-spread-art .book-art-stage { min-height:200px; }
+  .book-spread-art .b-emoji { font-size:96px; }
+  .book-spread-text { display:flex; flex-direction:column; justify-content:space-between; padding-left:6px; }
+  .book-spread-text .b-text { text-align:left; margin-top:6px; }
+  .book-spread-text .book-char-hint { text-align:left; }
+  .book-spread-text .book-ctl { justify-content:flex-start; }
+
+  /* 家长中心双栏：两张状态卡并排 + 抽屉双栏 */
+  .parent-meta-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .parent-drawers { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; }
+  .parent-drawer-wide { grid-column:1/-1; }
+
+  /* 学科关卡、绘本书架、科学实验 3 列展示 */
+  .game-grid:not(:has(.english-roadmap)), .book-shelf, .lab-grid {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+}
+
+/* 触屏设备保持干净无残留 hover（再次守住 iPad 触控体验） */
+@media (hover:none), (pointer:coarse) {
+  .book-cover:hover, .lab-card:hover, .hero-character-btn:hover { transform:none; }
+}
+
+/* ================= v56 结算页 / 慢读 / 词族 / 十格阵 / 周报打印 / 暖光夜读 ================= */
+.mute-btn.active { background:#fff2d6; border-color:#e5a93e; color:#844b0c; }
+.speak-btn.slow-btn { width:40px; height:40px; font-size:18px; background:#f4f0e7; }
+
+/* 10 题结算卡 */
+.round-summary-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:14px 0; }
+.rs-stat { padding:10px 6px; border-radius:14px; background:#fbf6ec; border:1px solid #eadcc6; }
+.rs-stat b { display:block; font-size:20px; color:#c87816; }
+.rs-stat small { color:#7a6a50; font-size:12.5px; }
+.round-summary-wrong { margin:10px 0 6px; padding:10px 12px; border-radius:14px; background:#fff4f1; border:1px solid #f0cbc4; text-align:left; font-size:13.5px; color:#7d3a34; }
+.round-summary-wrong ul { margin:6px 0 0 18px; line-height:1.6; }
+
+/* 词族滚雪球 & 拼音专项 */
+.word-family-strip { margin:0 0 16px; padding:14px; border-radius:18px; background:#f0faf6; border:1.5px solid #cde7dd; text-align:left; }
+.wf-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+.wf-head b { font-size:15px; color:#235c4e; }
+.wf-head small { color:#54786f; font-size:12.5px; }
+.wf-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:9px; }
+.wf-card { padding:10px; border-radius:14px; background:#fff; border:1px solid #d5ebe2; }
+.wf-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+.wf-title b { color:#1f7a62; font-size:16px; }
+.wf-title span { color:#6c847d; font-size:12px; font-weight:700; }
+.wf-words { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:6px; }
+.wf-word-btn { min-height:34px; padding:3px 9px; border:1.5px solid #cce5dc; border-radius:999px; background:#f8fcfa; color:#2f4c45; font-size:14.5px; font-weight:700; cursor:pointer; }
+.wf-word-btn strong { color:#d2533e; }
+.wf-tip { display:block; color:#697c76; font-size:11.5px; line-height:1.4; }
+.wf-roadmap-bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:12px; padding-top:10px; border-top:1px dashed #cfe5de; font-size:13px; color:#3d655a; }
+.wf-chip { padding:3px 9px; border-radius:999px; background:#eef8f4; color:#266b58; font-weight:700; font-size:12.5px; }
+.pinyin-special-title { margin:14px 0 8px; font-size:16px; }
+.pinyin-special-grid { margin-bottom:6px; }
+.pinyin-unit-card.special { background:linear-gradient(150deg,#fffaf0,#f3f8ff); border:1.5px solid #dce6f5; }
+
+/* 数学小课堂新增视觉（十格阵 / 人民币 / 混合提示） */
+.ten-frame { display:grid; grid-template-columns:repeat(5,44px); gap:6px; justify-content:center; margin:8px auto 12px; padding:10px; border-radius:16px; background:#f7f2e8; border:2px solid #e1d4bd; width:fit-content; }
+.tf-cell { display:grid; place-items:center; width:44px; height:44px; border-radius:10px; background:#fff; border:1.5px solid #ded4c1; font-size:26px; }
+.tf-cell.a { color:#d16c47; }
+.tf-cell.b { color:#427ca3; }
+.les-money-row { display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:22px; }
+.coin-chip { display:inline-block; padding:8px 14px; border-radius:999px; font-size:18px; font-weight:800; }
+.coin-chip.yuan { background:#f3e6ff; color:#5b3588; border:2px solid #cfb8eb; }
+.coin-chip.jiao { background:#fff2d6; color:#8d5a12; border:2px solid #ebc984; }
+.les-eq-sm { font-size:24px; line-height:1.5; }
+.mixed-tip { font-size:14px; color:#7a6a50; margin-top:6px; }
+
+/* 本周生字包工具条 & 打卡保护盾 */
+.custom-hanzi-tools { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; margin:-10px auto 14px; }
+.custom-hanzi-py { padding:5px 12px; border-radius:999px; background:#fff3d6; color:#a24a2b; font-size:18px; font-weight:800; }
+.cal-day.shielded { background:#eef6ff; outline:2px dashed #7aaad6; }
+.cal-day .stamp.shield { font-size:18px; }
+
+/* 全维度周报卡片 & 报告按钮行 */
+.report-btn-row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+.digest-print-head { display:none; }
+.weekly-digest-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+.wd-item { padding:10px 8px; border-radius:14px; background:#faf6ef; border:1px solid #ece3d4; text-align:center; }
+.wd-item b { display:block; font-size:17px; color:#3d352e; }
+.wd-item small { display:block; margin-top:2px; font-size:12px; color:#7a6e60; }
+@media (max-width:560px) { .weekly-digest-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* 睡前暖光夜读模式（低蓝光深暖棕主题） */
+body.night-mode {
+  --color-page:#1f1a15;
+  --color-surface:#2c251e;
+  --color-ink:#ede3d2;
+  --color-muted:#b9ac99;
+  --color-border:#463b30;
+  --shadow-card:0 4px 16px rgba(0,0,0,.35);
+  background:radial-gradient(circle at 20% 8%, rgba(92,68,42,.28) 0%, transparent 48%), #1f1a15;
+  color:var(--color-ink);
+}
+body.night-mode header { background:rgba(31,26,21,.92); border-bottom-color:#3c3228; }
+body.night-mode .bottom-nav { background:rgba(44,37,30,.95); border-color:#463b30; }
+body.night-mode .bottom-nav button { color:#b9ac99; }
+body.night-mode .bottom-nav button.active { background:#4a3b2a; color:#ffe0a3; box-shadow:none; }
+body.night-mode .card, body.night-mode .book-page, body.night-mode .book-page.book-spread,
+body.night-mode .my-profile-card, body.night-mode .my-tool-card, body.night-mode .parent-center-card,
+body.night-mode .game-card, body.night-mode .review-card, body.night-mode .hub-card,
+body.night-mode .lab-card, body.night-mode .task-card, body.night-mode .board-row,
+body.night-mode .badge-card, body.night-mode .picker-card, body.night-mode .stat-box,
+body.night-mode .english-stage, body.night-mode .english-micro-panel,
+body.night-mode .hanzi-topic-card, body.night-mode .pinyin-unit-card,
+body.night-mode .badge-modal, body.night-mode .level-modal, body.night-mode .shop-modal,
+body.night-mode .study-break-card, body.night-mode .book-cover, body.night-mode .tbl {
+  background:#2c251e; color:#ede3d2; border-color:#473c30;
+}
+body.night-mode .book-cover { box-shadow:0 5px 0 #1b1611; }
+body.night-mode .book-art-stage { background:radial-gradient(circle at 50% 45%,#3c3228 0%,#2b231b 85%); border-color:#4b3e31; }
+body.night-mode .book-char-card, body.night-mode .book-parent-tip, body.night-mode .book-activity-section,
+body.night-mode .wd-item, body.night-mode .rs-stat, body.night-mode .hanzi-trace-panel {
+  background:#372e25; border-color:#534537; color:#ede3d2;
+}
+body.night-mode .opt, body.night-mode .les-btn, body.night-mode .back-btn,
+body.night-mode .profile-chip, body.night-mode .mute-btn, body.night-mode .stars,
+body.night-mode .mini-chip, body.night-mode .review-tab, body.night-mode .game-stars {
+  background:#393027; color:#ede3d2; border-color:#534638; box-shadow:0 3px 0 #1c1611;
+}
+body.night-mode .les-btn.primary { background:linear-gradient(180deg,#d8a145,#b97e24); color:#23180c; border-color:#9e691a; }
+body.night-mode .book-char-btn, body.night-mode .book-en-word-btn { color:#f1e6d3; }
+body.night-mode .book-char-btn.is-active, body.night-mode .book-en-word-btn.is-active { background:#59442a; color:#ffe3a8; }
+body.night-mode .book-char-btn.is-unknown { background:#4b3428; color:#ffc3a1; }
+body.night-mode .book-char-glyph, body.night-mode .book-char-word, body.night-mode .book-en-word-pill { background:#2c251e; color:#f2e7d4; border-color:#5a4b3c; }
+body.night-mode .hanzi-class-character, body.night-mode .hanzi-prompt, body.night-mode .story-equation { color:#f2e7d4; }
+body.night-mode .tbl th { background:#3c3227; color:#f0dfc4; }
+body.night-mode .tbl td { border-bottom-color:#44392e; }
+body.night-mode input, body.night-mode select { background:#221c16; color:#ede3d2; border-color:#56493c; }
+body.night-mode footer { color:#9f9280; }
+body.night-mode .continue-learning-card { background:linear-gradient(110deg,#2e261f 0%,#3a2f24 100%); border-color:#524436; box-shadow:0 5px 0 #1a1510; }
+body.night-mode .subject-card { filter:brightness(.88) saturate(.9); }
+
+/* 周报友好打印样式 */
+@media print {
+  header, .bottom-nav, footer, .topbar, .record-database-actions,
+  .badge-overlay, .level-overlay, .shop-overlay, .study-break-overlay, .daily-limit-overlay {
+    display:none !important;
+  }
+  body, body.night-mode { background:#fff !important; color:#222 !important; }
+  .screen { display:none !important; }
+  #scr-report { display:block !important; max-width:none !important; padding:0 !important; }
+  .digest-print-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:12px; padding-bottom:8px; border-bottom:2px solid #444; font-size:16px; }
+  .digest-print-head span { font-size:13px; color:#555; }
+  .card, .mastery-subject, .tbl { box-shadow:none !important; border:1px solid #ccc !important; break-inside:avoid; }
+}

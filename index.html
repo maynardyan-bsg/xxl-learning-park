@@ -29,6 +29,8 @@
 <header>
   <div class="logo"><span class="mascot">🦊</span>小小学习乐园 <span class="badge">湖南一年级衔接</span></div>
   <div class="hud">
+    <button class="mute-btn" id="slowSpeechBtn" onclick="toggleSlowSpeech()" title="慢速朗读（0.7×）" aria-label="慢速朗读开关" aria-pressed="false">🐢</button>
+    <button class="mute-btn" id="nightModeBtn" onclick="toggleNightMode()" title="睡前暖光夜读模式" aria-label="睡前夜读开关" aria-pressed="false">🌙</button>
     <button class="mute-btn" id="muteBtn" title="音效开关" aria-label="音效开关"></button>
     <button class="profile-chip" id="profileChip"><span class="avatar">🦊</span>舒窈</button>
     <div class="stars"><svg class="ui-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="m24 5 5.7 11.6 12.8 1.9-9.2 9 2.2 12.7L24 34.2l-11.5 6 2.2-12.7-9.2-9 12.8-1.9z"/></svg><span id="starCount">0</span></div>
@@ -46,21 +48,27 @@
 
 <!-- ================= 首页 ================= -->
 <section class="screen" id="scr-home">
-  <div class="hero">
-    <div class="hero-header">
-      <button type="button" class="hero-character-btn" id="homeCharacterBtn" onclick="renderShop();showScreen('shop')" aria-label="查看角色造型" hidden></button>
-      <div class="hero-copy">
-        <h1>你好，<span id="helloName"></span>！</h1>
-        <p>准备好开始今天的学习了吗？</p>
+  <div class="home-layout">
+    <div class="home-main">
+      <div class="hero">
+        <div class="hero-header">
+          <button type="button" class="hero-character-btn" id="homeCharacterBtn" onclick="renderShop();showScreen('shop')" aria-label="查看角色造型" hidden></button>
+          <div class="hero-copy">
+            <h1>你好，<span id="helloName"></span>！</h1>
+            <p>准备好开始今天的学习了吗？</p>
+          </div>
+        </div>
+        <div class="chip-row" id="homeChips"></div>
       </div>
+      <div id="continueLearningCard"></div>
+      <div class="section-title">今日任务 <span class="section-note">每天 3 项 · 完成可得星星</span></div>
+      <div id="taskList"></div>
     </div>
-    <div class="chip-row" id="homeChips"></div>
+    <div class="home-side">
+      <div class="section-title">选择学科</div>
+      <div class="subject-grid" id="subjectGrid"></div>
+    </div>
   </div>
-  <div id="continueLearningCard"></div>
-  <div class="section-title">今日任务 <span class="section-note">每天 3 项 · 完成可得星星</span></div>
-  <div id="taskList"></div>
-  <div class="section-title">选择学科</div>
-  <div class="subject-grid" id="subjectGrid"></div>
 </section>
 
 <!-- ================= 学习入口 ================= -->
@@ -95,26 +103,30 @@
   </div>
   <p class="parent-center-intro">学习计划、学习报告和账号管理。</p>
   <div class="parent-center-grid" id="parentCenterGrid"></div>
-  <div class="card parent-center-time">
-    <span id="parentTimeIcon"></span>
-    <div><b>每日使用时长</b><p id="parentDailyUsage"></p></div>
-  </div>
-  <div class="card parent-center-time">
-    <span aria-hidden="true" style="font-size:24px;">⭐</span>
-    <div>
-      <b>答错扣星设置</b>
-      <p>
-        <select id="parentPenaltyMode" onchange="setStarPenaltyMode(this.value)" aria-label="答错扣星设置" style="margin-top:4px;border:1px solid #e8dfd0;border-radius:10px;padding:6px 10px;color:#4a3b2a;background:#fff;font:inherit;">
-          <option value="encourage">鼓励模式（答错不扣星）</option>
-          <option value="gentle">轻扣模式（连错 2 题扣 1 星）</option>
-          <option value="strict">挑战模式（答错 1 题扣 1 星）</option>
-        </select>
-      </p>
+  <div class="parent-meta-row">
+    <div class="card parent-center-time">
+      <span id="parentTimeIcon"></span>
+      <div><b>每日使用时长</b><p id="parentDailyUsage"></p></div>
+    </div>
+    <div class="card parent-center-time">
+      <span class="penalty-icon" aria-hidden="true">⭐</span>
+      <div>
+        <b>答错扣星设置</b>
+        <p>
+          <select id="parentPenaltyMode" class="ui-select" onchange="setStarPenaltyMode(this.value)" aria-label="答错扣星设置">
+            <option value="encourage">鼓励模式（答错不扣星）</option>
+            <option value="gentle">轻扣模式（连错 2 题扣 1 星）</option>
+            <option value="strict">挑战模式（答错 1 题扣 1 星）</option>
+          </select>
+        </p>
+      </div>
     </div>
   </div>
-  <div class="card parent-panel-card" id="parentCustomHanziCard"></div>
-  <div class="card parent-panel-card" id="parentFamilyCoopCard"></div>
-  <div class="card parent-panel-card" id="parentShopManagerCard"></div>
+  <div class="parent-drawers">
+    <details class="card parent-panel-card parent-drawer" id="parentCustomHanziCard" open></details>
+    <details class="card parent-panel-card parent-drawer" id="parentFamilyCoopCard"></details>
+    <details class="card parent-panel-card parent-drawer parent-drawer-wide" id="parentShopManagerCard"></details>
+  </div>
   <p class="parent-center-reset">
     家长操作：<button type="button" class="reset-link" onclick="resetAll()">清空当前账号记录</button>
   </p>
@@ -230,9 +242,9 @@
     <div class="plan-focus-list" id="planFocus"></div>
     <p class="plan-hint">答对至少 1 题计为学习 1 天；计划按当前孩子账号分别保存。</p>
   </div>
-  <div class="card" style="text-align:left; padding:18px;">
-    <p style="font-size:14px;color:#7a6a50;margin-bottom:6px;">
-      当前是第 <b id="planWeek" style="color:#e8890c;">1</b> 周（从第一次学习开始算）。
+  <div class="card card-left card-pad">
+    <p class="card-sub-note">
+      当前是第 <b id="planWeek" class="week-highlight">1</b> 周（从第一次学习开始算）。
       路线保留基础主题，本周会根据答题掌握情况补充加练内容。
     </p>
     <div class="tbl-wrap">
@@ -255,18 +267,22 @@
     <div class="stat-box"><div class="num" id="repAnswered">0</div><div class="lbl">做题总数</div></div>
     <div class="stat-box"><div class="num" id="repRate">—</div><div class="lbl">总正确率</div></div>
   </div>
+  <div class="card card-left card-gap weekly-digest-card" id="reportWeeklyDigest"></div>
   <div class="record-database-actions">
-    <button type="button" class="les-btn primary" id="saveRecordBtn" onclick="saveCurrentRecordToDatabase()">保存当前记录到数据库</button>
+    <div class="report-btn-row">
+      <button type="button" class="les-btn primary" id="saveRecordBtn" onclick="saveCurrentRecordToDatabase()">保存当前记录到数据库</button>
+      <button type="button" class="les-btn" id="printReportBtn" onclick="window.print()">🖨️ 打印本周学习小报</button>
+    </div>
     <span id="saveRecordStatus" role="status" aria-live="polite">记录保存在本机浏览器，不会上传服务器。</span>
   </div>
-  <div class="card" style="text-align:left;padding:16px;margin-bottom:14px;">
-    <div style="font-size:14px;color:#7a6a50;" id="repWeak"></div>
+  <div class="card card-left card-gap">
+    <div class="card-sub-text" id="repWeak"></div>
   </div>
   <div class="section-title">知识点掌握地图</div>
   <div id="masteryReport"></div>
   <div class="section-title">各关卡练习明细</div>
   <div id="reportBody"></div>
-  <p style="font-size:14px;color:#746b63;margin-top:14px;">
+  <p class="info-note">
     可点击上方按钮将当前账号记录快照保存到本机 IndexedDB；数据不会上传服务器，换设备或清除浏览器数据会丢失。正确率低于 70% 的关卡会标红提示多练。
   </p>
 </section>
@@ -277,8 +293,8 @@
     <button class="back-btn" onclick="openMainTab('my')">返回我的</button>
     <span class="page-title">我的勋章</span>
   </div>
-  <div class="card" style="text-align:left;padding:14px 18px;margin-bottom:14px;">
-    <span id="badgeSummary" style="font-size:14px;color:#7a6a50;"></span>
+  <div class="card card-left card-gap-sm">
+    <span id="badgeSummary" class="card-sub-text"></span>
   </div>
   <div class="badge-grid" id="badgeGrid"></div>
 </section>
@@ -289,7 +305,7 @@
     <button class="back-btn" onclick="openMainTab('my')">返回我的</button>
     <span class="page-title">打卡日历</span>
   </div>
-  <div class="card" style="padding:18px;">
+  <div class="card card-pad">
     <div class="cal-head">
       <button class="cal-nav" onclick="calShift(-1)">‹</button>
       <span class="cal-title" id="calTitle"></span>
@@ -297,8 +313,8 @@
     </div>
     <div class="cal-grid" id="calGrid"></div>
   </div>
-  <p style="text-align:center;font-size:14px;color:#7a6a50;margin-top:12px;" id="calStreak"></p>
-  <p style="font-size:14px;color:#746b63;margin-top:6px;">
+  <p class="cal-streak" id="calStreak"></p>
+  <p class="info-note info-note-tight">
     每天答对任意一题即可打卡；连续打卡 3 天或 7 天可获得特别勋章。
   </p>
 </section>
@@ -320,17 +336,19 @@
         <button type="button" class="dressup-preview-clear" id="dressupPreviewReset" onclick="clearDressupPreview()" hidden>清空试穿</button>
       </div>
     </div>
-    <p class="dressup-help">点卡片马上试穿，试穿不扣星星；喜欢再兑换并穿上。</p>
-    <div class="dressup-category-tabs" id="dressupTabs" role="tablist" aria-label="装扮分类"></div>
-    <div class="dressup-grid" id="dressupGrid"></div>
-    <div class="dressup-action-bar" id="dressupActionBar"></div>
+    <div class="dressup-wardrobe-col">
+      <p class="dressup-help">点卡片马上试穿，试穿不扣星星；喜欢再兑换并穿上。</p>
+      <div class="dressup-category-tabs" id="dressupTabs" role="tablist" aria-label="装扮分类"></div>
+      <div class="dressup-grid" id="dressupGrid"></div>
+      <div class="dressup-action-bar" id="dressupActionBar"></div>
+    </div>
   </div>
   <div class="section-title">家庭奖励券</div>
   <p class="section-note">用星星兑换家庭小奖励，兑换前需要家长确认。</p>
   <div class="shop-grid" id="shopGrid"></div>
   <div class="section-title">我的兑换</div>
   <div class="redeem-list" id="redeemList"></div>
-  <p style="font-size:14px;color:#746b63;margin-top:10px;">
+  <p class="info-note info-note-sm">
     角色装扮兑换后会立即穿上；家庭奖励券兑换仍需家长完成加法确认。已兑换星星仍计入总排名，只减少可用星星。
   </p>
 </section>
@@ -342,7 +360,7 @@
     <span class="page-title">内容乐园</span>
   </div>
   <div class="hub-grid" id="hubGrid"></div>
-  <p style="font-size:14px;color:#746b63;margin-top:14px;">
+  <p class="info-note">
     拼音系统课、汉字主题课、中英文绘本跟读、数学小课堂和科学实验都在这里。
   </p>
 </section>
@@ -375,6 +393,10 @@
   </div>
   <div id="lessonHome">
     <div class="hub-grid">
+      <button class="hub-card" onclick="startLesson('split10')">
+        <span class="h-icon">🟦</span><span class="h-name">十格阵分与合</span>
+        <span class="h-sub">用十格阵看懂数的分与合</span>
+      </button>
       <button class="hub-card" onclick="startLesson('ten')">
         <span class="h-icon">🍎</span><span class="h-name">凑十法</span>
         <span class="h-sub">9+几、8+几 怎么算</span>
@@ -383,14 +405,22 @@
         <span class="h-icon">🍑</span><span class="h-name">破十法</span>
         <span class="h-sub">十几减 9 怎么算</span>
       </button>
+      <button class="hub-card" onclick="startLesson('queue')">
+        <span class="h-icon">🚶</span><span class="h-name">排队画图法</span>
+        <span class="h-sub">前几人、后几人共几人</span>
+      </button>
+      <button class="hub-card" onclick="startLesson('yuan')">
+        <span class="h-icon">🪙</span><span class="h-name">认识元角分</span>
+        <span class="h-sub">1元=10角 · 购物找零</span>
+      </button>
     </div>
-    <p style="font-size:14px;color:#746b63;margin-top:14px;">
+    <p class="info-note">
       一步步动画讲解，讲完还有小练习，答对奖励 ⭐。适合大班到一年级。
     </p>
   </div>
   <div id="lessonPlay" style="display:none;">
     <div class="les-stage" id="lessonVisual"></div>
-    <div class="card" style="padding:16px;margin-bottom:12px;">
+    <div class="card card-gap-sm">
       <div class="les-text" id="lessonText"></div>
       <div class="les-btns" id="lessonBtns"></div>
     </div>
@@ -494,6 +524,21 @@
   </button>
 </nav>
 
+
+<!-- 10题本轮结算弹窗 -->
+<div class="study-break-overlay round-summary-overlay" id="roundSummaryOverlay" hidden>
+  <section class="study-break-card round-summary-card" role="dialog" aria-modal="true" aria-labelledby="roundSummaryTitle">
+    <div class="study-break-icon" id="roundSummaryEmoji">🎉</div>
+    <h2 id="roundSummaryTitle">这一轮完成得真棒！</h2>
+    <div class="round-summary-stats" id="roundSummaryStats"></div>
+    <div class="round-summary-wrong" id="roundSummaryWrong" hidden></div>
+    <div class="study-break-actions">
+      <button class="les-btn primary" type="button" onclick="closeRoundSummary('again')">再来一轮 ▶</button>
+      <button class="les-btn" type="button" onclick="closeRoundSummary('review')">去看错题本</button>
+      <button class="les-btn" type="button" onclick="closeRoundSummary('subject')">换个关卡</button>
+    </div>
+  </section>
+</div>
 <div class="feedback" id="feedback"></div>
 <div class="toast" id="toast"></div>
 <div id="confetti"></div>
