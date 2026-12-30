@@ -65,8 +65,9 @@ function speechUrl(text, lang){
   if (localUrl) return localUrl;
   if (typeof location !== 'undefined' && /\.github\.io$/i.test(location.hostname)){
     const language = String(lang || 'zh-CN').toLowerCase().startsWith('en') ? 'en' : 'zh';
+    const spd = language === 'en' ? '3' : '4';
     return 'https://fanyi.baidu.com/gettts?lan=' + language
-      + '&text=' + encodeURIComponent(text) + '&spd=5&source=web';
+      + '&text=' + encodeURIComponent(text) + '&spd=' + spd + '&source=web';
   }
   return '/api/tts?text=' + encodeURIComponent(text)
     + '&lang=' + encodeURIComponent(lang || 'zh-CN') + '&v=1';
@@ -4641,30 +4642,32 @@ const GAMES = {
       const pool = window.ENGLISH_COURSE.alphabet.slice(0, 13);
       const t = pool[Math.floor(Math.random()*pool.length)];
       const wrong = pick(pool, 2, [t]);
+      const letterSpeech = t.L === 'X' ? 'X, X is in fox.' : t.L+', '+t.L+' is for '+t.word+'.';
       return {
         prompt:'大写 '+t.L+' 的小写朋友是哪一个？',
         speech:'大写字母 '+t.L+' 的小写朋友是哪一个？', speechLang:'zh-CN',
-        autoSpeech:t.L+'. '+t.word, autoSpeechLang:'en-US',
-        display:'<div class="english-letter-card" role="button" tabindex="0" aria-label="再听一遍字母发音" onclick="speak(\''+t.L+'. '+t.word.replace(/'/g,"\\'")+'\',\'en-US\')"><b>'+t.L+'</b><span>'+t.emoji+'</span><small>'+t.word+' · '+t.zh+(t.sound ? ' · 自然音 '+t.sound : '')+'</small></div>',
+        autoSpeech:letterSpeech, autoSpeechLang:'en-US',
+        display:'<div class="english-letter-card" role="button" tabindex="0" aria-label="再听一遍字母发音" onclick="speak(\''+letterSpeech.replace(/'/g,"\\'")+'\',\'en-US\')"><b>'+t.L+'</b><span>'+t.emoji+'</span><small>'+t.word+' · '+t.zh+(t.sound ? ' · 自然音 '+t.sound : '')+'</small></div>',
         hintSteps:[t.soundTip || '先听一听字母名，再看看大写字母的样子。','在下面找一找形状相同、个子小一点的字母。'],
         explanation:'大写 '+t.L+' 的小写是 '+t.l+'，'+t.word+' 是“'+t.zh+'”'+(t.sound ? '（常见发音 '+t.sound+'）' : '')+'。',
         options:shuffle([{label:t.l, ok:true, name:t.l}, ...wrong.map(x => ({label:x.l, ok:false, name:x.l}))]),
-        optSpeech:x => x.name, optSpeechLang:'en-US'
+        optSpeech:x => 'Letter '+x.name.toUpperCase(), optSpeechLang:'en-US'
       };
     }},
     {id:'en-letters-nz', stage:'letters', name:'字母 N–Z', icon:'🔤', sub:'听字母名 · 认小写', gen(){
       const pool = window.ENGLISH_COURSE.alphabet.slice(13);
       const t = pool[Math.floor(Math.random()*pool.length)];
       const wrong = pick(pool, 2, [t]);
+      const letterSpeech = t.L === 'X' ? 'X, X is in fox.' : t.L+', '+t.L+' is for '+t.word+'.';
       return {
         prompt:'大写 '+t.L+' 的小写朋友是哪一个？',
         speech:'大写字母 '+t.L+' 的小写朋友是哪一个？', speechLang:'zh-CN',
-        autoSpeech:t.L+'. '+t.word, autoSpeechLang:'en-US',
-        display:'<div class="english-letter-card" role="button" tabindex="0" aria-label="再听一遍字母发音" onclick="speak(\''+t.L+'. '+t.word.replace(/'/g,"\\'")+'\',\'en-US\')"><b>'+t.L+'</b><span>'+t.emoji+'</span><small>'+t.word+' · '+t.zh+(t.sound ? ' · 自然音 '+t.sound : '')+'</small></div>',
+        autoSpeech:letterSpeech, autoSpeechLang:'en-US',
+        display:'<div class="english-letter-card" role="button" tabindex="0" aria-label="再听一遍字母发音" onclick="speak(\''+letterSpeech.replace(/'/g,"\\'")+'\',\'en-US\')"><b>'+t.L+'</b><span>'+t.emoji+'</span><small>'+t.word+' · '+t.zh+(t.sound ? ' · 自然音 '+t.sound : '')+'</small></div>',
         hintSteps:[t.soundTip || '先听一听字母名，再看看大写字母的样子。','在下面找一找形状相同、个子小一点的字母。'],
         explanation:'大写 '+t.L+' 的小写是 '+t.l+'，'+t.word+' 是“'+t.zh+'”'+(t.sound ? '（常见发音 '+t.sound+'）' : '')+'。',
         options:shuffle([{label:t.l, ok:true, name:t.l}, ...wrong.map(x => ({label:x.l, ok:false, name:x.l}))]),
-        optSpeech:x => x.name, optSpeechLang:'en-US'
+        optSpeech:x => 'Letter '+x.name.toUpperCase(), optSpeechLang:'en-US'
       };
     }},
     {id:'en-colors', stage:'words', name:'颜色与数字', icon:'🌈', sub:'听英语 · 选图片', gen(){
@@ -5967,7 +5970,8 @@ function englishLessonCards(gameId){
     const pool = gameId === 'en-letters-am' ? course.alphabet.slice(0, 13) : course.alphabet.slice(13);
     return pool.map(item => ({
       emoji:item.emoji, main:item.L, title:item.L+' '+item.l+(item.sound ? ' · '+item.sound : ''),
-      detail:item.word+' · '+item.zh, speak:item.L+'. '+item.word,
+      detail:item.word+' · '+item.zh,
+      speak:item.L === 'X' ? 'X, X is in fox.' : item.L+', '+item.L+' is for '+item.word+'.',
       tip:item.soundTip || '先听字母名，再跟读后面的例词。'
     }));
   }

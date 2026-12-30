@@ -21,8 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 VOICES = {
-    "zh": ("zh-CN-XiaoxiaoNeural", "-8%"),
-    "en": ("en-US-AriaNeural", "-5%"),
+    "zh": ("zh-CN-XiaoxiaoNeural", "-10%"),
+    "en": ("en-US-JennyNeural", "-18%"),
 }
 
 
@@ -59,13 +59,24 @@ def collect_items(scope: str) -> list[tuple[str, str]]:
     en_src = read_text("english-course.js")
     if en_src:
         for L, word in re.findall(r"\{L:'([A-Z])',\s*l:'[a-z]',\s*word:'([^']+)'", en_src):
-            add_item(items, "en", f"{L}. {word}")
-            add_item(items, "en", L.lower())
+            letter_phrase = f"{L}, {L} is in {word}." if L == "X" else f"{L}, {L} is for {word}."
+            add_item(items, "en", letter_phrase)
+            add_item(items, "en", f"Letter {L}")
             add_item(items, "en", word)
+            add_item(items, "zh", f"大写字母 {L} 的小写朋友是哪一个？")
         for word in re.findall(r"\{en:'([^']+)'", en_src):
             add_item(items, "en", word)
         for audio in re.findall(r"audio:'([^']+)'", en_src):
             add_item(items, "en", audio)
+        if "const situations = [" in en_src:
+            sit_src = en_src.split("const situations = [", 1)[1].split("];", 1)[0]
+            for zh_prompt in re.findall(r"zh:'([^']+)'", sit_src):
+                add_item(items, "zh", zh_prompt)
+        if "const wordFamilies = [" in en_src:
+            wf_src = en_src.split("const wordFamilies = [", 1)[1].split("];", 1)[0]
+            for arr in re.findall(r"words:\[([^\]]+)\]", wf_src):
+                for w in re.findall(r"'([^']+)'", arr):
+                    add_item(items, "en", w)
         for phrase in re.findall(r"'([A-Za-z][^']*[.!?])'\s*:'", en_src):
             add_item(items, "en", phrase)
         for w in re.findall(r"\{w:'([a-z]{3})'", en_src):
@@ -74,10 +85,11 @@ def collect_items(scope: str) -> list[tuple[str, str]]:
             add_item(items, "en", s)
         if "const miniBooks = [" in en_src:
             mb_src = en_src.split("const miniBooks = [", 1)[1].split("const dailyRoutine =", 1)[0]
-            for sent in re.findall(r"en:'([^']+)'", mb_src):
+            for sent in re.findall(r"\ben:'([^']+)'", mb_src):
                 add_item(items, "en", sent)
-            for gloss_word in re.findall(r"\b([a-z]+):'", mb_src):
-                add_item(items, "en", gloss_word)
+            for gloss_block in re.findall(r"glossary:\{([^}]+)\}", mb_src, re.S):
+                for gloss_word in re.findall(r"\b([a-z]+):'", gloss_block):
+                    add_item(items, "en", gloss_word)
         for name in ("Yao", "Yi", "Shuyao", "Shuyi"):
             add_item(items, "en", f"My name is {name}.")
 

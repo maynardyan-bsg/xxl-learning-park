@@ -19,8 +19,8 @@ from edge_tts import Communicate
 ROOT = Path(__file__).resolve().parent
 CACHE_DIR = ROOT / ".tts-cache"
 VOICES = {
-    "zh": ("zh-CN-XiaoxiaoNeural", "-8%"),
-    "en": ("en-US-AriaNeural", "-5%"),
+    "zh": ("zh-CN-XiaoxiaoNeural", "-10%"),
+    "en": ("en-US-JennyNeural", "-18%"),
 }
 MAX_TEXT_LENGTH = 500
 _generation_lock = threading.Lock()

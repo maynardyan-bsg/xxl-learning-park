@@ -115,3 +115,33 @@ test('zhengti whole-syllable questions provide a manual speech button alongside 
   assert.match(block, /speech:t\.word,\s*speechLang:'zh-CN'/);
   assert.match(block, /autoSpeech:t\.word,\s*autoSpeechLang:'zh-CN'/);
 });
+
+test('offline neural audio manifest covers English letters and zhengti words with real MP3 files', () => {
+  const manifestCtx = vm.createContext({window:{}});
+  vm.runInContext(fs.readFileSync(path.join(root, 'audio-manifest.js'), 'utf8'), manifestCtx);
+  const manifest = manifestCtx.window.OFFLINE_AUDIO_MANIFEST;
+  assert.ok(Object.keys(manifest).length >= 800);
+  for (const [key, expected] of [
+    ['en|A, A is for apple.', true],
+    ['en|X, X is in fox.', true],
+    ['en|Letter A', true],
+    ['en|apple', true],
+    ['zh|知道', true],
+    ['zh|zhī', true]
+  ]){
+    const relPath = manifest[key];
+    assert.ok(relPath && expected, `missing offline audio entry for ${key}`);
+    const stat = fs.statSync(path.join(root, relPath));
+    assert.ok(stat.size > 1000, `empty audio file for ${key}: ${relPath}`);
+  }
+  const hosted = vm.createContext({
+    window:{speechSynthesis:speech, OFFLINE_AUDIO_MANIFEST:manifest},
+    speechSynthesis:speech,
+    SpeechSynthesisUtterance:class {},
+    Audio:FakeAudio,
+    location:{hostname:'maynardyan-bsg.github.io'},
+    fetch:() => Promise.resolve({})
+  });
+  vm.runInContext(source.slice(start, end), hosted);
+  assert.match(hosted.speechUrl('A, A is for apple.', 'en-US'), /^assets\/audio\/en-[a-f0-9]+\.mp3$/);
+});
