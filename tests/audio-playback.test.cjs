@@ -99,3 +99,19 @@ test('correct-answer flow waits for option speech before scheduling the next que
   assert.match(source, /prefetchSpeech\(q\.optSpeech\(correctOption\), optionSpeechLang\)/);
   assert.match(source, /addEventListener\('pointerenter', warmOptionSpeech/);
 });
+
+test('external TTS requests strip Referer for GitHub Pages and iPad Safari compatibility', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(html, /<meta\s+name="referrer"\s+content="no-referrer">/i);
+  assert.match(source, /referrerPolicy\s*=\s*'no-referrer'/);
+  assert.match(source, /referrerPolicy:'no-referrer'/);
+});
+
+test('zhengti whole-syllable questions provide a manual speech button alongside autoSpeech', () => {
+  const startIdx = source.indexOf("{id:'zhengti'");
+  const endIdx = source.indexOf("{id:'measure'", startIdx);
+  assert.ok(startIdx >= 0 && endIdx > startIdx);
+  const block = source.slice(startIdx, endIdx);
+  assert.match(block, /speech:t\.word,\s*speechLang:'zh-CN'/);
+  assert.match(block, /autoSpeech:t\.word,\s*autoSpeechLang:'zh-CN'/);
+});

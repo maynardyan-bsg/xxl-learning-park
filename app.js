@@ -11,11 +11,27 @@ let voices = [];
 function loadVoices(){ if ('speechSynthesis' in window) voices = speechSynthesis.getVoices() || []; }
 if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
 let speechAudio = null;
+let speechAudioCleanup = null;
 let speechRequestId = 0;
 let speechResolve = null;
 let speechTimer = null;
 let speechSlowMode = false;
 try { speechSlowMode = localStorage.getItem('xxl4-speech-slow') === '1'; } catch(e){}
+function getSpeechAudio(){
+  if (!speechAudio){
+    speechAudio = new Audio();
+    speechAudio.preload = 'auto';
+    if ('referrerPolicy' in speechAudio) speechAudio.referrerPolicy = 'no-referrer';
+  }
+  return speechAudio;
+}
+function clearSpeechAudioListeners(){
+  if (typeof speechAudioCleanup === 'function'){
+    const cleanup = speechAudioCleanup;
+    speechAudioCleanup = null;
+    cleanup();
+  }
+}
 function clearSpeechTimer(){
   if (speechTimer !== null && typeof clearTimeout === 'function'){
     clearTimeout(speechTimer);
@@ -58,13 +74,14 @@ function speechUrl(text, lang){
 function prefetchSpeech(text, lang){
   if (!text || typeof fetch !== 'function') return;
   try {
-    const request = fetch(speechUrl(text, lang));
+    const request = fetch(speechUrl(text, lang), {referrerPolicy:'no-referrer'});
     if (request && request.catch) request.catch(() => {});
   } catch(e){}
 }
 function stopSpeech(){
   speechRequestId++;
   clearSpeechTimer();
+  clearSpeechAudioListeners();
   if (speechResolve){
     const resolve = speechResolve;
     speechResolve = null;
@@ -72,9 +89,10 @@ function stopSpeech(){
   }
   if (speechAudio){
     try { speechAudio.pause(); speechAudio.currentTime = 0; } catch(e){}
-    speechAudio = null;
   }
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if ('speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending)){
+    speechSynthesis.cancel();
+  }
 }
 function speakFallback(text, lang, requestId, finish, rate){
   if (requestId !== speechRequestId || !('speechSynthesis' in window)){
@@ -112,14 +130,16 @@ function speak(text, lang, options){
   const requestedRate = options && Number(options.rate);
   const rate = Number.isFinite(requestedRate) && requestedRate > 0.3 && requestedRate <= 2
     ? requestedRate : (speechSlowMode ? 0.7 : 1);
-  const audio = new Audio();
-  speechAudio = audio;
-  audio.preload = 'auto';
-  try {
-    audio.playbackRate = rate;
-    if ('preservesPitch' in audio) audio.preservesPitch = true;
-  } catch(e){}
+  const audio = getSpeechAudio();
+  if ('referrerPolicy' in audio) audio.referrerPolicy = 'no-referrer';
   audio.src = speechUrl(text, language);
+  const applyRate = () => {
+    try {
+      audio.playbackRate = rate;
+      if ('preservesPitch' in audio) audio.preservesPitch = true;
+    } catch(e){}
+  };
+  applyRate();
   return new Promise(resolve => {
     let settled = false;
     let switchingToFallback = false;
@@ -129,6 +149,7 @@ function speak(text, lang, options){
       if (settled) return;
       settled = true;
       clearSpeechTimer();
+      clearSpeechAudioListeners();
       if (speechResolve === resolve) speechResolve = null;
       resolve(value);
     };
@@ -136,15 +157,39 @@ function speak(text, lang, options){
       if (settled || switchingToFallback) return;
       if (requestId !== speechRequestId){ finish('stopped'); return; }
       clearSpeechTimer();
+      clearSpeechAudioListeners();
       switchingToFallback = true;
       speakFallback(text, language, requestId, finish, rate);
     };
-    audio.addEventListener('playing', () => {
+    const onPlaying = () => {
+      if (requestId !== speechRequestId) return;
       startedPlaying = true;
       clearSpeechTimer();
-    }, {once:true});
-    audio.addEventListener('ended', () => finish('online-ended'), {once:true});
-    audio.addEventListener('error', fallback, {once:true});
+    };
+    const onEnded = () => {
+      if (requestId !== speechRequestId) return;
+      finish('online-ended');
+    };
+    const onError = () => {
+      if (requestId !== speechRequestId) return;
+      fallback();
+    };
+    const onLoaded = () => {
+      if (requestId !== speechRequestId) return;
+      applyRate();
+    };
+    audio.addEventListener('playing', onPlaying, {once:true});
+    audio.addEventListener('ended', onEnded, {once:true});
+    audio.addEventListener('error', onError, {once:true});
+    audio.addEventListener('loadedmetadata', onLoaded, {once:true});
+    speechAudioCleanup = () => {
+      if (typeof audio.removeEventListener === 'function'){
+        audio.removeEventListener('playing', onPlaying);
+        audio.removeEventListener('ended', onEnded);
+        audio.removeEventListener('error', onError);
+        audio.removeEventListener('loadedmetadata', onLoaded);
+      }
+    };
     if (typeof setTimeout === 'function'){
       speechTimer = setTimeout(() => {
         if (!startedPlaying && !settled) fallback();
@@ -4138,7 +4183,7 @@ const GAMES = {
     {id:'zhengti', name:'整体认读', icon:'🧩', sub:'zhi chi shi yi wu yu', gen(){
       const t = ZT_BANK[Math.floor(Math.random()*ZT_BANK.length)];
       const wrong = pick([...new Set(ZT_BANK.map(x => x.py))], 2, [t.py]);
-      return { prompt:'听一听，选出拼音', autoSpeech:t.word, autoSpeechLang:'zh-CN',
+      return { prompt:'听一听，选出拼音', speech:t.word, speechLang:'zh-CN', autoSpeech:t.word, autoSpeechLang:'zh-CN',
         display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:26px;font-weight:700;">'+t.word+'</div>',
         hintSteps:['先完整听这个音节，不要拆开。','比较每个拼音的开头和结尾。'],
         explanation:'“'+t.word+'”的整体认读音节是“'+t.py+'”。',
@@ -4600,7 +4645,7 @@ const GAMES = {
         prompt:'大写 '+t.L+' 的小写朋友是哪一个？',
         speech:'大写字母 '+t.L+' 的小写朋友是哪一个？', speechLang:'zh-CN',
         autoSpeech:t.L+'. '+t.word, autoSpeechLang:'en-US',
-        display:'<div class="english-letter-card"><b>'+t.L+'</b><span>'+t.emoji+'</span><small>'+t.word+' · '+t.zh+(t.sound ? ' · 自然音 '+t.sound : '')+'</small></div>',
+        display:'<div class="english-letter-card" role="button" tabindex="0" aria-label="再听一遍字母发音" onclick="speak(\''+t.L+'. '+t.word.replace(/'/g,"\\'")+'\',\'en-US\')"><b>'+t.L+'</b><span>'+t.emoji+'</span><small>'+t.word+' · '+t.zh+(t.sound ? ' · 自然音 '+t.sound : '')+'</small></div>',
         hintSteps:[t.soundTip || '先听一听字母名，再看看大写字母的样子。','在下面找一找形状相同、个子小一点的字母。'],
         explanation:'大写 '+t.L+' 的小写是 '+t.l+'，'+t.word+' 是“'+t.zh+'”'+(t.sound ? '（常见发音 '+t.sound+'）' : '')+'。',
         options:shuffle([{label:t.l, ok:true, name:t.l}, ...wrong.map(x => ({label:x.l, ok:false, name:x.l}))]),
@@ -4615,7 +4660,7 @@ const GAMES = {
         prompt:'大写 '+t.L+' 的小写朋友是哪一个？',
         speech:'大写字母 '+t.L+' 的小写朋友是哪一个？', speechLang:'zh-CN',
         autoSpeech:t.L+'. '+t.word, autoSpeechLang:'en-US',
-        display:'<div class="english-letter-card"><b>'+t.L+'</b><span>'+t.emoji+'</span><small>'+t.word+' · '+t.zh+(t.sound ? ' · 自然音 '+t.sound : '')+'</small></div>',
+        display:'<div class="english-letter-card" role="button" tabindex="0" aria-label="再听一遍字母发音" onclick="speak(\''+t.L+'. '+t.word.replace(/'/g,"\\'")+'\',\'en-US\')"><b>'+t.L+'</b><span>'+t.emoji+'</span><small>'+t.word+' · '+t.zh+(t.sound ? ' · 自然音 '+t.sound : '')+'</small></div>',
         hintSteps:[t.soundTip || '先听一听字母名，再看看大写字母的样子。','在下面找一找形状相同、个子小一点的字母。'],
         explanation:'大写 '+t.L+' 的小写是 '+t.l+'，'+t.word+' 是“'+t.zh+'”'+(t.sound ? '（常见发音 '+t.sound+'）' : '')+'。',
         options:shuffle([{label:t.l, ok:true, name:t.l}, ...wrong.map(x => ({label:x.l, ok:false, name:x.l}))]),
@@ -4748,7 +4793,7 @@ const GAMES = {
       const t = window.ENGLISH_COURSE.reading[Math.floor(Math.random()*window.ENGLISH_COURSE.reading.length)];
       return {
         prompt:'听一听，选出对应的图片', autoSpeech:t.s, autoSpeechLang:'en-US',
-        display:'<div class="english-listen-card"><button type="button" class="speak-btn" onclick="speak(\''+t.s+'\',\'en-US\')">🔊</button><small>点喇叭可以再听一次</small></div>',
+        display:'<div class="english-listen-card"><button type="button" class="speak-btn" onclick="speak(\''+t.s.replace(/'/g,"\\'")+'\',\'en-US\')">🔊</button><small>点喇叭可以再听一次</small></div>',
         hintSteps:['听清楚句子里的关键词。','选出和句子意思相符的画面，答对后会显示英文句子。'],
         explanation:t.s+'：'+t.zh,
         options:shuffle([{label:t.ok.zh, emoji:t.ok.e, ok:true, name:t.s}, ...t.wrong.map(x => ({label:x.zh, emoji:x.e, ok:false, name:t.s}))]),
