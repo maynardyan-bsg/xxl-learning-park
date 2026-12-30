@@ -27,9 +27,9 @@ vm.runInContext(source.slice(stateStart, flowEnd), context);
 const labs = JSON.parse(JSON.stringify(context.__LABS));
 const run = code => vm.runInContext(code, context);
 
-test('all six science labs include prediction, observation, and conclusion inquiry steps', () => {
-  assert.equal(labs.length, 6);
-  assert.deepEqual(labs.map(lab => lab.id), ['rainbow','float','bean','ice','shadow','volcano']);
+test('all ten science labs include prediction, observation, and conclusion inquiry steps', () => {
+  assert.equal(labs.length, 10);
+  assert.deepEqual(labs.map(lab => lab.id), ['rainbow','float','bean','ice','shadow','volcano','magnet','bridge','sound','evaporate']);
   for (const lab of labs){
     assert.ok(lab.mats.length >= 2 && lab.steps.length >= 4 && lab.principle);
     assert.ok(lab.prediction.q && lab.prediction.options.length === 3);

@@ -207,7 +207,7 @@ test('expanded fixed question banks have valid, distinct answers and sufficient 
   assert.ok(sizes.lifeMath >= 50);
   assert.equal(sizes.clock, 24);
   assert.equal(sizes.alphabet, 26);
-  assert.equal(sizes.wordThemes, 3);
+  assert.equal(sizes.wordThemes, 6);
   assert.ok(sizes.englishWords >= 48 && sizes.situations >= 16 && sizes.phonics >= 20
     && sizes.reading >= 12 && sizes.englishStages === 4);
   assert.ok(sizes.sort >= 50 && sizes.weather >= 25 && sizes.senses >= 28
@@ -215,6 +215,7 @@ test('expanded fixed question banks have valid, distinct answers and sufficient 
   const englishIds = JSON.parse(vm.runInContext('JSON.stringify(GAMES.english.map(game => game.id))', context));
   assert.deepEqual(englishIds, [
     'en-letters-am','en-letters-nz','en-colors','en-animals','en-daily',
+    'en-family','en-nature','en-actions',
     'en-picture-word','en-talk','en-phonics','en-reading'
   ]);
   const zhengtiSample = JSON.parse(vm.runInContext(`JSON.stringify(Array.from({length:30}, () =>
@@ -247,8 +248,8 @@ test('expanded fixed question banks have valid, distinct answers and sufficient 
   assert.equal(new Set(clockTimes.map(time => time.answer)).size, 24);
   assert.ok(clockTimes.every(time => time.emoji && [0,30].includes(time.minute)));
   const chineseGameIds = JSON.parse(vm.runInContext('JSON.stringify(GAMES.chinese.map(game => game.id))', context));
-  assert.ok(!chineseGameIds.includes('measure'));
-  assert.ok(!chineseGameIds.includes('tone'));
+  assert.ok(chineseGameIds.includes('measure'));
+  assert.ok(chineseGameIds.includes('tone'));
   const compareQuestions = JSON.parse(vm.runInContext(`JSON.stringify(Array.from({length:200}, () =>
     GAMES.math.find(game => game.id === 'compare').gen()))`, context));
   for (const question of compareQuestions){

@@ -77,10 +77,10 @@ test('dress-up purchases immediately equip items and owned items can be worn aga
   assert.equal(initial, setupDressup().run('renderVirtualCharacter(getDressupState())'));
   const productArt = JSON.parse(app.run(`JSON.stringify(DRESSUP_ITEMS.map(item =>
     renderDressupItemIcon(item)))`));
-  assert.equal(productArt.length, 17);
+  assert.equal(productArt.length, 22);
   assert.ok(productArt.every(svg => svg.startsWith('<svg class="dressup-item-art"')));
   const costs = JSON.parse(app.run('JSON.stringify(DRESSUP_ITEMS.map(item => item.cost))'));
-  assert.deepEqual(costs, [50,80,60,70,100,90,120,180,150,200,110,90,140,35,40,45,50]);
+  assert.deepEqual(costs, [50,80,60,70,100,90,120,180,150,200,110,90,140,35,40,45,50,15,20,25,0,0]);
   const names = JSON.parse(app.run('JSON.stringify(DRESSUP_ITEMS.map(item => item.name))'));
   assert.ok(names.includes('公主长卷发') && names.includes('甜美双马尾') && names.includes('花苞丸子头'));
   assert.ok(names.includes('爱心腮红贴') && names.includes('星星亮片贴')

@@ -13,7 +13,17 @@ if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged
 let speechAudio = null;
 let speechRequestId = 0;
 let speechResolve = null;
+function offlineSpeechUrl(text, lang){
+  const manifest = typeof window !== 'undefined' && window.OFFLINE_AUDIO_MANIFEST;
+  if (!manifest || typeof manifest !== 'object') return '';
+  const langKey = String(lang || 'zh-CN').toLowerCase().startsWith('en') ? 'en' : 'zh';
+  const cleaned = String(text || '').trim();
+  if (!cleaned) return '';
+  return manifest[langKey + '|' + cleaned] || '';
+}
 function speechUrl(text, lang){
+  const localUrl = offlineSpeechUrl(text, lang);
+  if (localUrl) return localUrl;
   if (typeof location !== 'undefined' && /\.github\.io$/i.test(location.hostname)){
     const language = String(lang || 'zh-CN').toLowerCase().startsWith('en') ? 'en' : 'zh';
     return 'https://fanyi.baidu.com/gettts?lan=' + language
@@ -195,6 +205,7 @@ function loadProfile(pid){
   }
   startDate = Number(sd);
   try { localStorage.setItem('xxl4-active', P.id); } catch(e){}
+  syncMilestoneDressupGifts(false);
   startStudyTimer();
 }
 function saveStars(){ try { localStorage.setItem(lsKey('stars'), JSON.stringify(stars)); } catch(e){} }
@@ -335,8 +346,17 @@ function persistStudyClock(){
   saveExtra();
   studyClockState.lastSavedAt = Date.now();
 }
+function dailyLimitMs(){
+  if (typeof getStudyPlanSettings === 'function'){
+    return getStudyPlanSettings().minutesPerDay * 60 * 1000;
+  }
+  const saved = typeof EXTRA !== 'undefined' && EXTRA && EXTRA.studyPlan && EXTRA.studyPlan.minutesPerDay;
+  if ([10, 15].includes(Number(saved))) return Number(saved) * 60 * 1000;
+  return STUDY_DAILY_LIMIT_MS;
+}
 function renderStudyClock(){
   if (!studyClockState) return;
+  const limitMinutes = Math.floor(dailyLimitMs() / 60000);
   const sessionMinutes = Math.floor(studyClockState.sessionMs / 60000);
   const dailyMinutes = Math.floor(studyClockState.dailyActiveMs / 60000);
   const sessionNode = $('#studySessionMinutes');
@@ -346,9 +366,9 @@ function renderStudyClock(){
   if (sessionNode) sessionNode.textContent = sessionMinutes;
   if (dailyNode) dailyNode.textContent = dailyMinutes;
   if (dailyLimitNode) dailyLimitNode.textContent = studyClockState.dailyLimitUnlocked
-    ? ' 分钟 · 家长已解锁' : '/'+Math.floor(STUDY_DAILY_LIMIT_MS/60000)+' 分钟';
+    ? ' 分钟 · 家长已解锁' : '/'+limitMinutes+' 分钟';
   if (planNode) planNode.textContent = '本次学习 '+sessionMinutes+' 分钟 · 今日累计 '+dailyMinutes
-    +'/'+Math.floor(STUDY_DAILY_LIMIT_MS/60000)+' 分钟'
+    +'/'+limitMinutes+' 分钟'
     +(studyClockState.dailyLimitUnlocked ? '（家长已解锁）' : '');
 }
 function hideStudyBreakOverlay(){
@@ -363,6 +383,11 @@ function showDailyLimitOverlay(){
   if (!studyClockState || studyClockState.dailyLimitUnlocked) return;
   const overlay = $('#dailyLimitOverlay');
   if (!overlay) return;
+  const desc = $('#dailyLimitDesc');
+  if (desc){
+    const limitMinutes = Math.floor(dailyLimitMs() / 60000);
+    desc.textContent = '每日可使用 '+limitMinutes+' 分钟。想继续学习，请家长完成确认；解锁后可使用到今天结束。';
+  }
   if (dailyLimitGateAnswer === null){
     const a = 3 + Math.floor(Math.random()*6), b = 2 + Math.floor(Math.random()*7);
     dailyLimitGateAnswer = a + b;
@@ -463,8 +488,9 @@ function advanceStudyClock(now){
     renderStudyClock();
     return;
   }
-  if (!studyClockState.dailyLimitUnlocked && studyClockState.dailyActiveMs >= STUDY_DAILY_LIMIT_MS){
-    studyClockState.dailyActiveMs = STUDY_DAILY_LIMIT_MS;
+  const limitMs = dailyLimitMs();
+  if (!studyClockState.dailyLimitUnlocked && studyClockState.dailyActiveMs >= limitMs){
+    studyClockState.dailyActiveMs = limitMs;
     showDailyLimitOverlay();
     persistStudyClock();
     renderStudyClock();
@@ -474,11 +500,11 @@ function advanceStudyClock(now){
   const recentlyActive = now - studyClockState.lastActivityAt <= STUDY_IDLE_TIMEOUT_MS;
   if (visible && recentlyActive && !studyClockState.reminderVisible){
     const activeElapsed = studyClockState.dailyLimitUnlocked
-      ? elapsed : Math.min(elapsed, STUDY_DAILY_LIMIT_MS - studyClockState.dailyActiveMs);
+      ? elapsed : Math.min(elapsed, limitMs - studyClockState.dailyActiveMs);
     studyClockState.sessionMs += activeElapsed;
     studyClockState.dailyActiveMs += activeElapsed;
-    if (!studyClockState.dailyLimitUnlocked && studyClockState.dailyActiveMs >= STUDY_DAILY_LIMIT_MS){
-      studyClockState.dailyActiveMs = STUDY_DAILY_LIMIT_MS;
+    if (!studyClockState.dailyLimitUnlocked && studyClockState.dailyActiveMs >= limitMs){
+      studyClockState.dailyActiveMs = limitMs;
       persistStudyClock();
       showDailyLimitOverlay();
       renderStudyClock();
@@ -497,8 +523,9 @@ function startStudyTimer(){
   const dailyLimitUnlocked = saved.date === today && saved.dailyLimitUnlocked === true;
   const savedDailyActiveMs = saved.date === today && Number.isFinite(saved.dailyActiveMs)
     ? Math.max(0, saved.dailyActiveMs) : 0;
+  const limitMs = dailyLimitMs();
   const dailyActiveMs = dailyLimitUnlocked ? savedDailyActiveMs
-    : Math.min(savedDailyActiveMs, STUDY_DAILY_LIMIT_MS);
+    : Math.min(savedDailyActiveMs, limitMs);
   dailyLimitGateAnswer = null;
   const now = Date.now();
   studyClockState = {
@@ -507,7 +534,7 @@ function startStudyTimer(){
   };
   hideStudyBreakOverlay();
   hideDailyLimitOverlay();
-  if (dailyActiveMs >= STUDY_DAILY_LIMIT_MS && !dailyLimitUnlocked) showDailyLimitOverlay();
+  if (dailyActiveMs >= limitMs && !dailyLimitUnlocked) showDailyLimitOverlay();
   if (!studyClockEventsInstalled){
     const noteActivity = () => {
       if (!studyClockState || studyClockState.restingUntil) return;
@@ -603,7 +630,32 @@ function addStar(gid, srcEl){
   checkBadges();
   checkLevelUp();
 }
-function loseStar(gid){
+function getStarPenaltyMode(){
+  const mode = typeof EXTRA !== 'undefined' && EXTRA && EXTRA.starPenaltyMode;
+  return ['strict','gentle','encourage'].includes(mode) ? mode : 'strict';
+}
+function setStarPenaltyMode(mode){
+  if (!['strict','gentle','encourage'].includes(mode)) return;
+  if (typeof EXTRA !== 'undefined' && EXTRA){
+    EXTRA.starPenaltyMode = mode;
+    if (typeof saveExtra === 'function') saveExtra();
+  }
+  if (typeof renderParentCenter === 'function') renderParentCenter();
+  if (typeof toast === 'function') toast('已更新答错扣星设置');
+}
+function shouldPenalizeStar(gid, options){
+  const mode = getStarPenaltyMode();
+  if (mode === 'encourage') return false;
+  if (mode === 'gentle'){
+    const streak = options && Number.isInteger(options.wrongStreak)
+      ? options.wrongStreak
+      : (typeof stats !== 'undefined' && stats && stats[gid] ? (stats[gid].wrongStreak || 0) : 0);
+    return streak >= 2 && streak % 2 === 0;
+  }
+  return true;
+}
+function loseStar(gid, options){
+  if (!shouldPenalizeStar(gid, options)) return false;
   if (availableStars() <= 0) return false;
   const source = [gid, ...Object.keys(stars).filter(key => key !== gid)]
     .find(key => Number(stars[key]) > 0);
@@ -611,6 +663,14 @@ function loseStar(gid){
   stars[source] = Number(stars[source]) - 1;
   if (!stars[source]) delete stars[source];
   saveStars();
+  if (typeof starLog !== 'undefined' && starLog && typeof todayStr === 'function'){
+    const today = todayStr();
+    if (starLog[today] > 0){
+      starLog[today]--;
+      if (!starLog[today]) delete starLog[today];
+      if (typeof saveStarLog === 'function') saveStarLog();
+    }
+  }
   updateHUD();
   const counters = [$('#starCount'), source === gid && CUR.game === gid ? $('#gameStarCount') : null].filter(Boolean);
   counters.forEach(counter => {
@@ -712,11 +772,17 @@ const BADGES = [
   {id:'sub20',   icon:'⚔️', name:'减法小勇士', desc:'20以内减法获得 10 颗星', test:()=>gameStars('sub20')>=10},
   {id:'clock',   icon:'🕐', name:'时间小主人', desc:'认识钟表获得 10 颗星', test:()=>gameStars('clock')>=10},
   {id:'letter',  icon:'🔠', name:'字母启蒙星', desc:'字母 A–Z 关卡累计获得 10 颗星', test:()=>gameStars('en-letters-am')+gameStars('en-letters-nz')>=10},
-  {id:'listen',  icon:'👂', name:'听词小达人', desc:'看图听词关卡累计获得 10 颗星', test:()=>gameStars('en-colors')+gameStars('en-animals')+gameStars('en-daily')>=10},
+  {id:'listen',  icon:'👂', name:'听词小达人', desc:'看图听词关卡累计获得 10 颗星', test:()=>gameStars('en-colors')+gameStars('en-animals')+gameStars('en-daily')+gameStars('en-family')+gameStars('en-nature')+gameStars('en-actions')>=10},
   {id:'speak',   icon:'🗣️', name:'英语小勇士', desc:'英语学科累计获得 15 颗星', test:()=>subjectStars('english')>=15},
   {id:'science', icon:'🔬', name:'科学小侦探', desc:'科学关卡累计 15 颗星', test:()=>subjectStars('science')>=15},
   {id:'streak3', icon:'🔥', name:'坚持三天',   desc:'连续打卡 3 天', test:()=>currentStreak()>=3},
-  {id:'streak7', icon:'🏆', name:'七日之星',   desc:'连续打卡 7 天', test:()=>currentStreak()>=7}
+  {id:'streak7', icon:'🏆', name:'七日之星',   desc:'连续打卡 7 天', test:()=>currentStreak()>=7},
+  {id:'book3',   icon:'📚', name:'绘本小书虫', desc:'读完 3 本绘本', test:()=>extraArr('books').length>=3},
+  {id:'book8',   icon:'📖', name:'故事大王',   desc:'读完 8 本绘本', test:()=>extraArr('books').length>=8},
+  {id:'lab3',    icon:'🧪', name:'小小实验家', desc:'完成 3 个科学实验', test:()=>extraArr('labs').length>=3},
+  {id:'lab6',    icon:'🚀', name:'科学探险王', desc:'完成 6 个科学实验', test:()=>extraArr('labs').length>=6},
+  {id:'math_life', icon:'🧭', name:'生活小管家', desc:'方位与排队、认识人民币累计 10 颗星', test:()=>gameStars('space')+gameStars('money')>=10},
+  {id:'hanzi100', icon:'🎓', name:'识字百字王', desc:'认出 100 个不同汉字', test:()=>knownCharacterCount()>=100}
 ];
 const badgeQueue = [];
 let badgeShowing = false;
@@ -731,6 +797,7 @@ function checkBadges(){
       badgeQueue.push(b);
     }
   });
+  if (typeof syncMilestoneDressupGifts === 'function') syncMilestoneDressupGifts(true);
   pumpBadges();
 }
 function pumpBadges(){
@@ -794,6 +861,10 @@ function checkLevelUp(){
   const lv = levelInfo(totalStars()).cur.lv;
   if (lv > levelSeen){
     levelSeen = lv; saveLevel();
+    const levelChar = $('#levelCharacter');
+    if (levelChar && typeof renderVirtualCharacter === 'function' && typeof getDressupState === 'function'){
+      levelChar.innerHTML = renderVirtualCharacter(getDressupState(), {mini:true});
+    }
     $('#levelNum').textContent = 'Lv.' + lv;
     $('#levelTitle').textContent = LEVELS[lv-1].title;
     $('#levelOverlay').classList.add('show');
@@ -938,9 +1009,13 @@ function taskIconName(task){
 function gameIconName(gameId, subject){
   const icons = {
     'hanzi-shapes':'shapes', py:'chinese', sent:'word', antonym:'opposites', zhengti:'sound',
-    'life-tools':'math', word:'word', add10:'math', add20:'math', sub20:'math', compare:'compare',
-    pattern:'pattern', clock:'clock', letter:'english', listen:'sound', case:'english', number:'number',
-    speak:'speak', senses:'science', sort:'sort', weather:'weather', homes:'home'
+    measure:'shapes', tone:'sound',
+    'life-tools':'math', word:'word', make10:'math', add10:'math', add20:'math', sub20:'math',
+    compare:'compare', pattern:'pattern', space:'shapes', money:'number', clock:'clock',
+    'en-letters-am':'english', 'en-letters-nz':'english',
+    'en-colors':'sound', 'en-animals':'sound', 'en-daily':'sound', 'en-family':'sound', 'en-nature':'sound', 'en-actions':'sound',
+    'en-picture-word':'word', 'en-talk':'speak', 'en-phonics':'sound', 'en-reading':'learn',
+    senses:'science', sort:'sort', weather:'weather', home:'home', body:'science', nature:'weather'
   };
   return icons[gameId] || subject;
 }
@@ -992,6 +1067,136 @@ const SHOP = [
   {id:'snack20', name:'零食小加餐',       desc:'在店里自由挑选 20 元以内的零食。', cost:100},
   {id:'pdd',     name:'选一份小礼物',     desc:'15 元以内，自己挑一份喜欢的小礼物。', cost:60}
 ];
+const FAMILY_CONFIG_KEY = 'xxl4-family-config';
+const DEFAULT_EN_NAMES = {shuyao:'Yao', shuyi:'Yi'};
+function defaultFamilyConfig(){
+  return {
+    coTarget:30,
+    coReward:'周末家庭电影夜 / 公园野餐',
+    customShop:null,
+    enNames:{...DEFAULT_EN_NAMES},
+    updatedAt:0
+  };
+}
+function getFamilyConfig(){
+  const base = defaultFamilyConfig();
+  let shared = null;
+  try { shared = JSON.parse(localStorage.getItem(FAMILY_CONFIG_KEY) || 'null'); } catch(e){}
+  const profileCopy = typeof EXTRA !== 'undefined' && EXTRA && EXTRA.familyConfig ? EXTRA.familyConfig : null;
+  const winner = (shared && profileCopy)
+    ? ((Number(profileCopy.updatedAt) || 0) > (Number(shared.updatedAt) || 0) ? profileCopy : shared)
+    : (shared || profileCopy || {});
+  const coTarget = Number.isInteger(Number(winner.coTarget)) && Number(winner.coTarget) >= 5 && Number(winner.coTarget) <= 500
+    ? Number(winner.coTarget) : base.coTarget;
+  const coReward = typeof winner.coReward === 'string' && winner.coReward.trim()
+    ? winner.coReward.trim().slice(0, 40) : base.coReward;
+  const enNames = {...base.enNames, ...(winner.enNames && typeof winner.enNames === 'object' ? winner.enNames : {})};
+  const customShop = Array.isArray(winner.customShop) && winner.customShop.length
+    ? winner.customShop.filter(it => it && typeof it.id === 'string' && typeof it.name === 'string' && it.name.trim() && Number(it.cost) > 0)
+        .map(it => ({id:it.id, name:it.name.trim().slice(0,24), desc:String(it.desc || '家庭小奖励，兑换前需家长确认。').trim().slice(0,60), cost:Math.max(1, Math.min(999, Math.round(Number(it.cost))))}))
+    : null;
+  return {coTarget, coReward, customShop:customShop && customShop.length ? customShop : null, enNames, updatedAt:Number(winner.updatedAt) || 0};
+}
+function saveFamilyConfig(patch){
+  const next = {...getFamilyConfig(), ...patch, updatedAt:Date.now()};
+  try { localStorage.setItem(FAMILY_CONFIG_KEY, JSON.stringify(next)); } catch(e){}
+  if (typeof EXTRA !== 'undefined' && EXTRA){
+    EXTRA.familyConfig = next;
+    if (typeof saveExtra === 'function') saveExtra();
+  }
+  return next;
+}
+function getShopItems(){
+  const cfg = getFamilyConfig();
+  return cfg.customShop && cfg.customShop.length ? cfg.customShop : SHOP;
+}
+function getProfileEnglishName(){
+  if (typeof P === 'undefined' || !P) return 'Mimi';
+  const cfg = getFamilyConfig();
+  const raw = cfg.enNames && cfg.enNames[P.id];
+  const clean = typeof raw === 'string' ? raw.replace(/[^A-Za-z -]/g, '').trim().slice(0, 18) : '';
+  return clean || DEFAULT_EN_NAMES[P.id] || 'Mimi';
+}
+function personalizeEnglishPhrase(text, zhText){
+  const name = getProfileEnglishName();
+  if (text === 'My name is Mimi.'){
+    return {en:'My name is '+name+'.', zh:'我叫'+name+'。'};
+  }
+  return {en:text, zh:zhText};
+}
+function parseCustomHanziInput(raw){
+  const chars = [];
+  const seen = new Set();
+  for (const ch of Array.from(String(raw || ''))){
+    if (/^[\u3400-\u9fff]$/.test(ch) && !seen.has(ch)){
+      seen.add(ch);
+      chars.push(ch);
+      if (chars.length >= 40) break;
+    }
+  }
+  return chars;
+}
+function getCustomHanziPack(){
+  return typeof EXTRA !== 'undefined' && EXTRA && Array.isArray(EXTRA.customHanziPack)
+    ? EXTRA.customHanziPack.filter(ch => /^[\u3400-\u9fff]$/.test(ch))
+    : [];
+}
+let customHanziQueue = null;
+function saveCustomHanziPack(raw){
+  const chars = parseCustomHanziInput(raw);
+  if (!chars.length){
+    if (typeof toast === 'function') toast('请输入至少 1 个汉字再保存哦');
+    return [];
+  }
+  EXTRA.customHanziPack = chars;
+  saveExtra();
+  if (typeof renderParentCenter === 'function') renderParentCenter();
+  if (typeof toast === 'function') toast('✅ 已保存本周生字包（共 '+chars.length+' 个字）');
+  return chars;
+}
+function clearCustomHanziPack(){
+  EXTRA.customHanziPack = [];
+  saveExtra();
+  if (typeof renderParentCenter === 'function') renderParentCenter();
+  if (typeof toast === 'function') toast('已清空本周生字包');
+}
+function startCustomHanziPractice(){
+  const pack = getCustomHanziPack();
+  if (!pack.length){
+    toast('请先在上方输入并保存本周生字');
+    return false;
+  }
+  reviewSession = null;
+  reviewBatch = null;
+  gameRoundAnswered = 0;
+  CUR.subject = 'chinese';
+  CUR.game = 'py';
+  customHanziQueue = {chars:pack.slice(), index:0};
+  if (nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
+  $('#gameTitle').textContent = '本周生字包（共 '+pack.length+' 字）';
+  updateHUD();
+  showScreen('game');
+  renderQuestion(makeHanziReviewQuestion(pack[0]));
+  return true;
+}
+function renderFamilyCoopCard(){
+  const container = $('#familyCoopCard');
+  if (!container || typeof PROFILES === 'undefined') return;
+  const cfg = getFamilyConfig();
+  const weekStart = weekStartStr(0);
+  const members = PROFILES.map(p => ({p, weekly:scoreSince(p.id, weekStart, '9999-12-31')}));
+  const totalWeekly = members.reduce((sum, item) => sum + item.weekly, 0);
+  const pct = Math.min(100, Math.round(totalWeekly / cfg.coTarget * 100));
+  const reached = totalWeekly >= cfg.coTarget;
+  container.innerHTML = '<div class="card coop-card'+(reached ? ' reached' : '')+'">'
+    + '<div class="coop-head"><b>🤝 本周姐妹合作目标</b>'
+    + '<span class="coop-badge">'+(reached ? '🎉 已达成！' : totalWeekly+' / '+cfg.coTarget+' 颗星')+'</span></div>'
+    + '<div class="coop-reward">目标奖励：<b>'+escapeText(cfg.coReward)+'</b></div>'
+    + '<div class="coop-bar"><i style="width:'+pct+'%"></i></div>'
+    + '<div class="coop-members">'
+    + members.map(m => '<span><img src="'+escapeText(m.p.img)+'" alt="">'+escapeText(m.p.name)+' 本周 '+m.weekly+'⭐</span>').join('')
+    + '</div></div>';
+}
 const REWARD_THEMES = {
   tv20:{bg:'#dff0f5', accent:'#6fa5d0'},
   park:{bg:'#fff0d6', accent:'#e8a35c'},
@@ -1064,8 +1269,18 @@ const DRESSUP_ITEMS = [
   {id:'heart-blush', slot:'cheekSticker', name:'爱心腮红贴', desc:'脸颊上两枚粉粉的爱心', cost:35, category:'sticker', theme:'sweet'},
   {id:'star-sparkles', slot:'eyeSticker', name:'星星亮片贴', desc:'眼角闪闪发光的小星星', cost:40, category:'sticker', theme:'fairy'},
   {id:'rainbow-sticker', slot:'templeSticker', name:'小彩虹贴纸', desc:'把一道粉彩小彩虹贴在脸上', cost:45, category:'sticker', theme:'princess'},
-  {id:'flower-sticker', slot:'foreheadSticker', name:'樱花贴纸', desc:'额角盛开一朵粉粉的小樱花', cost:50, category:'sticker', theme:'sweet'}
+  {id:'flower-sticker', slot:'foreheadSticker', name:'樱花贴纸', desc:'额角盛开一朵粉粉的小樱花', cost:50, category:'sticker', theme:'sweet'},
+  {id:'ribbon-band', slot:'hair', name:'糖果发带', desc:'轻轻戴上的可爱细发带，轻松解锁第一件装扮', cost:15, category:'head', theme:'sweet'},
+  {id:'clover-sticker', slot:'templeSticker', name:'幸运四叶草贴', desc:'额角贴一枚清新的四叶草，带来满满好运', cost:20, category:'sticker', theme:'fairy'},
+  {id:'pinwheel', slot:'hand', name:'彩虹小风车', desc:'风一吹就转呀转的七彩小风车', cost:25, category:'hand', theme:'sweet'},
+  {id:'star-beret', slot:'head', name:'星光小贝雷帽', desc:'软萌小贝雷帽，连续打卡 3 天自动免费赠送', cost:0, unlockBadge:'streak3', unlockLabel:'连续打卡 3 天', category:'head', theme:'sweet'},
+  {id:'aurora-dress', slot:'dress', name:'七日星愿礼服', desc:'蓝紫星愿小礼服，连续打卡 7 天自动免费赠送', cost:0, unlockBadge:'streak7', unlockLabel:'连续打卡 7 天', category:'outfit', theme:'fairy'}
 ];
+const DRESSUP_BASE_THEMES = {
+  pink:{name:'粉粉樱花', swatch:'#f8a6c9', dress:'#ffd3e3', dressStroke:'#bd6d91', hem:'#fff8fb', shoe:'#eaa3ba', shadow:'#f0d7e4', bg:'radial-gradient(circle at 50% 38%,#fff 0%,#fff0f7 58%,#f8d9ea 100%)'},
+  sky:{name:'蓝白晴空', swatch:'#8cc4f4', dress:'#cbe6ff', dressStroke:'#5b87b5', hem:'#ffffff', shoe:'#8ebce6', shadow:'#d4e5f5', bg:'radial-gradient(circle at 50% 38%,#fff 0%,#eef7ff 58%,#d4e9fb 100%)'},
+  mint:{name:'薄荷星糖', swatch:'#89d4b4', dress:'#d5f4e6', dressStroke:'#569b7f', hem:'#ffffff', shoe:'#8bc9ae', shadow:'#d4eee2', bg:'radial-gradient(circle at 50% 38%,#fff 0%,#eefbf5 58%,#d2f2e3 100%)'}
+};
 const DRESSUP_THUMB_CROPS = {
   hairclip:'102 22 118 118',
   crown:'36 0 168 168',
@@ -1083,10 +1298,56 @@ const DRESSUP_THUMB_CROPS = {
   'heart-blush':'62 92 116 116',
   'star-sparkles':'52 80 136 136',
   'rainbow-sticker':'54 78 122 122',
-  'flower-sticker':'116 84 100 100'
+  'flower-sticker':'116 84 100 100',
+  'ribbon-band':'54 22 132 132',
+  'clover-sticker':'54 78 122 122',
+  'pinwheel':'153 140 112 112',
+  'star-beret':'38 8 164 164',
+  'aurora-dress':'48 166 144 144'
 };
 let dressupSelectedId = null;
 let dressupCategory = 'head';
+function defaultDressupBaseTheme(){
+  return typeof P !== 'undefined' && P && P.id === 'shuyao' ? 'sky' : 'pink';
+}
+function activeDressupBaseTheme(outfit){
+  const chosen = outfit && outfit.baseTheme;
+  if (chosen && DRESSUP_BASE_THEMES[chosen]) return chosen;
+  return defaultDressupBaseTheme();
+}
+function hasDressupUnlockBadge(item){
+  if (!item || !item.unlockBadge) return true;
+  return !!(typeof badges !== 'undefined' && badges && badges[item.unlockBadge]);
+}
+function syncMilestoneDressupGifts(announce){
+  if (typeof EXTRA === 'undefined' || !EXTRA || typeof badges === 'undefined' || !badges) return [];
+  const eligible = DRESSUP_ITEMS.filter(item => item.unlockBadge && badges[item.unlockBadge]);
+  if (!eligible.length) return [];
+  const outfit = getDressupState();
+  const unlocked = [];
+  eligible.forEach(item => {
+    if (!outfit.owned.includes(item.id)){
+      outfit.owned.push(item.id);
+      unlocked.push(item);
+    }
+  });
+  if (unlocked.length){
+    if (typeof saveExtra === 'function') saveExtra();
+    if (announce && typeof toast === 'function'){
+      unlocked.forEach(item => toast('🎁 达成「'+item.unlockLabel+'」，免费解锁装扮：'+item.name+'！'));
+    }
+  }
+  return unlocked;
+}
+function setDressupBaseTheme(themeId){
+  if (!DRESSUP_BASE_THEMES[themeId]) return false;
+  const outfit = getDressupState();
+  outfit.baseTheme = themeId;
+  if (typeof saveExtra === 'function') saveExtra();
+  if (typeof renderShop === 'function') renderShop();
+  if (typeof toast === 'function') toast('已切换基础底色：'+DRESSUP_BASE_THEMES[themeId].name);
+  return true;
+}
 function getDressupState(){
   if (!EXTRA.dressup || typeof EXTRA.dressup !== 'object' || Array.isArray(EXTRA.dressup)){
     EXTRA.dressup = {owned:[], equipped:{}};
@@ -1099,6 +1360,7 @@ function getDressupState(){
 function renderCharacterBody(outfit){
   const outline = '#6a4056';
   const eq = outfit && outfit.equipped ? outfit.equipped : {};
+  const basePalette = DRESSUP_BASE_THEMES[activeDressupBaseTheme(outfit)] || DRESSUP_BASE_THEMES.pink;
   const wings = eq.back === 'cape'
     ? '<g class="virtual-layer back">'
       + '<path d="M102 204 C82 175 54 143 29 154 C8 164 19 193 43 206 C62 217 84 214 103 213 Z" fill="#ffc7df" fill-opacity=".9" stroke="#ad5f91" stroke-width="3.5" stroke-linejoin="round"/>'
@@ -1164,8 +1426,22 @@ function renderCharacterBody(outfit){
       + '<circle cx="165" cy="284" r="3" fill="#fff" opacity=".9"/><circle cx="75" cy="254" r="3" fill="#fff" opacity=".9"/>'
       + '<path d="M94 210 C99 202 108 202 111 210 C107 207 101 207 94 210 Z" fill="#ff6da6" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
       + '</g>'
-    : '<path class="virtual-base-dress" d="M82 196 Q120 184 158 196 L188 258 Q120 280 52 258 Z" fill="#ffd3e3" stroke="#bd6d91" stroke-width="4" stroke-linejoin="round"/>'
-      + '<path d="M62 252 Q120 270 178 252" fill="none" stroke="#fff8fb" stroke-width="6" stroke-linecap="round"/>';
+    : eq.dress === 'aurora-dress'
+      ? '<g class="virtual-layer dress aurora-dress">'
+        + '<path d="M56 278 Q120 295 184 278 L196 294 Q158 310 120 305 Q82 310 44 294 Z" fill="#eef6ff" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+        + '<path d="M82 216 Q120 206 158 216 Q173 246 196 289 Q160 302 120 296 Q80 302 44 289 Q67 246 82 216 Z" fill="#9bc7f7" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+        + '<path d="M102 220 Q94 265 104 296 Q120 299 136 296 Q146 265 138 220 Q120 232 102 220 Z" fill="#d8c8ff" stroke="'+outline+'" stroke-width="3" stroke-linejoin="round"/>'
+        + '<circle cx="58" cy="202" r="11" fill="#b7d8fc" stroke="'+outline+'" stroke-width="4"/>'
+        + '<circle cx="182" cy="202" r="11" fill="#b7d8fc" stroke="'+outline+'" stroke-width="4"/>'
+        + '<path d="M84 193 Q120 184 156 193 L154 222 Q120 236 86 222 Z" fill="#b0d2fa" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+        + '<path d="M86 220 Q120 231 154 220 L155 229 Q120 241 85 229 Z" fill="#ffe28a" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
+        + '<path d="M120 223 L123 230 L130 232 L123 234 L120 241 L117 234 L110 232 L117 230 Z" fill="#fff6b8" stroke="'+outline+'" stroke-width="1.8"/>'
+        + '<circle cx="76" cy="264" r="3.5" fill="#fff"/><circle cx="164" cy="264" r="3.5" fill="#fff"/>'
+        + '<path d="M150 274 L152 279 L157 281 L152 283 L150 288 L148 283 L143 281 L148 279 Z" fill="#fff5aa"/>'
+        + '<path d="M88 276 L90 281 L95 283 L90 285 L88 290 L86 285 L81 283 L86 281 Z" fill="#fff5aa"/>'
+        + '</g>'
+      : '<path class="virtual-base-dress" d="M82 196 Q120 184 158 196 L188 258 Q120 280 52 258 Z" fill="'+basePalette.dress+'" stroke="'+basePalette.dressStroke+'" stroke-width="4" stroke-linejoin="round"/>'
+        + '<path d="M62 252 Q120 270 178 252" fill="none" stroke="'+basePalette.hem+'" stroke-width="6" stroke-linecap="round"/>';
   const hairclip = eq.hair === 'hairclip'
     ? '<g class="virtual-layer hairclip">'
       + '<path d="M166 68 C149 50 138 58 144 73 C148 84 159 78 166 72 Z" fill="#ff8fbd" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
@@ -1175,7 +1451,15 @@ function renderCharacterBody(outfit){
       + '<circle cx="168" cy="69" r="8" fill="#ffd56b" stroke="'+outline+'" stroke-width="3"/>'
       + '<path d="M150 63 Q156 59 161 65 M184 63 Q178 59 173 65" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>'
       + '<circle cx="163" cy="67" r="2.2" fill="#fff"/>'
-      + '</g>' : '';
+      + '</g>'
+    : eq.hair === 'ribbon-band'
+      ? '<g class="virtual-layer hairclip ribbon-band">'
+        + '<path d="M64 90 Q120 50 176 90" fill="none" stroke="'+outline+'" stroke-width="11" stroke-linecap="round"/>'
+        + '<path d="M64 90 Q120 50 176 90" fill="none" stroke="#8dc8f8" stroke-width="6" stroke-linecap="round"/>'
+        + '<path d="M86 68 Q120 52 154 68" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="5 6" stroke-linecap="round"/>'
+        + '<path d="M148 64 C138 54 134 62 141 69 C144 72 147 69 148 66 Z M148 64 C160 54 164 62 157 69 C153 72 150 69 148 66 Z" fill="#ff9cc2" stroke="'+outline+'" stroke-width="2.8" stroke-linejoin="round"/>'
+        + '<circle cx="148" cy="66" r="4.5" fill="#ffe28a" stroke="'+outline+'" stroke-width="2.2"/>'
+        + '</g>' : '';
   const crown = eq.head === 'crown'
     ? '<g class="virtual-layer crown">'
       + '<path d="M74 94 L70 60 L92 77 L105 42 L120 68 L135 42 L148 77 L170 60 L166 94 Q120 109 74 94 Z" fill="#ffc4dd" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
@@ -1186,7 +1470,14 @@ function renderCharacterBody(outfit){
       + '<path d="M120 72 L126.2 84.2 L139.6 86.1 L129.8 95.7 L132.1 109 L120 102.6 L107.9 109 L110.2 95.7 L100.4 86.1 L113.8 84.2 Z" fill="#ff69a5" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
       + '<circle cx="120" cy="102" r="4" fill="#fff" stroke="'+outline+'" stroke-width="2"/>'
       + '<circle cx="84" cy="100" r="3.5" fill="#fff"/><circle cx="156" cy="100" r="3.5" fill="#fff"/>'
-      + '</g>' : '';
+      + '</g>'
+    : eq.head === 'star-beret'
+      ? '<g class="virtual-layer crown star-beret">'
+        + '<path d="M64 88 C58 50 96 34 132 38 C170 42 186 62 174 88 Q120 76 64 88 Z" fill="#ffcf78" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+        + '<path d="M122 37 L126 26" fill="none" stroke="'+outline+'" stroke-width="5" stroke-linecap="round"/>'
+        + '<path d="M74 84 Q120 72 166 84" fill="none" stroke="#fff6db" stroke-width="4" stroke-linecap="round"/>'
+        + '<path d="M146 54 L149.5 62 L158 63 L151.5 68.5 L153.5 77 L146 72.5 L138.5 77 L140.5 68.5 L134 63 L142.5 62 Z" fill="#fff4a6" stroke="'+outline+'" stroke-width="2.2" stroke-linejoin="round"/>'
+        + '</g>' : '';
   const shoes = eq.shoes === 'shoes'
     ? '<g class="virtual-layer shoes">'
       + '<ellipse cx="101" cy="302" rx="22" ry="12" fill="#f989b8" stroke="'+outline+'" stroke-width="4"/>'
@@ -1255,7 +1546,17 @@ function renderCharacterBody(outfit){
       + '<path d="M184 178 L186 184 L192 186 L186 188 L184 194 L182 188 L176 186 L182 184 Z" fill="#fff3a6" stroke="#c27a68" stroke-width="1.5"/>'
       + '<path d="M242 195 L244 201 L250 203 L244 205 L242 211 L240 205 L234 203 L240 201 Z" fill="#ffd0e2" stroke="#b97094" stroke-width="1.5"/>'
       + '<circle cx="188" cy="205" r="2.5" fill="#fff"/><circle cx="235" cy="178" r="2.5" fill="#fff3a6"/>'
-      + '</g>' : '';
+      + '</g>'
+    : eq.hand === 'pinwheel'
+      ? '<g class="virtual-layer wand pinwheel">'
+        + '<path d="M192 246 L212 178" fill="none" stroke="'+outline+'" stroke-width="10" stroke-linecap="round"/>'
+        + '<path d="M192 246 L212 178" fill="none" stroke="#ffe5a3" stroke-width="5" stroke-linecap="round"/>'
+        + '<path d="M214 170 L200 146 Q216 140 222 156 Z" fill="#ff89b5" stroke="'+outline+'" stroke-width="3" stroke-linejoin="round"/>'
+        + '<path d="M214 170 L238 156 Q244 172 228 178 Z" fill="#ffd96b" stroke="'+outline+'" stroke-width="3" stroke-linejoin="round"/>'
+        + '<path d="M214 170 L228 194 Q212 200 206 184 Z" fill="#85d4a8" stroke="'+outline+'" stroke-width="3" stroke-linejoin="round"/>'
+        + '<path d="M214 170 L190 184 Q184 168 200 162 Z" fill="#87c3f4" stroke="'+outline+'" stroke-width="3" stroke-linejoin="round"/>'
+        + '<circle cx="214" cy="170" r="6" fill="#fff" stroke="'+outline+'" stroke-width="2.8"/>'
+        + '</g>' : '';
   const stickers = (eq.cheekSticker === 'heart-blush'
     ? '<g class="virtual-layer cheekSticker">'
       + '<path d="M80 163 C74 158 72 154 75 151 C78 148 80 151 80 153 C80 151 82 148 85 151 C88 154 86 158 80 163 Z" fill="#ff5f9d" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>'
@@ -1275,7 +1576,15 @@ function renderCharacterBody(outfit){
         + '<path d="M87 107 A9 9 0 0 1 105 107" fill="none" stroke="#ffd76a" stroke-width="3.2" stroke-linecap="round"/>'
         + '<path d="M90 107 A6 6 0 0 1 102 107" fill="none" stroke="#77b9ef" stroke-width="3.2" stroke-linecap="round"/>'
         + '<circle cx="84" cy="108" r="3.5" fill="#fff"/><circle cx="108" cy="108" r="3.5" fill="#fff"/>'
-        + '</g>' : '')
+        + '</g>'
+      : eq.templeSticker === 'clover-sticker'
+        ? '<g class="virtual-layer templeSticker clover-sticker">'
+          + '<circle cx="92" cy="100" r="5" fill="#7fd39b" stroke="#fff" stroke-width="1.6"/>'
+          + '<circle cx="100" cy="100" r="5" fill="#95dfa9" stroke="#fff" stroke-width="1.6"/>'
+          + '<circle cx="92" cy="108" r="5" fill="#95dfa9" stroke="#fff" stroke-width="1.6"/>'
+          + '<circle cx="100" cy="108" r="5" fill="#7fd39b" stroke="#fff" stroke-width="1.6"/>'
+          + '<circle cx="96" cy="104" r="2.5" fill="#ffe57f"/>'
+          + '</g>' : '')
     + (eq.foreheadSticker === 'flower-sticker'
       ? '<g class="virtual-layer foreheadSticker">'
         + '<circle cx="145" cy="98" r="5" fill="#ff9fc5" stroke="#fff" stroke-width="1.6"/>'
@@ -1285,7 +1594,7 @@ function renderCharacterBody(outfit){
         + '<circle cx="138" cy="102" r="5" fill="#ff9fc5" stroke="#fff" stroke-width="1.6"/>'
         + '<circle cx="145" cy="104" r="4" fill="#ffe078" stroke="'+outline+'" stroke-width="1.6"/>'
         + '</g>' : '');
-  return '<ellipse cx="120" cy="316" rx="62" ry="10" fill="#f0d7e4"/>'
+  return '<ellipse cx="120" cy="316" rx="62" ry="10" fill="'+basePalette.shadow+'"/>'
     + wings
     + hairstyleBack
     + '<path d="M82 208 Q64 224 48 240" fill="none" stroke="'+outline+'" stroke-width="26" stroke-linecap="round"/>'
@@ -1297,8 +1606,8 @@ function renderCharacterBody(outfit){
     + '<path d="M136 252 L136 284" fill="none" stroke="'+outline+'" stroke-width="26" stroke-linecap="round"/>'
     + '<path d="M136 252 L136 284" fill="none" stroke="#ffdfc0" stroke-width="18" stroke-linecap="round"/>'
     + '<rect x="108" y="176" width="24" height="22" rx="10" fill="#ffdfc0" stroke="'+outline+'" stroke-width="4"/>'
-    + '<ellipse cx="102" cy="301" rx="21" ry="11" fill="#eaa3ba" stroke="'+outline+'" stroke-width="4"/>'
-    + '<ellipse cx="138" cy="301" rx="21" ry="11" fill="#eaa3ba" stroke="'+outline+'" stroke-width="4"/>'
+    + '<ellipse cx="102" cy="301" rx="21" ry="11" fill="'+basePalette.shoe+'" stroke="'+outline+'" stroke-width="4"/>'
+    + '<ellipse cx="138" cy="301" rx="21" ry="11" fill="'+basePalette.shoe+'" stroke="'+outline+'" stroke-width="4"/>'
     + dress
     + '<path d="M48 118 Q44 54 120 42 Q196 54 192 118 Q192 154 174 174 L66 174 Q48 154 48 118 Z" fill="#6b4e5c" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
     + '<circle cx="56" cy="126" r="20" fill="#ffdfc0" stroke="'+outline+'" stroke-width="4"/>'
@@ -1317,12 +1626,17 @@ function renderDressupItemIcon(item){
   return '<svg class="dressup-item-art" viewBox="'+crop+'" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'
     + renderCharacterBody(previewOutfit) + '</svg>';
 }
-function renderVirtualCharacter(outfit){
-  const equipped = DRESSUP_ITEMS.filter(item => outfit.equipped[item.slot] === item.id);
+function renderVirtualCharacter(outfit, options){
+  const opts = options || {};
+  const eq = outfit && outfit.equipped ? outfit.equipped : {};
+  const basePalette = DRESSUP_BASE_THEMES[activeDressupBaseTheme(outfit)] || DRESSUP_BASE_THEMES.pink;
+  const equipped = DRESSUP_ITEMS.filter(item => eq[item.slot] === item.id);
   const label = equipped.length
     ? '虚拟角色，已穿戴：'+equipped.map(item => item.name).join('、')
     : '虚拟角色，基础造型';
-  return '<div class="virtual-character-frame"><div class="virtual-character-motion"><svg class="virtual-character" viewBox="0 0 240 340" role="img" aria-label="'
+  const frameClass = 'virtual-character-frame' + (opts.mini ? ' mini' : '');
+  const styleAttr = basePalette.bg ? ' style="background:'+basePalette.bg+'"' : '';
+  return '<div class="'+frameClass+'"'+styleAttr+'><div class="virtual-character-motion"><svg class="virtual-character" viewBox="0 0 240 340" role="img" aria-label="'
     + escapeText(label)+'" xmlns="http://www.w3.org/2000/svg">'
     + renderCharacterBody(outfit) + '</svg></div></div>';
 }
@@ -1332,7 +1646,9 @@ function renderShop(){
     '<div class="num">'+appIconSvg('star')+' '+availableStars()+'</div>'
     + '<div class="lbl">可兑换星星</div>'
     + '<div class="sub">累计获得 '+totalStars()+' 颗星 · 已兑换 '+spent+' 颗星（兑换不会降低等级）</div>';
+  syncMilestoneDressupGifts(false);
   const outfit = getDressupState();
+  const activeBase = activeDressupBaseTheme(outfit);
   const previewedItems = DRESSUP_ITEMS.filter(item => dressupPreview[item.slot] === item.id);
   const displayedOutfit = {
     ...outfit,
@@ -1354,6 +1670,15 @@ function renderShop(){
     ? summary.join(' · ')
     : '点下面的卡片就能马上试穿，试穿不扣星星。';
   $('#dressupPreviewReset').hidden = !previewNames.length;
+  const baseSwitcher = $('#dressupBaseSwitcher');
+  if (baseSwitcher){
+    baseSwitcher.innerHTML = '<span class="dressup-base-label">基础底色（免费）：</span>'
+      + Object.entries(DRESSUP_BASE_THEMES).map(([id, theme]) =>
+        '<button type="button" class="dressup-base-pill'+(id === activeBase ? ' active' : '')
+        +'" aria-pressed="'+(id === activeBase)+'" onclick="setDressupBaseTheme(\''+id+'\')">'
+        +'<i style="background:'+theme.swatch+'"></i>'+escapeText(theme.name)+'</button>'
+      ).join('');
+  }
 
   if (!DRESSUP_CATEGORIES.some(c => c.id === dressupCategory)) dressupCategory = DRESSUP_CATEGORIES[0].id;
   if (dressupSelectedId && !DRESSUP_ITEMS.some(i => i.id === dressupSelectedId)) dressupSelectedId = null;
@@ -1371,10 +1696,15 @@ function renderShop(){
     const isShown = displayedOutfit.equipped[item.slot] === item.id;
     const isSelected = dressupSelectedId === item.id;
     const theme = DRESSUP_THEMES[item.theme] || {name:''};
+    const isGiftLocked = !!item.unlockBadge && !owned;
     let badge = '';
     if (isPreviewed) badge = '<span class="dressup-badge previewing">'+dressupBadgeIcon('previewing')+'试穿中</span>';
     else if (isShown) badge = '<span class="dressup-badge equipped">'+dressupBadgeIcon('equipped')+'已穿戴</span>';
     else if (owned) badge = '<span class="dressup-badge owned">'+dressupBadgeIcon('owned')+'已拥有</span>';
+    else if (isGiftLocked) badge = '<span class="dressup-badge gift">🎁 打卡赠礼</span>';
+    const costLine = item.unlockBadge
+      ? '<span class="dressup-cost gift">'+(owned ? '🎁 已免费解锁' : '🎁 '+escapeText(item.unlockLabel)+'免费赠')+'</span>'
+      : '<span class="dressup-cost">'+appIconSvg('star')+item.cost+' 颗星'+(owned ? ' · 已拥有' : '')+'</span>';
     return '<button type="button" class="dressup-card'+(isShown ? ' equipped' : '')
       + (isPreviewed ? ' previewing' : '')+(isSelected ? ' selected' : '')
       + '" onclick="toggleDressupPreview(\''+item.id+'\')">'
@@ -1383,12 +1713,12 @@ function renderShop(){
       + '<b>'+escapeText(item.name)+'</b>'
       + '<span class="dressup-theme theme-'+item.theme+'">'+escapeText(theme.name)+'</span>'
       + '<small>'+escapeText(item.desc)+'</small>'
-      + '<span class="dressup-cost">'+appIconSvg('star')+item.cost+' 颗星'+(owned ? ' · 已拥有' : '')+'</span>'
+      + costLine
       + '</span></button>';
   }).join('');
   renderDressupActionBar(outfit);
 
-  $('#shopGrid').innerHTML = SHOP.map(it => {
+  $('#shopGrid').innerHTML = getShopItems().map(it => {
     const shortfall = Math.max(0, it.cost - availableStars());
     return '<button type="button" class="shop-card'+(shortfall ? ' is-short' : '')+'" onclick="tryRedeem(\''+it.id+'\')">'
       + '<span class="reward-ticket">'+renderRewardTicket(it.id)+'</span>'
@@ -1429,6 +1759,10 @@ function renderDressupActionBar(outfit){
     hint = '已经穿在身上啦'; label = '卸下';
   } else if (owned){
     hint = isPreviewed ? '已拥有 · 正在试穿' : '已拥有 · 点“穿上”马上换好'; label = '穿上';
+  } else if (selected.unlockBadge){
+    hint = '试穿中 · 达成「'+selected.unlockLabel+'」自动免费解锁';
+    label = '待解锁 · '+selected.unlockLabel;
+    disabled = ' disabled';
   } else if (shortfall > 0){
     hint = '试穿中 · 还差 '+shortfall+' 颗星'; label = '还差 '+shortfall+'⭐'; disabled = ' disabled';
   } else {
@@ -1473,6 +1807,15 @@ function redeemDressup(id){
   const item = DRESSUP_ITEMS.find(entry => entry.id === id);
   if (!item) throw new Error('Unknown dress-up item: '+id);
   const outfit = getDressupState();
+  if (item.unlockBadge && !outfit.owned.includes(item.id)){
+    if (hasDressupUnlockBadge(item)){
+      outfit.owned.push(item.id);
+    } else {
+      toast('达成「'+item.unlockLabel+'」就能免费获得'+item.name+'哦！');
+      sfx('wrong');
+      return false;
+    }
+  }
   if (outfit.owned.includes(item.id)){
     delete dressupPreview[item.slot];
     if (outfit.equipped[item.slot] === item.id){
@@ -1509,7 +1852,7 @@ function redeemDressup(id){
 }
 let pendingItem = null, gateAnswer = 0;
 function tryRedeem(id){
-  const it = SHOP.find(x => x.id === id);
+  const it = getShopItems().find(x => x.id === id);
   if (!it) return;
   if (availableStars() < it.cost){
     toast('还差 '+(it.cost-availableStars())+' 颗星，继续加油！');
@@ -1553,8 +1896,8 @@ function renderHub(){
     {icon:'english', name:'英语启蒙课', sub:'字母 → 核心词 → 短句 → 拼读', prog:'零基础路线 · 已获得 '+subjectStars('english')+' 颗星', fn:"openSubject('english','home')"},
     {icon:'chinese', name:'拼音与识字', sub:'汉字认读 · 形近字 · 四声调', prog:'已认识 '+knownCharacterCount()+'/'+CHAR_BANK.length+' 个字', fn:"openSubject('chinese','my')"},
     {icon:'math', name:'数学小课堂', sub:'凑十法 · 破十法动画', prog:'动画讲解 + 小练习', fn:"openLessonHome()"},
-    {icon:'learn', name:'绘本跟读', sub:'听一听 · 我来读', prog:'已读完 '+extraArr('books').length+' 本', fn:"openBooks()"},
-    {icon:'science', name:'科学实验', sub:'在家能做的小实验', prog:'已完成 '+extraArr('labs').length+'/6 个', fn:"openLab()"},
+    {icon:'learn', name:'绘本跟读', sub:'中文绘本 · 英文小绘本', prog:'已读完 '+extraArr('books').length+'/'+(CN_BOOKS.length + ((window.ENGLISH_COURSE && window.ENGLISH_COURSE.miniBooks) ? window.ENGLISH_COURSE.miniBooks.length : 0))+' 本', fn:"openBooks()"},
+    {icon:'science', name:'科学实验', sub:'在家能做的小实验', prog:'已完成 '+extraArr('labs').length+'/'+LABS.length+' 个', fn:"openLab()"},
     {icon:'chinese', name:'汉字主题课', sub:'分组认字 · 读音 · 组词', prog:'已学 '+extraArr('hanziLessonChars').length+' 个字', fn:"openHanziClass()"},
     {icon:'sound', name:'拼音系统课', sub:'声母 · 韵母 · 声调 · 拼读', prog:'已完成 '+extraArr('pinyinLessons').length+'/'+window.PINYIN_COURSE.length+' 课', fn:"openPinyinCourse()"}
   ].map(c => '<button class="hub-card" onclick="'+c.fn+'">'
@@ -1669,14 +2012,40 @@ function renderHanziLesson(){
     + '<div class="hanzi-class-actions">'
     + '<button class="les-btn" id="hanziLessonPrevious" '+(hanziClassState.index===hanziClassState.start?'disabled':'')+'>上一个</button>'
     + '<button class="les-btn" id="hanziLessonSpeak">🔊 听读音</button>'
+    + '<button class="les-btn" id="hanziLessonTraceToggle">✍️ 田字格描一描</button>'
     + '<button class="les-btn" id="hanziLessonNext">下一个</button>'
     + '<button class="les-btn primary" id="hanziLessonKnown">'+(learned?'已认识 ✓':'我认识了')+'</button>'
-    + '</div><button class="hanzi-class-back" onclick="returnToHanziGroups()">返回主题列表</button></div>';
+    + '</div>'
+    + '<div class="hanzi-trace-panel" id="hanziTracePanel" hidden>'
+    + '<p class="hanzi-trace-tip">用手指或触控笔沿着淡色字影描一描，感受字的间架结构。</p>'
+    + '<div class="hanzi-trace-stage"><canvas id="hanziTraceCanvas" width="260" height="260" aria-label="汉字描红田字格"></canvas></div>'
+    + '<div class="hanzi-trace-toolbar">'
+    + '<button type="button" class="trace-tool-btn active" data-trace-color="#2f2a25">墨黑</button>'
+    + '<button type="button" class="trace-tool-btn" data-trace-color="#c94b3b">朱红</button>'
+    + '<button type="button" class="trace-tool-btn" data-trace-color="#2e6fb5">靛蓝</button>'
+    + '<button type="button" class="trace-tool-btn" id="traceWidthBtn">笔粗：中</button>'
+    + '<button type="button" class="trace-tool-btn" id="traceUndoBtn">↶ 撤销一笔</button>'
+    + '<button type="button" class="trace-tool-btn" id="traceClearBtn">🧹 清空</button>'
+    + '</div></div>'
+    + '<button class="hanzi-class-back" onclick="returnToHanziGroups()">返回主题列表</button></div>';
   $('#hanziLessonPrevious').onclick = () => {
     hanziClassState.index = Math.max(hanziClassState.start, hanziClassState.index - 1);
     renderHanziLesson();
   };
   $('#hanziLessonSpeak').onclick = () => speak(character, 'zh-CN');
+  const traceToggle = $('#hanziLessonTraceToggle');
+  const tracePanel = $('#hanziTracePanel');
+  if (traceToggle && tracePanel){
+    let tracerReady = false;
+    traceToggle.onclick = () => {
+      tracePanel.hidden = !tracePanel.hidden;
+      traceToggle.textContent = tracePanel.hidden ? '✍️ 田字格描一描' : '收起描红板';
+      if (!tracePanel.hidden && !tracerReady){
+        tracerReady = true;
+        initHanziTracer($('#hanziTraceCanvas'), character);
+      }
+    };
+  }
   $('#hanziLessonNext').onclick = () => {
     rememberHanziCard(character);
     hanziClassState.index++;
@@ -1693,6 +2062,119 @@ function renderHanziLesson(){
     hanziClassState.index++;
     renderHanziLesson();
   };
+}
+
+function initHanziTracer(canvas, character){
+  if (!canvas || !canvas.getContext) return null;
+  const size = 260;
+  const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  canvas.style.width = size + 'px';
+  canvas.style.height = size + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const strokes = [];
+  let activeStroke = null;
+  let inkColor = '#2f2a25';
+  let inkWidth = 10;
+
+  function drawGuide(){
+    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = '#fffdf8';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#e2b99b';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(4, 4, size - 8, size - 8);
+    ctx.save();
+    ctx.strokeStyle = '#edd2bc';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(size / 2, 4); ctx.lineTo(size / 2, size - 4);
+    ctx.moveTo(4, size / 2); ctx.lineTo(size - 4, size / 2);
+    ctx.moveTo(4, 4); ctx.lineTo(size - 4, size - 4);
+    ctx.moveTo(size - 4, 4); ctx.lineTo(4, size - 4);
+    ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.fillStyle = 'rgba(160, 140, 120, 0.24)';
+    ctx.font = '188px "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "PingFang SC", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(character, size / 2, size / 2 + 8);
+    ctx.restore();
+  }
+  function redraw(){
+    drawGuide();
+    strokes.forEach(stroke => {
+      if (!stroke.points.length) return;
+      ctx.save();
+      ctx.strokeStyle = stroke.color;
+      ctx.fillStyle = stroke.color;
+      ctx.lineWidth = stroke.width;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (stroke.points.length === 1){
+        ctx.beginPath();
+        ctx.arc(stroke.points[0].x, stroke.points[0].y, stroke.width / 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
+        for (let i = 1; i < stroke.points.length; i++){
+          ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+  }
+  function pointFromEvent(event){
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - rect.left) * (size / (rect.width || size)),
+      y: (event.clientY - rect.top) * (size / (rect.height || size))
+    };
+  }
+  canvas.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    if (canvas.setPointerCapture) try { canvas.setPointerCapture(event.pointerId); } catch(e){}
+    activeStroke = {color:inkColor, width:inkWidth, points:[pointFromEvent(event)]};
+    strokes.push(activeStroke);
+    redraw();
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (!activeStroke) return;
+    event.preventDefault();
+    activeStroke.points.push(pointFromEvent(event));
+    redraw();
+  });
+  const endStroke = () => { activeStroke = null; };
+  canvas.addEventListener('pointerup', endStroke);
+  canvas.addEventListener('pointercancel', endStroke);
+
+  const panel = canvas.closest && canvas.closest('.hanzi-trace-panel');
+  if (panel){
+    panel.querySelectorAll('[data-trace-color]').forEach(btn => {
+      btn.onclick = () => {
+        inkColor = btn.dataset.traceColor;
+        panel.querySelectorAll('[data-trace-color]').forEach(b => b.classList.toggle('active', b === btn));
+      };
+    });
+    const widthBtn = panel.querySelector('#traceWidthBtn');
+    if (widthBtn) widthBtn.onclick = () => {
+      inkWidth = inkWidth === 10 ? 16 : (inkWidth === 16 ? 6 : 10);
+      widthBtn.textContent = '笔粗：' + (inkWidth === 6 ? '细' : (inkWidth === 10 ? '中' : '粗'));
+    };
+    const undoBtn = panel.querySelector('#traceUndoBtn');
+    if (undoBtn) undoBtn.onclick = () => { if (strokes.length){ strokes.pop(); redraw(); } };
+    const clearBtn = panel.querySelector('#traceClearBtn');
+    if (clearBtn) clearBtn.onclick = () => { strokes.length = 0; redraw(); };
+  }
+  drawGuide();
+  return {clear(){ strokes.length = 0; redraw(); }, undo(){ strokes.pop(); redraw(); }};
 }
 
 /* ---------- 拼音系统课 ---------- */
@@ -1729,7 +2211,7 @@ function startPinyinUnit(unitId){
     toast('先完成前一课，再继续往下学哦。');
     return;
   }
-  pinyinCourseState = {unitId, index:0, stage:'cards', quizIndex:0};
+  pinyinCourseState = {unitId, index:0, stage:'cards', quizIndex:0, wrongStreak:0};
   renderPinyinCourseUnit();
 }
 function returnToPinyinCourseHome(){
@@ -1832,11 +2314,13 @@ function answerPinyinQuiz(answerIndex){
     if (card){
       card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
     }
-    const starLost = loseStar('pinyin');
+    pinyinCourseState.wrongStreak = (pinyinCourseState.wrongStreak || 0) + 1;
+    const starLost = loseStar('pinyin', {wrongStreak: pinyinCourseState.wrongStreak});
     $('#pinyinQuizHint').textContent = question.hint
       + (starLost ? ' 答错了，扣除 1 颗星星。' : '');
     return;
   }
+  pinyinCourseState.wrongStreak = 0;
   sfx('correct');
   dailyEvent('answer','chinese');
   pinyinCourseState.quizIndex++;
@@ -2027,22 +2511,219 @@ const CN_BOOKS = [
     {e:'🐰🧸🧱', t:'他们一起搬来积木搭了一座桥。'},
     {e:'🚗🌉', t:'小车慢慢开上桥。'},
     {e:'🚗🎉', t:'小车过河啦，两个朋友笑了。'}
+  ]},
+  {title:'水滴去旅行', cover:'💧', theme:'自然观察', parentTip:'结合生活里的水蒸气、雨滴和冰块，和孩子一起说说水是怎么变身的。', picturePage:2, picturePrompt:'看看图，小水滴飞到天上变成了什么？', questions:[
+    {prompt:'小水滴晒暖以后，飞到天上变成了什么？', options:['白云','石头','树叶'], answer:0, hint:'想想太阳晒在水面上，水汽会飘向哪里。'},
+    {prompt:'天气变得很冷时，水滴可能会变成什么？', options:['冰晶和雪花','小花朵','热米饭'], answer:0, hint:'回头看看故事里冷风吹来的那一页。'}
+  ], sequence:[0,2,4], pages:[
+    {e:'🏞️💧', t:'小水滴住在一弯清亮的小河里。'},
+    {e:'☀️💨', t:'太阳暖暖地照着，小水滴变成水蒸气升上天空。'},
+    {e:'☁️', t:'许多个水滴手拉手，变成了一朵白云。'},
+    {e:'🌧️❄️', t:'遇到冷风，它们有的落成雨滴，有的变成雪花。'},
+    {e:'🌊😊', t:'小水滴回到河里，开心地说：下次再去旅行！'}
+  ]},
+  {title:'刷牙小卫士', cover:'🪥', theme:'健康习惯', parentTip:'读完后可以请孩子示范刷牙顺序，聊聊为什么睡前刷牙很重要。', picturePage:2, picturePrompt:'看看图，小牙刷正在做什么？', questions:[
+    {prompt:'什么时候刷牙能更好地保护牙齿？', options:['早上起床和晚上睡前','只在过生日时','吃完糖再也不刷'], answer:0, hint:'想想每天早晚都要做的小习惯。'}
+  ], sequence:[0,2,4], pages:[
+    {e:'🍬🦷', t:'乐乐吃完甜点心，牙齿上粘着小小的食物碎屑。'},
+    {e:'🪥🫧', t:'他拿起小牙刷，挤上黄豆大小的牙膏。'},
+    {e:'🦷✨', t:'上刷刷、下刷刷，里面外面都认真刷干净。'},
+    {e:'🚰💧', t:'咕噜咕噜漱完口，牙齿亮晶晶的。'},
+    {e:'😁🌟', t:'早晚认真刷牙，我们都是保护牙齿的小卫士！'}
+  ]},
+  {title:'变色龙躲猫猫', cover:'🦎', theme:'动物朋友', parentTip:'和孩子聊聊什么是动物的保护色，想想北极熊、青蛙、枯叶蝶为什么是那样的颜色。', picturePage:2, picturePrompt:'看看图，变色龙趴在绿叶上变成了什么颜色？', questions:[
+    {prompt:'变色龙改变身体颜色，最主要的本领是什么？', options:['把自己藏在周围环境里','让自己跑得像汽车一样快','把树叶变成糖果'], answer:0, hint:'想想躲猫猫时，和周围一样的颜色有什么用。'}
+  ], sequence:[0,1,4], pages:[
+    {e:'🦎🌳', t:'小变色龙喜欢在森林里玩躲猫猫。'},
+    {e:'🦎🍃', t:'他爬上绿树叶，皮肤慢慢变成了绿色。'},
+    {e:'🦎🪵', t:'他趴在棕色树干上，又悄悄变成了棕色。'},
+    {e:'🐦❓', t:'飞过的小鸟东张西望，怎么也找不到他。'},
+    {e:'🦎😄', t:'和周围一样的颜色，就是变色龙神奇的保护衣！'}
+  ]},
+  {title:'过马路看红灯', cover:'🚦', theme:'生活安全', parentTip:'出门过马路时，让孩子当“小小交通员”，提醒大人看红绿灯和左右来车。', picturePage:1, picturePrompt:'看看图，红灯亮的时候应该怎么办？', questions:[
+    {prompt:'过马路时，应该走在哪里、看什么灯？', options:['走斑马线，绿灯亮再过','红灯亮时快跑过去','在马路中间玩皮球'], answer:0, hint:'记住儿歌：红灯停，绿灯行，过马路走斑马线。'}
+  ], sequence:[0,1,3], pages:[
+    {e:'🎒🚶', t:'早上，朵朵背着书包和妈妈一起去上学。'},
+    {e:'🔴✋', t:'路口红灯亮了，朵朵停在斑马线前面等一等。'},
+    {e:'🟢👀', t:'绿灯亮了，她先左看、再右看，确认没有车。'},
+    {e:'🦓🚶‍♀️', t:'她拉着妈妈的手，稳稳走过斑马线。'},
+    {e:'🏫😊', t:'遵守交通规则，平平安安到学校！'}
+  ]},
+  {title:'生气的乌云', cover:'🌩️', theme:'情绪管理', parentTip:'和孩子一起练习“慢慢吸气、轻轻呼气”，帮孩子找到生气时可以用的小办法。', picturePage:2, picturePrompt:'看看图，小熊生气的时候做了什么？', questions:[
+    {prompt:'积木倒了以后，小熊用什么办法让自己平静下来？', options:['深呼吸数到三','把所有积木扔出窗外','一直大声哭闹'], answer:0, hint:'回头看看乌云慢慢散开的那一页。'}
+  ], sequence:[0,2,4], pages:[
+    {e:'🧸🧱', t:'小熊辛辛苦苦搭了一座高高的积木塔。'},
+    {e:'💥🌩️', t:'哗啦！积木塔倒了，小熊头上冒出一朵生气的乌云。'},
+    {e:'🐻🌬️', t:'小熊停下来，慢慢吸气、呼气，在心里数：一、二、三。'},
+    {e:'⛅🧱', t:'生气的乌云慢慢变小，小熊把底座搭得更宽了。'},
+    {e:'🏰🌈', t:'新积木塔站得稳稳的，小熊心里出现了小彩虹！'}
+  ]},
+  {title:'小熊买铅笔', cover:'✏️', theme:'动手动脑', parentTip:'可以用家里的 1 元和 5 元纸币，和孩子玩一玩“小小文具店”买东西和找零的游戏。', picturePage:2, picturePrompt:'看看图，小熊挑了哪些文具？', questions:[
+    {prompt:'小熊带了 10 元，买 6 元铅笔盒和 3 元橡皮，一共要付几元？', options:['9 元','10 元','3 元'], answer:0, hint:'把 6 元和 3 元合起来算一算。'},
+    {prompt:'付了 10 元以后，阿姨找回小熊几元？', options:['1 元','4 元','6 元'], answer:0, hint:'用 10 元减去一共花的 9 元。'}
+  ], sequence:[0,2,4], pages:[
+    {e:'🧸💰', t:'开学前，小熊带着 10 元钱来到文具店。'},
+    {e:'🛍️✏️', t:'货架上摆着 6 元的铅笔盒和 3 元的小橡皮。'},
+    {e:'🧮💭', t:'小熊算一算：6 元加 3 元，一共是 9 元。'},
+    {e:'🪙😊', t:'小熊递出 10 元，阿姨笑着找回 1 元硬币。'},
+    {e:'🎒✨', t:'自己算清账目，小熊开心地背着新文具回家了！'}
   ]}
 ];
-const RB = { book:null, key:'', page:0, rec:null, blobUrl:null, recording:false, recordingPending:false, recordingToken:0, activity:null };
-function openBooks(){
+const BOOK_EXTRA_HANZI = {"乌":{"py":"wū","words":["乌云","乌鸦","乌龟"]},"伞":{"py":"sǎn","words":["雨伞","小伞","打伞"]},"净":{"py":"jìng","words":["干净","洁净","净水"]},"刷":{"py":"shuā","words":["刷牙","牙刷","刷子"]},"叶":{"py":"yè","words":["树叶","叶子","落叶"]},"吸":{"py":"xī","words":["呼吸","吸气","吸收"]},"咕":{"py":"gū","words":["咕噜","咕咕","叽里咕噜"]},"咦":{"py":"yí","words":["咦声","惊咦","笑咦"]},"哗":{"py":"huā","words":["哗啦","哗哗","哗然"]},"啦":{"py":"la","words":["好啦","来啦","哗啦"]},"喝":{"py":"hē","words":["喝水","喝奶","喝汤"]},"噜":{"py":"lū","words":["咕噜","呼噜","滴溜噜"]},"姨":{"py":"yí","words":["阿姨","姨妈","大姨"]},"屑":{"py":"xiè","words":["碎屑","纸屑","木屑"]},"巾":{"py":"jīn","words":["毛巾","围巾","纸巾"]},"币":{"py":"bì","words":["硬币","纸币","钱币"]},"床":{"py":"chuáng","words":["起床","小床","床边"]},"店":{"py":"diàn","words":["商店","书店","文具店"]},"弯":{"py":"wān","words":["弯弯","转弯","弯曲"]},"彩":{"py":"cǎi","words":["彩虹","彩色","精彩"]},"忘":{"py":"wàng","words":["忘记","难忘","忘不了"]},"悄":{"py":"qiāo","words":["悄悄","静悄悄","悄声"]},"扑":{"py":"pū","words":["扑通","扑来","扑蝶"]},"挡":{"py":"dǎng","words":["挡住","阻挡","遮挡"]},"挤":{"py":"jǐ","words":["挤牙膏","拥挤","挤一挤"]},"捡":{"py":"jiǎn","words":["捡起","捡到","捡拾"]},"搬":{"py":"bān","words":["搬运","搬家","搬来"]},"搭":{"py":"dā","words":["搭桥","搭积木","搭配"]},"摆":{"py":"bǎi","words":["摆放","摇摆","摆手"]},"摘":{"py":"zhāi","words":["摘果子","采摘","摘花"]},"斑":{"py":"bān","words":["斑马","斑马线","斑点"]},"晶":{"py":"jīng","words":["亮晶晶","冰晶","水晶"]},"暖":{"py":"nuǎn","words":["温暖","暖和","暖阳"]},"朋":{"py":"péng","words":["朋友","好朋友","小朋友"]},"朵":{"py":"duǒ","words":["花朵","云朵","耳朵"]},"棕":{"py":"zōng","words":["棕色","棕熊","棕树"]},"橡":{"py":"xiàng","words":["橡皮","橡胶","橡树"]},"泥":{"py":"ní","words":["泥土","泥巴","春泥"]},"洗":{"py":"xǐ","words":["洗手","洗脸","洗澡"]},"浇":{"py":"jiāo","words":["浇水","浇花","浇灌"]},"温":{"py":"wēn","words":["温暖","温和","温度"]},"滚":{"py":"gǔn","words":["滚走","打滚","翻滚"]},"滴":{"py":"dī","words":["水滴","雨滴","滴答"]},"漱":{"py":"shù","words":["漱口","洗漱","漱口杯"]},"澡":{"py":"zǎo","words":["洗澡","澡盆","泡澡"]},"灯":{"py":"dēng","words":["红绿灯","台灯","灯光"]},"熊":{"py":"xióng","words":["小熊","熊猫","北极熊"]},"爬":{"py":"pá","words":["爬山","爬行","往上爬"]},"牙":{"py":"yá","words":["牙齿","刷牙","牙膏"]},"玩":{"py":"wán","words":["玩具","玩耍","好玩"]},"甜":{"py":"tián","words":["甜美","香甜","甜点"]},"盒":{"py":"hé","words":["盒子","铅笔盒","礼盒"]},"硬":{"py":"yìng","words":["硬币","坚硬","硬壳"]},"碎":{"py":"suì","words":["碎屑","碎片","摔碎"]},"稳":{"py":"wěn","words":["稳稳","稳定","安稳"]},"箱":{"py":"xiāng","words":["箱子","书箱","木箱"]},"粘":{"py":"zhān","words":["粘贴","粘住","粘纸"]},"肤":{"py":"fū","words":["皮肤","肌肤","护肤"]},"膏":{"py":"gāo","words":["牙膏","雪膏","药膏"]},"芽":{"py":"yá","words":["发芽","小芽","豆芽"]},"菇":{"py":"gū","words":["蘑菇","香菇","草菇"]},"蒸":{"py":"zhēng","words":["水蒸气","蒸发","蒸包"]},"蘑":{"py":"mó","words":["蘑菇","白蘑菇","小蘑菇"]},"虹":{"py":"hóng","words":["彩虹","长虹","虹光"]},"蚁":{"py":"yǐ","words":["蚂蚁","小蚂蚁","蚁巢"]},"蚂":{"py":"mǎ","words":["蚂蚁","小蚂蚁","蚂蚱"]},"蛙":{"py":"wā","words":["青蛙","小青蛙","蛙泳"]},"谢":{"py":"xiè","words":["谢谢","感谢","道谢"]},"账":{"py":"zhàng","words":["账目","算账","账本"]},"趴":{"py":"pā","words":["趴下","趴着","趴在"]},"躲":{"py":"duǒ","words":["躲猫猫","躲雨","躲藏"]},"辛":{"py":"xīn","words":["辛苦","辛劳","辛勤"]},"递":{"py":"dì","words":["递给","传递","快递"]},"遇":{"py":"yù","words":["遇到","遇见","机遇"]},"遵":{"py":"zūn","words":["遵守","遵循","遵照"]},"钻":{"py":"zuān","words":["钻出","钻进","钻研"]},"铅":{"py":"qiān","words":["铅笔","铅笔盒","彩铅"]},"顶":{"py":"dǐng","words":["山顶","头顶","屋顶"]},"颗":{"py":"kē","words":["一颗","颗粒","几颗"]},"颜":{"py":"yán","words":["颜色","五颜六色","笑颜"]},"飘":{"py":"piāo","words":["飘落","飘动","飘扬"]},"齿":{"py":"chǐ","words":["牙齿","乳齿","齿轮"]}};
+const RB = { book:null, key:'', lang:'zh', page:0, rec:null, blobUrl:null, recording:false, recordingPending:false, recordingToken:0, activity:null, selectedChar:null, selectedWord:null, showZh:false, shelfTab:'cn' };
+function lookupHanziInfo(character){
+  const bank = (typeof window !== 'undefined' && Array.isArray(window.CHAR_BANK)) ? window.CHAR_BANK : [];
+  const bankEntry = bank.find(item => item && item.c === character);
+  const extraEntry = BOOK_EXTRA_HANZI[character] || null;
+  const wordBank = (typeof window !== 'undefined' && window.HANZI_WORDS) ? window.HANZI_WORDS : {};
+  const readings = (typeof window !== 'undefined' && window.HANZI_WORD_READINGS && window.HANZI_WORD_READINGS[character]) || {};
+  const clues = (typeof window !== 'undefined' && window.HANZI_CHARACTER_CLUES) ? window.HANZI_CHARACTER_CLUES : {};
+  const words = Array.isArray(wordBank[character]) && wordBank[character].length
+    ? wordBank[character].slice(0, 3)
+    : (extraEntry && Array.isArray(extraEntry.words) ? extraEntry.words.slice(0, 3) : []);
+  return {
+    c:character,
+    py:(bankEntry && bankEntry.py) || (extraEntry && extraEntry.py) || '',
+    words,
+    readings,
+    clue:clues[character] || '',
+    inCurriculum:!!bankEntry
+  };
+}
+function getBookUnknownCharSet(){
+  const set = new Set();
+  if (typeof reviewEntries !== 'undefined' && Array.isArray(reviewEntries)){
+    reviewEntries.forEach(entry => {
+      if (entry && !entry.mastered && entry.question && entry.question.parentJudgment && entry.question.knownChar){
+        set.add(entry.question.knownChar);
+      }
+    });
+  }
+  return set;
+}
+function makeHanziReviewQuestion(character){
+  const similar = (typeof SIMILAR_CHARACTERS !== 'undefined' && SIMILAR_CHARACTERS && SIMILAR_CHARACTERS[character]) || [];
+  return {
+    prompt:'请家长判断孩子是否认识这个字',
+    parentJudgment:true,
+    display:'<div class="hanzi-prompt">'+character+'</div>'
+      + (similar.length ? '<div class="similar-hanzi">形近字：'+similar.join('、')+'</div>' : ''),
+    knownChar:character,
+    options:[]
+  };
+}
+function renderBookInteractiveText(text){
+  const unknownSet = getBookUnknownCharSet();
+  return Array.from(String(text || '')).map(ch => {
+    if (!/^[\u3400-\u9fff]$/.test(ch)) return escapeText(ch);
+    const cls = 'book-char-btn'
+      + (unknownSet.has(ch) ? ' is-unknown' : '')
+      + (RB.selectedChar === ch ? ' is-active' : '');
+    return '<button type="button" class="'+cls+'" data-book-char="'+escapeText(ch)+'" aria-label="查看汉字 '+escapeText(ch)+'">'
+      + escapeText(ch) + '</button>';
+  }).join('');
+}
+function renderBookCharCardMarkup(character){
+  if (!character) return '';
+  const info = lookupHanziInfo(character);
+  const inReview = getBookUnknownCharSet().has(character);
+  const wordMarkup = info.words.length
+    ? info.words.map(word => {
+      const highlighted = Array.from(word).map(glyph =>
+        glyph === character ? '<strong class="character-word-highlight">'+escapeText(glyph)+'</strong>' : escapeText(glyph)
+      ).join('');
+      const reading = info.readings[word];
+      return '<button type="button" class="book-char-word" data-book-word="'+escapeText(word)+'">'
+        + '<span>'+highlighted+'</span>'
+        + (reading ? '<small>'+escapeText(reading)+'</small>' : '')
+        + '</button>';
+    }).join('')
+    : '<span class="book-char-empty">一起跟着故事多读两遍这个字</span>';
+  return '<div class="book-char-head">'
+    + '<div class="book-char-main">'
+    + '<span class="book-char-glyph">'+escapeText(character)+'</span>'
+    + '<div class="book-char-meta">'
+    + '<b class="book-char-pinyin">'+escapeText(info.py || '点喇叭听读音')+'</b>'
+    + (info.clue ? '<small>'+escapeText(info.clue)+'</small>' : '<small>点下面的词语也能听读音哦</small>')
+    + '</div></div>'
+    + '<div class="book-char-head-btns">'
+    + '<button type="button" class="les-btn" data-book-char-speak="'+escapeText(character)+'">🔊 读一读</button>'
+    + '<button type="button" class="book-char-close" data-book-char-close aria-label="关闭识字卡">✕</button>'
+    + '</div></div>'
+    + '<div class="book-char-words">'+wordMarkup+'</div>'
+    + '<div class="book-char-actions">'
+    + (inReview
+      ? '<span class="book-char-added">✓ 已在“不认识的字”复习本中</span>'
+        + '<button type="button" class="les-btn" data-book-goto-review>📒 去复习本</button>'
+      : '<button type="button" class="les-btn primary" data-book-add-review="'+escapeText(character)+'">➕ 加入“不认识的字”</button>')
+    + '</div>';
+}
+function openBookCharCard(character, readAloud = true){
+  if (!character || !/^[\u3400-\u9fff]$/.test(character)) return;
+  RB.selectedChar = character;
+  renderBookPage(false);
+  if (readAloud && !RB.recording && !RB.recordingPending && typeof speak === 'function'){
+    speak(character, 'zh-CN');
+  }
+}
+function closeBookCharCard(){
+  RB.selectedChar = null;
+  renderBookPage(false);
+}
+function addBookCharToReview(character){
+  if (!character || !/^[\u3400-\u9fff]$/.test(character)) return false;
+  if (typeof recordWrong !== 'function'){
+    if (typeof toast === 'function') toast('当前环境无法保存到复习本');
+    return false;
+  }
+  recordWrong('chinese', 'py', makeHanziReviewQuestion(character), '绘本里还不认识');
+  if (typeof toast === 'function') toast('📒 已将「'+character+'」加入“不认识的字”复习本');
+  if (typeof sfx === 'function') sfx('click');
+  renderBookPage(false);
+  return true;
+}
+function setBookShelfTab(tab){
+  RB.shelfTab = tab === 'en' ? 'en' : 'cn';
+  openBooks(RB.shelfTab);
+}
+function openBooks(tab){
   stopRec(true);
   RB.activity = null;
+  RB.selectedChar = null;
+  RB.selectedWord = null;
+  if (tab === 'en' || tab === 'cn') RB.shelfTab = tab;
   const done = extraArr('books');
-  const themes = [...new Set(CN_BOOKS.map(book => book.theme))];
-  $('#bookShelf').innerHTML = themes.map(theme => '<section class="book-theme"><h2>'+escapeText(theme)+'</h2><div class="book-shelf">'
-    + CN_BOOKS.map((b,i) => b.theme === theme ? '<button class="book-cover" onclick="openCnBook('+i+')">'
-        + '<span class="bk-emoji">'+b.cover+'</span><span class="bk-name">'+b.title+'</span>'
-        + '<span class="bk-pages">'+b.pages.length+' 页 · 跟读</span>'
-        + (done.includes('cn'+i) ? '<span class="bk-done">✅ 已读完</span>' : '')
-        + '</button>' : '').join('')
-    + '</div></section>').join('')
-    + '<p class="ph-note">每页可以听一听或录音跟读；读完可以和家长一起聊聊，互动可跳过。</p>';
+  const enBooks = (typeof window !== 'undefined' && window.ENGLISH_COURSE && Array.isArray(window.ENGLISH_COURSE.miniBooks))
+    ? window.ENGLISH_COURSE.miniBooks : [];
+  const tabsHtml = enBooks.length
+    ? '<div class="book-shelf-tabs" role="tablist">'
+      + '<button type="button" class="review-tab'+(RB.shelfTab !== 'en' ? ' active' : '')+'" onclick="setBookShelfTab(\'cn\')">📖 中文绘本（'+CN_BOOKS.length+'本）</button>'
+      + '<button type="button" class="review-tab'+(RB.shelfTab === 'en' ? ' active' : '')+'" onclick="setBookShelfTab(\'en\')">🔤 英文小绘本（'+enBooks.length+'本）</button>'
+      + '</div>'
+    : '';
+  let bodyHtml = '';
+  if (RB.shelfTab === 'en' && enBooks.length){
+    bodyHtml = '<section class="book-theme"><h2>分级拼读小绘本（Decodable Mini-Books）</h2><div class="book-shelf">'
+      + enBooks.map((b, i) => '<button class="book-cover en-book-cover" onclick="openEnBook('+i+')">'
+        + '<span class="bk-emoji">'+b.cover+'</span><span class="bk-name">'+escapeText(b.title)+'</span>'
+        + '<span class="bk-pages">'+escapeText(b.zhTitle)+' · '+b.pages.length+' 页</span>'
+        + '<span class="bk-focus">'+escapeText(b.focus)+'</span>'
+        + (done.includes('en'+i) ? '<span class="bk-done">✅ 已读完</span>' : '')
+        + '</button>').join('')
+      + '</div></section>'
+      + '<p class="ph-note">点英文句子里的任意单词都能听发音、看中文意思；也可以录音跟读！</p>';
+  } else {
+    const themes = [...new Set(CN_BOOKS.map(book => book.theme))];
+    bodyHtml = themes.map(theme => '<section class="book-theme"><h2>'+escapeText(theme)+'</h2><div class="book-shelf">'
+      + CN_BOOKS.map((b,i) => b.theme === theme ? '<button class="book-cover" onclick="openCnBook('+i+')">'
+          + '<span class="bk-emoji">'+b.cover+'</span><span class="bk-name">'+b.title+'</span>'
+          + '<span class="bk-pages">'+b.pages.length+' 页 · 跟读</span>'
+          + (done.includes('cn'+i) ? '<span class="bk-done">✅ 已读完</span>' : '')
+          + '</button>' : '').join('')
+      + '</div></section>').join('')
+      + '<p class="ph-note">每页可以听一听、点任意汉字看拼音组词或加入生字本；读完可以和家长一起聊聊。</p>';
+  }
+  $('#bookShelf').innerHTML = tabsHtml + bodyHtml;
   $('#bookShelf').style.display = 'block';
   $('#bookReader').style.display = 'none';
   showScreen('books');
@@ -2050,19 +2731,96 @@ function openBooks(){
 function openCnBook(i){
   if (!Number.isInteger(i) || !CN_BOOKS[i]) throw new Error('Unknown picture book: ' + i);
   stopRec(true);
-  RB.book = CN_BOOKS[i]; RB.key = 'cn'+i; RB.page = 0; RB.activity = null;
+  RB.book = CN_BOOKS[i]; RB.key = 'cn'+i; RB.lang = 'zh'; RB.page = 0; RB.activity = null; RB.selectedChar = null; RB.selectedWord = null;
   $('#bookShelf').style.display = 'none';
   $('#bookReader').style.display = 'block';
   renderBookPage();
 }
-function renderBookPage(readAloud = true){
+function openEnBook(i){
+  const enBooks = (typeof window !== 'undefined' && window.ENGLISH_COURSE && window.ENGLISH_COURSE.miniBooks) || [];
+  if (!Number.isInteger(i) || !enBooks[i]) throw new Error('Unknown English mini-book: ' + i);
+  stopRec(true);
+  RB.book = enBooks[i]; RB.key = 'en'+i; RB.lang = 'en'; RB.page = 0; RB.activity = null; RB.selectedChar = null; RB.selectedWord = null; RB.showZh = false;
+  $('#bookShelf').style.display = 'none';
+  $('#bookReader').style.display = 'block';
+  renderBookPage();
+}
+function renderEnInteractiveSentence(sentence){
+  return String(sentence || '').split(/([A-Za-z]+)/).map(part => {
+    if (!/^[A-Za-z]+$/.test(part)) return escapeText(part);
+    const active = RB.selectedWord && RB.selectedWord.toLowerCase() === part.toLowerCase();
+    return '<button type="button" class="book-en-word-btn'+(active ? ' is-active' : '')+'" data-en-word="'+escapeText(part)+'">'
+      + escapeText(part) + '</button>';
+  }).join('');
+}
+function renderEnBookPage(readAloud = true){
   const b = RB.book, p = b.pages[RB.page];
-  $('#bookReader').innerHTML =
+  const reader = $('#bookReader');
+  const wordKey = RB.selectedWord ? RB.selectedWord.toLowerCase() : '';
+  const wordZh = wordKey && b.glossary ? (b.glossary[wordKey] || '') : '';
+  reader.innerHTML =
+    '<div class="book-page">'
+    + '<button class="hanzi-class-back" onclick="openBooks(\'en\')">← 返回英文书架</button>'
+    + '<div class="b-idx">'+escapeText(b.title)+'（'+escapeText(b.zhTitle)+'）· 第 '+(RB.page+1)+'/'+b.pages.length+' 页</div>'
+    + '<div class="book-en-focus">'+escapeText(b.focus)+'</div>'
+    + '<div class="b-emoji">'+escapeText(p.e)+'</div>'
+    + '<div class="b-text en-book-text">'+renderEnInteractiveSentence(p.en)+'</div>'
+    + '<p class="book-char-hint">👆 点任意英文单词听发音并查看中文意思</p>'
+    + (RB.selectedWord
+      ? '<section class="book-char-card" aria-live="polite"><div class="book-char-head">'
+        + '<div class="book-char-main"><span class="book-en-word-pill">'+escapeText(RB.selectedWord)+'</span>'
+        + '<div class="book-char-meta"><b class="book-char-pinyin">'+escapeText(wordZh || '点击喇叭跟读')+'</b><small>跟着读两遍这个单词</small></div></div>'
+        + '<button type="button" class="les-btn" data-en-word-speak="'+escapeText(RB.selectedWord)+'">🔊 读一遍</button>'
+        + '</div></section>'
+      : '')
+    + (RB.showZh ? '<p class="book-en-zh">'+escapeText(p.zh)+'</p>' : '')
+    + '<p class="book-parent-tip"><b>🌱 亲子共读：</b>'+escapeText(b.parentTip)+'</p>'
+    + '<div class="book-ctl">'
+    + '<button class="les-btn" id="bookListen" '+(RB.recording || RB.recordingPending ? 'disabled' : '')+'>🔊 听整句</button>'
+    + '<button class="les-btn" id="enToggleZh">'+(RB.showZh ? '🙈 隐藏中文' : '👀 看中文意思')+'</button>'
+    + '<button class="les-btn'+(RB.recording?' primary':'')+'" id="recBtn" onclick="toggleRec()" '+(RB.recordingPending?'disabled':'')+'>'
+    + (RB.recordingPending ? '正在打开麦克风…' : (RB.recording ? '<span class="rec-dot"></span>停止' : '🎤 我来读')) + '</button>'
+    + (RB.blobUrl ? '<button class="les-btn" onclick="document.getElementById(\'myAudio\').play()">▶️ 听我的</button>' : '')
+    + '</div>'
+    + (RB.blobUrl ? '<audio id="myAudio" src="'+RB.blobUrl+'" style="width:100%;margin-top:10px;"></audio>' : '')
+    + '<div class="book-nav">'
+    + (RB.page > 0 ? '<button class="les-btn" onclick="bookPage(-1)">⬅ 上一页</button>' : '<span></span>')
+    + (RB.page < b.pages.length-1
+        ? '<button class="les-btn primary" onclick="bookPage(1)">下一页 ➡</button>'
+        : '<button class="les-btn primary" onclick="finishCnBook()">读完啦 🎉</button>')
+    + '</div></div>';
+  const listenBtn = $('#bookListen');
+  if (listenBtn) listenBtn.onclick = () => speak(p.en, 'en-US');
+  const zhBtn = $('#enToggleZh');
+  if (zhBtn) zhBtn.onclick = () => { RB.showZh = !RB.showZh; renderEnBookPage(false); };
+  if (typeof reader.querySelectorAll === 'function'){
+    reader.querySelectorAll('[data-en-word]').forEach(btn => {
+      btn.onclick = () => {
+        RB.selectedWord = btn.dataset.enWord;
+        renderEnBookPage(false);
+        if (!RB.recording && !RB.recordingPending && typeof speak === 'function') speak(RB.selectedWord, 'en-US');
+      };
+    });
+    reader.querySelectorAll('[data-en-word-speak]').forEach(btn => {
+      btn.onclick = () => { if (typeof speak === 'function') speak(btn.dataset.enWordSpeak, 'en-US'); };
+    });
+  }
+  if (readAloud && typeof speak === 'function') speak(p.en, 'en-US');
+}
+function renderBookPage(readAloud = true){
+  if (RB.lang === 'en') return renderEnBookPage(readAloud);
+  const b = RB.book, p = b.pages[RB.page];
+  const reader = $('#bookReader');
+  reader.innerHTML =
     '<div class="book-page">'
     + '<button class="hanzi-class-back" onclick="openBooks()">← 返回书架</button>'
     + '<div class="b-idx">'+escapeText(b.title)+' · 第 '+(RB.page+1)+'/'+b.pages.length+' 页</div>'
     + '<div class="b-emoji">'+escapeText(p.e)+'</div>'
-    + '<div class="b-text">'+escapeText(p.t)+'</div>'
+    + '<div class="b-text" aria-label="绘本正文，点击任意汉字可查看读音和组词">'+renderBookInteractiveText(p.t)+'</div>'
+    + '<p class="book-char-hint">👆 点上面任意汉字，可听读音、看组词，并一键加入生字本</p>'
+    + '<section class="book-char-card" id="bookCharCard" aria-live="polite"'+(RB.selectedChar ? '' : ' hidden')+'>'
+    + renderBookCharCardMarkup(RB.selectedChar)
+    + '</section>'
     + '<p class="book-parent-tip"><b>🌱 亲子共读：</b>'+escapeText(b.parentTip)+'</p>'
     + '<div class="book-ctl">'
     + '<button class="les-btn" id="bookListen" '+(RB.recording || RB.recordingPending ? 'disabled' : '')+'>🔊 听一听</button>'
@@ -2078,12 +2836,40 @@ function renderBookPage(readAloud = true){
         ? '<button class="les-btn primary" onclick="bookPage(1)">下一页 ➡</button>'
         : '<button class="les-btn primary" onclick="finishCnBook()">读完啦 🎉</button>')
     + '</div></div>';
-  $('#bookListen').onclick = () => speak(p.t, 'zh-CN');
-  if (readAloud) speak(p.t, 'zh-CN');
+  const listenBtn = $('#bookListen');
+  if (listenBtn) listenBtn.onclick = () => speak(p.t, 'zh-CN');
+  if (typeof reader.querySelectorAll === 'function'){
+    reader.querySelectorAll('[data-book-char]').forEach(btn => {
+      btn.onclick = () => openBookCharCard(btn.dataset.bookChar, true);
+    });
+    reader.querySelectorAll('[data-book-char-speak]').forEach(btn => {
+      btn.onclick = () => { if (typeof speak === 'function') speak(btn.dataset.bookCharSpeak, 'zh-CN'); };
+    });
+    reader.querySelectorAll('[data-book-word]').forEach(btn => {
+      btn.onclick = () => { if (typeof speak === 'function') speak(btn.dataset.bookWord, 'zh-CN'); };
+    });
+    reader.querySelectorAll('[data-book-add-review]').forEach(btn => {
+      btn.onclick = () => addBookCharToReview(btn.dataset.bookAddReview);
+    });
+    const closeBtn = reader.querySelector && reader.querySelector('[data-book-char-close]');
+    if (closeBtn) closeBtn.onclick = closeBookCharCard;
+    const gotoReview = reader.querySelector && reader.querySelector('[data-book-goto-review]');
+    if (gotoReview) gotoReview.onclick = () => { openReview(); setReviewFilter('characters'); };
+  }
+  if (readAloud && typeof speak === 'function') speak(p.t, 'zh-CN');
 }
 function openBookActivity(){
   stopRec(true);
-  RB.activity = {answers:[], order:[], orderMessage:''};
+  RB.selectedChar = null;
+  RB.activity = {
+    answers:[],
+    order:[],
+    orderMessage:'',
+    questionOptionOrders:RB.book.questions.map(q => {
+      const indices = q.options.map((_, i) => i);
+      return typeof shuffle === 'function' ? shuffle(indices) : indices;
+    })
+  };
   renderBookActivity();
 }
 function renderBookActivity(){
@@ -2098,9 +2884,13 @@ function renderBookActivity(){
     + '<p class="book-parent-tip"><b>🌱 亲子共读：</b>'+escapeText(book.parentTip)+'</p>'
     + '<section class="book-activity-section"><h3>🖼️ 看图说一句</h3><div class="book-picture">'+escapeText(picture.e)+'</div>'
     + '<p>'+escapeText(book.picturePrompt)+'</p><p class="book-activity-note">说给家长听，说出自己的想法就好。</p></section>'
-    + book.questions.map((question,index) => '<section class="book-activity-section"><h3>🤔 想一想 '+(index+1)+'</h3><p>'+escapeText(question.prompt)+'</p>'
-      + '<div class="book-choice-list">'+question.options.map((option,optionIndex) => '<button class="les-btn" data-book-question="'+index+'" data-book-option="'+optionIndex+'">'+escapeText(option)+'</button>').join('')+'</div>'
-      + '<p class="book-activity-feedback" aria-live="polite">'+escapeText(activity.answers[index] || '')+'</p></section>').join('')
+    + book.questions.map((question,index) => {
+      const optionOrder = (activity.questionOptionOrders && activity.questionOptionOrders[index])
+        || question.options.map((_, i) => i);
+      return '<section class="book-activity-section"><h3>🤔 想一想 '+(index+1)+'</h3><p>'+escapeText(question.prompt)+'</p>'
+        + '<div class="book-choice-list">'+optionOrder.map(optionIndex => '<button class="les-btn" data-book-question="'+index+'" data-book-option="'+optionIndex+'">'+escapeText(question.options[optionIndex])+'</button>').join('')+'</div>'
+        + '<p class="book-activity-feedback" aria-live="polite">'+escapeText(activity.answers[index] || '')+'</p></section>';
+    }).join('')
     + '<section class="book-activity-section"><h3>🔢 故事顺序排一排</h3><p>先后点选三张故事卡片，排出故事发生的顺序。</p>'
     + '<div class="book-order-selected" aria-live="polite">'+(activity.order.length ? activity.order.map((index,i) =>
       '<span>'+(i+1)+'. '+escapeText(book.pages[index].e)+' '+escapeText(book.pages[index].t)+'</span>').join('') : '还没有选择卡片')+'</div>'
@@ -2135,6 +2925,9 @@ function returnToBookPage(){
 }
 function bookPage(n){
   stopRec(true);
+  RB.selectedChar = null;
+  RB.selectedWord = null;
+  RB.showZh = false;
   RB.page += n;
   renderBookPage();
 }
@@ -2245,7 +3038,44 @@ const LABS = [
    safe:'请在家长陪同下进行，别让泡泡或醋进入眼睛。',
    prediction:{q:'猜一猜：把小苏打和白醋混合，会看到什么？', options:['产生很多气泡','立刻结成一块冰','什么变化也没有']},
    observation:{q:'白醋倒进小苏打后，最明显的变化是什么？', options:['不断冒出大量气泡','杯子变大了','红色素消失了'], answer:'不断冒出大量气泡'},
-   conclusion:{q:'泡泡不断涌出来，说明混合后产生了什么？', options:['一种气体','一块石头','更多的小苏打'], answer:'一种气体'}}
+   conclusion:{q:'泡泡不断涌出来，说明混合后产生了什么？', options:['一种气体','一块石头','更多的小苏打'], answer:'一种气体'}},
+  {id:'magnet', icon:'🧲', name:'磁铁好朋友', mats:['一块小磁铁','回形针','钥匙','橡皮','木积木','一张白纸'], steps:[
+    '把每样东西摆在桌上，先猜猜磁铁能吸起谁',
+    '用磁铁慢慢靠近回形针、钥匙、橡皮和积木',
+    '把能吸起来和不能吸起来的分成两堆',
+    '在回形针上盖一张白纸，再用磁铁靠近试试'],
+   principle:'磁铁能吸引铁、镍等磁性金属做的物体，不能吸引木头、橡皮和纸；隔着薄纸也能吸住铁制品。',
+   safe:'请在家长陪同下进行，不要把小磁铁和回形针放进嘴里，也要远离银行卡和手机。',
+   prediction:{q:'猜一猜：磁铁靠近木积木和回形针时，会吸起哪一个？', options:['能吸起回形针','只能吸起木积木','两个都会飞到天上']},
+   observation:{q:'实验中，哪些物品被磁铁牢牢吸住了？', options:['铁制的回形针等金属物','橡皮和木积木','白纸片'], answer:'铁制的回形针等金属物'},
+   conclusion:{q:'这个实验说明磁铁有什么特点？', options:['磁铁能吸引含铁的物体，而且能隔着薄纸起作用','磁铁可以吸起一切重的东西','磁铁只喜欢白色物体'], answer:'磁铁能吸引含铁的物体，而且能隔着薄纸起作用'}},
+  {id:'bridge', icon:'🌉', name:'纸桥大力士', mats:['两本一样厚的书','两张 A4 白纸','几枚硬币或小积木'], steps:[
+    '把两本书隔开一点，当作桥墩',
+    '先平放一张白纸在书上，轻轻放硬币，看看会不会塌',
+    '把另一张纸反复折成手风琴一样的波浪形，架在两本书上',
+    '在波浪纸桥上慢慢放硬币，比较两次能放多少'],
+   principle:'改变材料的形状能大大增强承重能力。折成波浪褶皱后，纸桥不容易向下弯曲，能托起更重的东西。',
+   prediction:{q:'猜一猜：平纸桥和折成波浪形的纸桥，哪一座更能承重？', options:['波浪形的纸桥','平平的白纸桥','两座完全一样']},
+   observation:{q:'往两座纸桥上放硬币时，你看到了什么现象？', options:['波浪纸桥能放更多硬币而不塌','平纸桥放十枚硬币也不弯','波浪纸桥立刻自己飞起来'], answer:'波浪纸桥能放更多硬币而不塌'},
+   conclusion:{q:'同一张纸折过以后变结实了，主要是因为什么？', options:['改变纸的形状，增加了支撑和承重能力','折纸让纸变成了铁板','硬币在波浪纸上变轻了'], answer:'改变纸的形状，增加了支撑和承重能力'}},
+  {id:'sound', icon:'🥁', name:'会跳舞的米粒', mats:['一个大碗','保鲜膜','一根橡皮筋','一小撮大米','铁锅和勺子'], steps:[
+    '用保鲜膜紧紧蒙住碗口，再用橡皮筋套牢',
+    '在绷紧的保鲜膜上撒几粒干大米',
+    '把铁锅凑近碗边（不要碰到碗），用勺子轻轻敲锅',
+    '仔细观察保鲜膜上的米粒，再试试大声拍手'],
+   principle:'声音是由物体振动产生的。敲锅或拍手让空气跟着振动，传到保鲜膜上，就把轻小的米粒震得跳起来。',
+   prediction:{q:'猜一猜：在碗边用力敲锅发出声音时，保鲜膜上的米粒会怎样？', options:['跟着上下跳动','立刻融化成水','变成绿色']},
+   observation:{q:'敲锅发声时，保鲜膜上的米粒出现了什么变化？', options:['米粒跳动起来，声音越大跳得越明显','米粒一动也不动','米粒全部黏在勺子上'], answer:'米粒跳动起来，声音越大跳得越明显'},
+   conclusion:{q:'没有碰到碗，米粒却跳起来了，这说明了什么？', options:['声音来自振动，振动能通过空气传到保鲜膜上','米粒长出了小脚','保鲜膜自己发出了电'], answer:'声音来自振动，振动能通过空气传到保鲜膜上'}},
+  {id:'evaporate', icon:'💧', name:'消失的水印', mats:['两块湿纸巾','两个小盘子','阳光窗台和阴凉桌面'], steps:[
+    '用湿纸巾在两个盘子上各抹出一块差不多大的水印',
+    '一个盘子放在温暖有阳光的窗台，另一个放在阴凉处',
+    '每隔几分钟去观察两个盘子上水印的大小变化',
+    '比较哪一个盘子上的水印先变干消失'],
+   principle:'液态的水会慢慢变成看不见的水蒸气跑到空气里，这叫蒸发。温度越高、通风越好，水蒸发得越快。',
+   prediction:{q:'猜一猜：哪一个盘子里的水印会更快变干？', options:['阳光温暖处的盘子','阴凉处的盘子','两个盘子永远不会干']},
+   observation:{q:'过了一会儿再观察，两个盘子上的水印有什么不同？', options:['温暖阳光处的盘子水印先变小、变干','阴凉处的水印变得越来越多','水印变成了白色的盐'], answer:'温暖阳光处的盘子水印先变小、变干'},
+   conclusion:{q:'盘子上的水并不是凭空不见了，它去了哪里？', options:['慢慢蒸发成水蒸气，跑到空气中去了','全部钻进了盘子里面','被太阳吃掉了'], answer:'慢慢蒸发成水蒸气，跑到空气中去了'}}
 ];
 let LAB = { lab:null, step:0, mats:{}, prediction:null, observation:null, observationTried:[], conclusion:null, conclusionTried:[], feedback:'' };
 function openLab(){
@@ -2524,7 +3354,7 @@ function showScreen(name){
   }
   if (name !== 'books' && $('#scr-books').classList.contains('active')) stopRec(true);
   if (name !== 'game' && nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
-  if (name !== 'game') reviewSession = null;
+  if (name !== 'game'){ reviewSession = null; customHanziQueue = null; }
   $$('.screen').forEach(s => s.classList.remove('active'));
   $('#scr-' + name).classList.add('active');
   const nav = $('#bottomNav');
@@ -2861,6 +3691,68 @@ const HOME_BANK = [
   {e:'🐄', n:'奶牛', h:'牛棚里', he:'🏠'}, {e:'🦉', n:'猫头鹰', h:'树洞里', he:'🌳'},
   {e:'🦓', n:'斑马', h:'草原上', he:'🌾'}
 ];
+
+const BODY_BANK = [
+  {e:'🦷', q:'每天什么时候刷牙最能保护牙齿？', a:'早晚各刷一次', wrong:['只在周末刷','吃完糖不刷']},
+  {e:'🦷', q:'小朋友到了 6 岁左右，乳牙松动换新牙，应该怎么做？', a:'保持清洁、不乱舔乱抠', wrong:['用力咬硬石头','再也不刷牙']},
+  {e:'👀', q:'看书、画画或用平板 15–20 分钟后，怎样保护眼睛？', a:'远眺休息、做做眼保健', wrong:['凑得更近继续看','关灯摸黑看']},
+  {e:'👀', q:'看书或写字时，哪种姿势对眼睛和脊柱最好？', a:'坐姿端正、眼睛离书一尺远', wrong:['趴在桌子上贴着看','躺在被窝里看']},
+  {e:'🧼', q:'饭前便后和从外面回家后，应该先做什么？', a:'用流动水和肥皂认真洗手', wrong:['直接抓零食吃','在衣服上擦一擦']},
+  {e:'😴', q:'小朋友每天晚上早睡、睡足 10 小时，对身体有什么好处？', a:'帮助长高、白天更有精神', wrong:['会让人忘记认字','会让头发掉光']},
+  {e:'💧', q:'运动出汗口渴时，喝什么最健康？', a:'温白开水', wrong:['冰镇含糖汽水','很多浓茶']},
+  {e:'🥦', q:'为了让身体长得棒，吃饭时应该怎样？', a:'蔬菜、水果、主食和蛋肉均衡吃', wrong:['只吃糖果和薯片','不吃任何蔬菜']},
+  {e:'❤️', q:'我们把小手放在左胸口，能感受到咚咚跳动的是什么？', a:'心脏', wrong:['胃','牙齿']},
+  {e:'🫁', q:'我们吸进新鲜空气、呼出废气，主要靠身体里的哪个器官？', a:'肺', wrong:['耳朵','脚丫']},
+  {e:'🦴', q:'支撑我们站立、走路和跑步的坚硬支架是什么？', a:'骨骼', wrong:['头发','指甲']},
+  {e:'👂', q:'听到很大的鞭炮或噪音时，怎样保护耳朵？', a:'用手捂住耳朵并远离声源', wrong:['把耳朵贴得更近','用尖棍子掏耳朵']},
+  {e:'👃', q:'感冒流鼻涕时，怎样擤鼻涕更安全？', a:'用纸巾轻轻按住一侧轮流擤', wrong:['把异物塞进鼻孔','用脏袖子用力擦']},
+  {e:'🤧', q:'打喷嚏或咳嗽时，文明又卫生的做法是什么？', a:'用手肘或纸巾遮住口鼻', wrong:['对着同学的脸打','憋住永远不呼吸']},
+  {e:'🏃', q:'跑步或跳绳前先活动手腕脚腕，有什么作用？', a:'热身，不容易扭伤身体', wrong:['让鞋子变大','让地面变软']},
+  {e:'🩹', q:'不小心摔破一小块皮时，应该先怎么做？', a:'告诉家长清洗并消毒', wrong:['抹上泥巴','用手一直抠']},
+  {e:'🍎', q:'吃东西的时候大声说笑或边跑边吃，为什么不好？', a:'容易呛到或卡住喉咙', wrong:['食物会飞走','牙齿会变蓝']},
+  {e:'💅', q:'为什么要定期剪短指甲？', a:'不容易藏灰尘细菌，也不容易抓伤自己', wrong:['指甲剪短才能跑得快','指甲太长会发光']},
+  {e:'☀️', q:'每天适当到户外晒晒太阳、运动玩耍，有什么好处？', a:'帮助骨骼生长、预防近视', wrong:['会让眼睛看不见','会让个子变矮']},
+  {e:'🧠', q:'帮我们思考问题、记住故事和指挥身体动作的“总司令”是谁？', a:'大脑', wrong:['膝盖','指甲']},
+  {e:'🍽️', q:'细嚼慢咽地吃饭，主要在帮哪个部位减轻负担？', a:'胃和肠道', wrong:['耳朵','眼睛']},
+  {e:'🪥', q:'牙刷用久了刷毛散开变形时，应该怎么做？', a:'及时更换新牙刷', wrong:['继续用三年','和别人混着用']},
+  {e:'🌡️', q:'觉得头晕、发烫、不舒服时，小朋友应该立刻怎么做？', a:'马上告诉家长或老师', wrong:['藏起来不说','跑去吹冷风']},
+  {e:'🧴', q:'刚运动完满头大汗，直接对着空调猛吹风容易怎样？', a:'容易着凉感冒', wrong:['立刻长高十厘米','衣服自动洗干净']}
+];
+const NATURE_BANK = [
+  {e:'🦎', q:'变色龙趴在绿叶上会变成绿色，这叫什么本领？', a:'保护色', wrong:['冬眠','迁徙']},
+  {e:'🐻‍❄️', q:'北极熊全身雪白，在冰天雪地里有什么好处？', a:'和雪地融为一体，不容易被发现', wrong:['方便在晚上发光','让自己更容易中暑']},
+  {e:'🦋', q:'枯叶蝶合上翅膀像一片干枯的树叶，这是为了什么？', a:'躲避天敌保护自己', wrong:['吸收更多雨水','学会游泳']},
+  {e:'🐸', q:'绿色的小青蛙蹲在荷叶上不容易被发现，利用了什么？', a:'保护色', wrong:['磁力','声音反射']},
+  {e:'🧊', q:'把液态的水放进冰箱冷冻室，温度足够低时会变成什么？', a:'固态的冰', wrong:['水蒸气','沙子']},
+  {e:'💨', q:'水烧开后壶嘴冒出的“白气”，是由什么遇冷凝结成的？', a:'水蒸气', wrong:['小石头','棉花']},
+  {e:'💧', q:'冰块放在温暖的房间里，会慢慢发生什么变化？', a:'融化成液态的水', wrong:['变成木头','越变越大']},
+  {e:'🌧️', q:'天上的雨滴落下来，原来主要来自哪里？', a:'云层里聚集的小水滴', wrong:['月亮上的海水','树叶变出来的']},
+  {e:'🧲', q:'下面哪一样东西最容易被磁铁吸起来？', a:'铁回形针', wrong:['橡皮擦','木头积木']},
+  {e:'🧲', q:'用磁铁隔着一张白纸靠近铁钥匙，会发生什么？', a:'钥匙仍然会被吸住移动', wrong:['磁铁会融化','白纸会变成铁']},
+  {e:'☀️', q:'白天有太阳，晚上太阳落山天黑了，这主要是因为什么？', a:'地球不停地自转', wrong:['太阳每天熄灭一次','云把太阳吃掉了']},
+  {e:'🌙', q:'晚上我们看到明亮的月亮，它的光来自哪里？', a:'反射太阳的光', wrong:['月亮自己燃烧着火','手电筒照上去的']},
+  {e:'🌱', q:'把一盆小植物放在窗边，过几天枝叶会偏向哪边长？', a:'偏向有阳光的窗外', wrong:['偏向最暗的墙角','朝地下钻进去']},
+  {e:'🌳', q:'植物的根长在泥土里，主要帮植物做什么？', a:'固定身体并吸收水分养分', wrong:['开出美丽的花朵','发出鸟叫声']},
+  {e:'🐝', q:'蜜蜂在花朵之间飞来飞去，除了采蜜还帮花朵做了什么？', a:'传播花粉帮助结果', wrong:['把花瓣全部咬掉','给泥土浇水']},
+  {e:'🦔', q:'冬天天气寒冷食物少，刺猬和青蛙常常会怎样过冬？', a:'冬眠', wrong:['去海里游泳','脱掉所有皮毛']},
+  {e:'🕊️', q:'秋天到了，大雁排成队往温暖的南方飞，这叫什么现象？', a:'迁徙', wrong:['冬眠','发芽']},
+  {e:'💡', q:'站在阳光下，地面上为什么会出现你的影子？', a:'身体挡住了沿直线传播的光', wrong:['地面自己画出来的','风把颜色吹到地上']},
+  {e:'🌈', q:'阳光穿过雨后的小水滴，可能分解出绚丽的什么？', a:'七色彩虹', wrong:['黑色雷云','白色雪人']},
+  {e:'🥁', q:'敲响鼓面发出声音时，把手轻轻放上去会感觉到鼓面在怎样？', a:'轻轻振动', wrong:['变成冰块','慢慢变大']},
+  {e:'🍂', q:'按顺序排列一年四季，夏天之后是哪个季节？', a:'秋天', wrong:['春天','冬天']},
+  {e:'⚓', q:'把木块和铁钉放进同一盆水里，通常会看到什么现象？', a:'木块浮在水面，铁钉沉到水底', wrong:['铁钉浮在水面，木块沉底','两个都漂浮在空中']},
+  {e:'🪱', q:'蚯蚓在泥土里钻来钻去，对庄稼和花草有什么好处？', a:'让泥土疏松透气', wrong:['让泥土变成石头','把太阳挡住']},
+  {e:'🌊', q:'湿衣服晾在通风有太阳的地方，干得更快是因为水怎样了？', a:'蒸发得更快', wrong:['被风吹成了冰块','变成布料了']}
+];
+const SPACE_QUEUE_SCENES = [
+  {emoji:'🐱', item:'小猫'}, {emoji:'🐶', item:'小狗'}, {emoji:'🐰', item:'小兔'},
+  {emoji:'🐼', item:'熊猫'}, {emoji:'🦆', item:'小鸭'}, {emoji:'🐸', item:'青蛙'}
+];
+const MONEY_ITEMS = [
+  {e:'✏️', n:'铅笔', p:2}, {e:'🧽', n:'橡皮', p:1}, {e:'📏', n:'尺子', p:3},
+  {e:'📒', n:'练习本', p:4}, {e:'🖍️', n:'蜡笔', p:6}, {e:'✂️', n:'安全剪刀', p:5},
+  {e:'🎒', n:'小笔袋', p:8}, {e:'📖', n:'绘本', p:9}, {e:'🎨', n:'水彩笔', p:7}
+];
 /* 拼音专项题库 */
 const TONE_BANK = [
   {w:'妈', e:'👩', t:1, py:'mā'}, {w:'麻', e:'🧵', t:2, py:'má'},
@@ -2967,6 +3859,34 @@ const GAMES = {
         hintSteps:['先完整听这个音节，不要拆开。','比较每个拼音的开头和结尾。'],
         explanation:'“'+t.word+'”的整体认读音节是“'+t.py+'”。',
         options:shuffle([{label:t.py, ok:true}, ...wrong.map(p=>({label:p, ok:false}))]) };
+    }},
+    {id:'measure', name:'量词小达人', icon:'📏', sub:'一头牛 · 一条鱼', gen(){
+      const t = MEASURE_BANK[Math.floor(Math.random()*MEASURE_BANK.length)];
+      const wrong = pick([...new Set(MEASURE_BANK.map(x => x.m))], 2, [t.m]);
+      return {
+        prompt:'选出合适的量词',
+        speech:'一什么'+t.n+'？选出合适的量词',
+        display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:32px;font-weight:800;">一<span style="color:#d0483e;border-bottom:4px dotted #d0483e;padding:0 8px;">？</span>'+t.n+'</div>',
+        hintSteps:['先看图，读一读后面的词“'+t.n+'”。','把每个量词放进“一（ ）'+t.n+'”里读一遍，听听哪个最顺口。'],
+        explanation:'通常说“一'+t.m+t.n+'”。',
+        options:shuffle([{label:t.m, ok:true}, ...wrong.map(m => ({label:m, ok:false}))]),
+        optSpeech:x => '一'+x.label+t.n
+      };
+    }},
+    {id:'tone', name:'拼音四声调', icon:'🎵', sub:'一声平 · 二声扬 · 三声拐 · 四声降', gen(){
+      const TONE_NAMES = {1:'一声 ˉ', 2:'二声 ˊ', 3:'三声 ˇ', 4:'四声 ˋ'};
+      const t = TONE_BANK[Math.floor(Math.random()*TONE_BANK.length)];
+      return {
+        prompt:'听一听，“'+t.w+'”是第几声？',
+        speech:t.w, speechLang:'zh-CN',
+        autoSpeech:t.w, autoSpeechLang:'zh-CN',
+        display:'<div class="big-emoji">'+t.e+'</div><div style="font-size:48px;font-weight:800;">'+t.w+'</div>',
+        hintSteps:['再听一遍“'+t.w+'”的读音，用手跟着声音划一划方向。','一声平、二声扬、三声拐弯、四声降。'],
+        explanation:'“'+t.w+'”读作 '+t.py+'，是'+TONE_NAMES[t.t]+'。',
+        options:[1,2,3,4].map(n => ({label:TONE_NAMES[n], ok:n === t.t, name:t.py})),
+        showWordAfter:true,
+        afterDetail:t.w+'（'+t.py+'）· '+TONE_NAMES[t.t]
+      };
     }}
   ],
   math: [
@@ -3082,7 +4002,44 @@ const GAMES = {
         options:shuffle([...values].map(v=>({label:String(v), ok:v===answer})))
       };
     }},
-    {id:'add10', name:'10以内加法', icon:'➕', sub:'一位数进位 · 和超过10', gen(){
+    {id:'make10', name:'10以内加减', icon:'🖐️', sub:'10以内分合 · 基础加减', gen(){
+      const difficulty = currentDifficultyLevel('make10');
+      const e1 = ['🍎','🐥','⭐','🎈','🍋'][Math.floor(Math.random()*5)];
+      const e2 = ['🔵','🍪','🌟','🧸','🌸'][Math.floor(Math.random()*5)];
+      const opts = [];
+      if (difficulty === 3 && Math.random() < .5){
+        const a = 1 + Math.floor(Math.random()*9);
+        const ans = 10 - a;
+        for (let v=0; v<=10; v++) opts.push({label:String(v), ok:v===ans});
+        return {
+          prompt:a+' + ? = 10',
+          display:'<div class="emoji-row">'+e1.repeat(a)+'</div><div style="font-size:16px;color:#7a6a50;margin-top:8px;">再添上几个，刚好凑成 10？</div>',
+          hintSteps:['先数数现在有 '+a+' 个。','想想 '+a+' 和几能凑成 10，也可以伸出双手数剩下的手指。'],
+          explanation:a+' 和 '+ans+' 合起来是 10，所以 '+a+' + '+ans+' = 10。',
+          options:opts, keypad:true
+        };
+      }
+      const isSub = difficulty >= 2 && Math.random() < .5;
+      if (isSub){
+        const a = 2 + Math.floor(Math.random()*9);
+        const b = 1 + Math.floor(Math.random()*a);
+        for (let v=0; v<=10; v++) opts.push({label:String(v), ok:v===a-b});
+        return {
+          prompt:a+' − '+b+' = ?',
+          display:'<div class="emoji-row">'+e1.repeat(a)+'</div><div style="font-size:14px;color:#a09070;margin-top:8px;">拿走 '+b+' 个，还剩几个？</div>',
+          options:opts, keypad:true
+        };
+      }
+      const a = 1 + Math.floor(Math.random()*8);
+      const b = 1 + Math.floor(Math.random()*(10-a));
+      for (let v=0; v<=10; v++) opts.push({label:String(v), ok:v===a+b});
+      return {
+        prompt:a+' + '+b+' = ?',
+        display:'<div class="emoji-row">'+e1.repeat(a)+'</div><div style="font-size:26px;font-weight:800;margin:4px 0;">+</div><div class="emoji-row">'+e2.repeat(b)+'</div>',
+        options:opts, keypad:true
+      };
+    }},
+    {id:'add10', name:'一位数进位加法', icon:'➕', sub:'一位数进位 · 和超过10', gen(){
       const difficulty = currentDifficultyLevel('add10');
       const minSum = [11, 12, 13][difficulty-1];
       const minOperand = [2, 3, 4][difficulty-1];
@@ -3154,6 +4111,131 @@ const GAMES = {
         explanation:'这组数按相同的步数变化，下一个数是'+t.a+'。',
         options:shuffle([...set].map(v=>({label:String(v), ok:v===t.a}))) };
     }},
+    {id:'space', name:'方位与排队', icon:'🧭', sub:'上下左右 · 排队第几个', gen(){
+      const difficulty = currentDifficultyLevel('space');
+      const mode = difficulty === 1 ? (Math.random() < .6 ? 'direction' : 'position')
+        : (Math.random() < .4 ? 'direction' : (Math.random() < .55 ? 'queue-total' : 'position'));
+      if (mode === 'direction'){
+        const pool = pick(SPACE_QUEUE_SCENES, 4);
+        const vertical = Math.random() < .5;
+        if (vertical){
+          const askTop = Math.random() < .5;
+          const top = pool[0], bottom = pool[1];
+          const answer = askTop ? '上面' : '下面';
+          const subject = askTop ? top : bottom;
+          const ref = askTop ? bottom : top;
+          return {
+            prompt:subject.item+'在'+ref.item+'的哪一面？',
+            display:'<div style="display:flex;flex-direction:column;align-items:center;gap:8px;font-size:48px;"><span>'+top.emoji+'</span><span>'+bottom.emoji+'</span></div>',
+            hintSteps:['先找到'+ref.item+'的位置。','再看'+subject.item+'在它的上方还是下方。'],
+            explanation:subject.item+'在'+ref.item+'的'+answer+'。',
+            options:shuffle(['上面','下面','左边','右边'].slice(0, difficulty === 1 ? 2 : 4).map(label => ({label, ok:label === answer})))
+          };
+        }
+        const left = pool[0], mid = pool[1], right = pool[2];
+        const askLeft = Math.random() < .5;
+        const answer = askLeft ? left.item : right.item;
+        return {
+          prompt:mid.item+'的'+(askLeft ? '左' : '右')+'边是谁？',
+          display:'<div style="display:flex;justify-content:center;gap:22px;font-size:50px;"><span>'+left.emoji+'</span><span>'+mid.emoji+'</span><span>'+right.emoji+'</span></div>',
+          hintSteps:['先找到中间的'+mid.item+'。','伸出你的'+(askLeft ? '左' : '右')+'手，看看那一侧是谁。'],
+          explanation:mid.item+'的'+(askLeft ? '左' : '右')+'边是'+answer+'。',
+          options:shuffle([left, mid, right].map(x => ({label:x.item, emoji:x.emoji, ok:x.item === answer})))
+        };
+      }
+      if (mode === 'position'){
+        const total = difficulty === 1 ? 4 : 5;
+        const line = pick(SPACE_QUEUE_SCENES, total);
+        const fromFront = Math.random() < .5;
+        const idx = Math.floor(Math.random()*total);
+        const target = line[idx];
+        const rank = fromFront ? (idx + 1) : (total - idx);
+        const wrongRanks = pick([1,2,3,4,5].filter(n => n <= total), 2, [rank]);
+        return {
+          prompt:'从'+(fromFront ? '左' : '右')+'边数，'+target.item+'排在第几个？',
+          display:'<div style="font-size:14px;color:#7a6a50;margin-bottom:8px;">'+(fromFront ? '⬅ 从左边开始数' : '从右边开始数 ➡')+'</div>'
+            + '<div style="display:flex;justify-content:center;gap:14px;font-size:44px;">'
+            + line.map(x => '<span>'+x.emoji+'</span>').join('') + '</div>',
+          hintSteps:['先看清题目要求从'+(fromFront ? '左' : '右')+'边开始数。','用手指着从 1 开始一个一个数到'+target.item+'。'],
+          explanation:'从'+(fromFront ? '左' : '右')+'往'+(fromFront ? '右' : '左')+'数，'+target.item+'是第 '+rank+' 个。',
+          options:shuffle([rank, ...wrongRanks].map(n => ({label:'第 '+n+' 个', ok:n === rank})))
+        };
+      }
+      const front = 1 + Math.floor(Math.random()*5);
+      const back = 1 + Math.floor(Math.random()*5);
+      const total = front + back + 1;
+      const hero = SPACE_QUEUE_SCENES[Math.floor(Math.random()*SPACE_QUEUE_SCENES.length)];
+      const values = new Set([total, front + back]);
+      for (const cand of [total + 1, Math.max(2, total - 1), total + 2]){
+        if (values.size < 4 && cand > 0) values.add(cand);
+      }
+      return {
+        prompt:'排队啦：'+hero.item+'前面有 '+front+' 人，后面有 '+back+' 人，这一队一共有几人？',
+        display:'<div class="story-scene"><div class="story-story-text">'
+          + '👤'.repeat(front)+' <span style="font-size:32px;">'+hero.emoji+'</span> '+'👤'.repeat(back)
+          + '</div><div class="story-question">别忘记把'+hero.item+'自己也算进去哦！</div></div>',
+        hintSteps:['先算前面 '+front+' 人和后面 '+back+' 人合起来是 '+(front+back)+' 人。','别忘了加上'+hero.item+'自己这 1 人：'+(front+back)+' + 1。'],
+        explanation:front+' + '+back+' + 1 = '+total+'，加上'+hero.item+'自己，一共有 '+total+' 人。',
+        options:shuffle([...values].map(v => ({label:v+' 人', ok:v === total})))
+      };
+    }},
+    {id:'money', name:'认识人民币', icon:'💴', sub:'买文具 · 凑钱与找零', gen(){
+      const difficulty = currentDifficultyLevel('money');
+      const taskType = difficulty === 1 ? 'buy-two'
+        : (difficulty === 2 ? (Math.random() < .5 ? 'buy-two' : 'change') : (Math.random() < .5 ? 'change' : 'combine'));
+      if (taskType === 'combine'){
+        const fives = 1 + Math.floor(Math.random()*2);
+        const ones = 1 + Math.floor(Math.random()*4);
+        const total = fives * 5 + ones;
+        const coins = ('<span style="display:inline-block;padding:4px 10px;margin:3px;border-radius:10px;background:#f3e6ff;color:#623d91;font-weight:800;">5元</span>').repeat(fives)
+          + ('<span style="display:inline-block;padding:4px 10px;margin:3px;border-radius:10px;background:#e6f6ec;color:#246a3f;font-weight:800;">1元</span>').repeat(ones);
+        const vals = new Set([total]);
+        for (const c of [total + 1, total - 1, total + 5, fives + ones]){
+          if (c > 0 && c <= 20 && vals.size < 4) vals.add(c);
+        }
+        return {
+          prompt:'数一数，这些人民币合起来一共多少钱？',
+          display:'<div style="font-size:22px;line-height:2;">'+coins+'</div>',
+          hintSteps:['先把 5 元合起来：'+fives+' 张 5 元是 '+(fives*5)+' 元。','再加上 '+ones+' 张 1 元，算出总钱数。'],
+          explanation:(fives*5)+' 元 + '+ones+' 元 = '+total+' 元。',
+          options:shuffle([...vals].map(v => ({label:v+' 元', ok:v === total})))
+        };
+      }
+      if (taskType === 'buy-two'){
+        const pair = pick(MONEY_ITEMS, 2);
+        const sum = pair[0].p + pair[1].p;
+        const vals = new Set([sum]);
+        for (const c of [sum + 1, Math.max(1, sum - 1), sum + 2, Math.max(1, sum - 2)]){
+          if (c > 0 && vals.size < 4) vals.add(c);
+        }
+        return {
+          prompt:'买这两样文具，一共要付多少钱？',
+          display:'<div style="display:flex;justify-content:center;gap:18px;flex-wrap:wrap;">'
+            + pair.map(it => '<div style="padding:10px 14px;border-radius:16px;background:#fff8e9;"><div style="font-size:42px;">'+it.e+'</div><div style="font-size:16px;font-weight:800;">'+it.n+' · '+it.p+'元</div></div>').join('')
+            + '</div>',
+          hintSteps:['分别看清两样文具的标价：'+pair[0].p+' 元和 '+pair[1].p+' 元。','把两个价钱加起来：'+pair[0].p+' + '+pair[1].p+'。'],
+          explanation:pair[0].p+' 元 + '+pair[1].p+' 元 = '+sum+' 元。',
+          options:shuffle([...vals].map(v => ({label:v+' 元', ok:v === sum})))
+        };
+      }
+      const paid = Math.random() < .65 ? 10 : 20;
+      const item = MONEY_ITEMS[Math.floor(Math.random()*MONEY_ITEMS.length)];
+      const change = paid - item.p;
+      const vals = new Set([change]);
+      for (const c of [change + 1, Math.max(1, change - 1), change + 2, Math.max(1, change - 2)]){
+        if (c > 0 && c < paid && vals.size < 4) vals.add(c);
+      }
+      return {
+        prompt:'付给收银员 '+paid+' 元买'+item.n+'，应该找回多少钱？',
+        display:'<div style="display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap;">'
+          + '<div style="padding:10px 16px;border-radius:14px;background:#e8f4ff;color:#275d8f;font-size:24px;font-weight:800;">付 '+paid+' 元</div>'
+          + '<div style="padding:10px 14px;border-radius:16px;background:#fff8e9;"><div style="font-size:42px;">'+item.e+'</div><div style="font-size:16px;font-weight:800;">'+item.n+' · '+item.p+'元</div></div>'
+          + '</div>',
+        hintSteps:['用付出去的 '+paid+' 元减去文具的价钱 '+item.p+' 元。','算一算 '+paid+' − '+item.p+' 等于几。'],
+        explanation:paid+' 元 − '+item.p+' 元 = '+change+' 元，应该找回 '+change+' 元。',
+        options:shuffle([...vals].map(v => ({label:v+' 元', ok:v === change})))
+      };
+    }},
     {id:'clock', name:'认识钟表', icon:'🕐', sub:'动手拨钟 · 整点与半点', gen(){
       const difficulty = currentDifficultyLevel('clock');
       const pool = difficulty === 1
@@ -3187,9 +4269,9 @@ const GAMES = {
         prompt:'大写 '+t.L+' 的小写朋友是哪一个？',
         speech:'大写字母 '+t.L+' 的小写朋友是哪一个？', speechLang:'zh-CN',
         autoSpeech:t.L+'. '+t.word, autoSpeechLang:'en-US',
-        display:'<div class="english-letter-card"><b>'+t.L+'</b><span>'+t.emoji+'</span><small>'+t.word+' · '+t.zh+'</small></div>',
-        hintSteps:['先听一听字母名，再看看大写字母的样子。','在下面找一找形状相同、个子小一点的字母。'],
-        explanation:'大写 '+t.L+' 的小写是 '+t.l+'，'+t.word+' 是“'+t.zh+'”。',
+        display:'<div class="english-letter-card"><b>'+t.L+'</b><span>'+t.emoji+'</span><small>'+t.word+' · '+t.zh+(t.sound ? ' · 自然音 '+t.sound : '')+'</small></div>',
+        hintSteps:[t.soundTip || '先听一听字母名，再看看大写字母的样子。','在下面找一找形状相同、个子小一点的字母。'],
+        explanation:'大写 '+t.L+' 的小写是 '+t.l+'，'+t.word+' 是“'+t.zh+'”'+(t.sound ? '（常见发音 '+t.sound+'）' : '')+'。',
         options:shuffle([{label:t.l, ok:true, name:t.l}, ...wrong.map(x => ({label:x.l, ok:false, name:x.l}))]),
         optSpeech:x => x.name, optSpeechLang:'en-US'
       };
@@ -3202,9 +4284,9 @@ const GAMES = {
         prompt:'大写 '+t.L+' 的小写朋友是哪一个？',
         speech:'大写字母 '+t.L+' 的小写朋友是哪一个？', speechLang:'zh-CN',
         autoSpeech:t.L+'. '+t.word, autoSpeechLang:'en-US',
-        display:'<div class="english-letter-card"><b>'+t.L+'</b><span>'+t.emoji+'</span><small>'+t.word+' · '+t.zh+'</small></div>',
-        hintSteps:['先听一听字母名，再看看大写字母的样子。','在下面找一找形状相同、个子小一点的字母。'],
-        explanation:'大写 '+t.L+' 的小写是 '+t.l+'，'+t.word+' 是“'+t.zh+'”。',
+        display:'<div class="english-letter-card"><b>'+t.L+'</b><span>'+t.emoji+'</span><small>'+t.word+' · '+t.zh+(t.sound ? ' · 自然音 '+t.sound : '')+'</small></div>',
+        hintSteps:[t.soundTip || '先听一听字母名，再看看大写字母的样子。','在下面找一找形状相同、个子小一点的字母。'],
+        explanation:'大写 '+t.L+' 的小写是 '+t.l+'，'+t.word+' 是“'+t.zh+'”'+(t.sound ? '（常见发音 '+t.sound+'）' : '')+'。',
         options:shuffle([{label:t.l, ok:true, name:t.l}, ...wrong.map(x => ({label:x.l, ok:false, name:x.l}))]),
         optSpeech:x => x.name, optSpeechLang:'en-US'
       };
@@ -3248,8 +4330,47 @@ const GAMES = {
         showWordAfter:true, optSpeech:x => x.name, optSpeechLang:'en-US'
       };
     }},
+    {id:'en-family', stage:'words', name:'家庭与身体', icon:'👨‍👩‍👧', sub:'认识家人与身体部位', gen(){
+      const theme = window.ENGLISH_COURSE.wordThemes.find(item => item.id === 'family');
+      const t = theme.words[Math.floor(Math.random()*theme.words.length)];
+      const wrong = pick(theme.words, 2, [t]);
+      return {
+        prompt:'听一听，选出正确的图片', autoSpeech:t.en, autoSpeechLang:'en-US',
+        display:'<div class="english-listen-card"><button type="button" class="speak-btn" onclick="speak(\''+t.en+'\',\'en-US\')">🔊</button><small>点喇叭可以再听一次</small></div>',
+        hintSteps:['仔细听单词的开头声音。','选出对应的家人或身体部位图片，答对后跟读一遍。'],
+        explanation:t.en+' 是“'+t.zh+'”。',
+        options:shuffle([{label:'', emoji:t.emoji, ok:true, name:t.en}, ...wrong.map(x => ({label:'', emoji:x.emoji, ok:false, name:x.en}))]),
+        showWordAfter:true, afterDetail:t.zh, optSpeech:x => x.name, optSpeechLang:'en-US'
+      };
+    }},
+    {id:'en-nature', stage:'words', name:'天气与自然', icon:'🌤️', sub:'抬头看天 · 认识自然词', gen(){
+      const theme = window.ENGLISH_COURSE.wordThemes.find(item => item.id === 'nature');
+      const t = theme.words[Math.floor(Math.random()*theme.words.length)];
+      const wrong = pick(theme.words, 2, [t]);
+      return {
+        prompt:'听一听，选出正确的自然画面', autoSpeech:t.en, autoSpeechLang:'en-US',
+        display:'<div class="english-listen-card"><button type="button" class="speak-btn" onclick="speak(\''+t.en+'\',\'en-US\')">🔊</button><small>点喇叭可以再听一次</small></div>',
+        hintSteps:['仔细听单词的发音，想象对应的天气或自然景象。','选出正确图片后跟读两遍。'],
+        explanation:t.en+' 是“'+t.zh+'”。',
+        options:shuffle([{label:'', emoji:t.emoji, ok:true, name:t.en}, ...wrong.map(x => ({label:'', emoji:x.emoji, ok:false, name:x.en}))]),
+        showWordAfter:true, afterDetail:t.zh, optSpeech:x => x.name, optSpeechLang:'en-US'
+      };
+    }},
+    {id:'en-actions', stage:'words', name:'常见动作', icon:'🏃', sub:'一边听英语 · 一边做动作', gen(){
+      const theme = window.ENGLISH_COURSE.wordThemes.find(item => item.id === 'actions');
+      const t = theme.words[Math.floor(Math.random()*theme.words.length)];
+      const wrong = pick(theme.words, 2, [t]);
+      return {
+        prompt:'听一听，选出对应的动作', autoSpeech:t.en, autoSpeechLang:'en-US',
+        display:'<div class="english-listen-card"><button type="button" class="speak-btn" onclick="speak(\''+t.en+'\',\'en-US\')">🔊</button><small>点喇叭可以再听一次，也可以跟着做动作</small></div>',
+        hintSteps:['听听这是哪一个动作词。','选出对应图片后，边做动作边跟读一遍。'],
+        explanation:t.en+' 是“'+t.zh+'”。',
+        options:shuffle([{label:'', emoji:t.emoji, ok:true, name:t.en}, ...wrong.map(x => ({label:'', emoji:x.emoji, ok:false, name:x.en}))]),
+        showWordAfter:true, afterDetail:t.zh, optSpeech:x => x.name, optSpeechLang:'en-US'
+      };
+    }},
     {id:'en-picture-word', stage:'talk', name:'看图认词', icon:'🖼️', sub:'从听懂过渡到认读单词', gen(){
-      const pool = window.ENGLISH_COURSE.wordThemes.flatMap(theme => theme.words.slice(0, 4));
+      const pool = window.ENGLISH_COURSE.allWords;
       const t = pool[Math.floor(Math.random()*pool.length)];
       const wrong = pick(pool, 2, [t]);
       return {
@@ -3264,12 +4385,18 @@ const GAMES = {
     {id:'en-talk', stage:'talk', name:'生活短句', icon:'💬', sub:'问候 · 道谢 · 表达需要', gen(){
       const t = window.ENGLISH_COURSE.situations[Math.floor(Math.random()*window.ENGLISH_COURSE.situations.length)];
       const phrases = window.ENGLISH_COURSE.phrases;
+      const personalize = en => typeof personalizeEnglishPhrase === 'function'
+        ? personalizeEnglishPhrase(en, phrases[en] || '')
+        : {en, zh:phrases[en] || ''};
       return {
         prompt:t.zh, speech:t.zh, autoSpeech:t.audio, autoSpeechLang:'en-US',
         display:'<div class="english-situation"><span>'+t.emoji+'</span><button type="button" class="speak-btn" onclick="speak(\''+t.audio.replace(/'/g,"\\'")+'\',\'en-US\')">🔊</button><small>听一听，再选出合适的话</small></div>',
         hintSteps:['再听一遍英语，注意语气和关键词。','先选出你想表达的意思，答对后跟着读一遍。'],
         explanation:t.audio+'：'+t.zh,
-        options:shuffle(t.options.map(en => ({label:en+' · '+(phrases[en] || ''), name:en, ok:en === t.answer}))),
+        options:shuffle(t.options.map(en => {
+          const item = personalize(en);
+          return {label:item.en+' · '+item.zh, name:item.en, ok:en === t.answer};
+        })),
         optSpeech:x => x.name, optSpeechLang:'en-US'
       };
     }},
@@ -3279,7 +4406,7 @@ const GAMES = {
       const wrong = pick(pool, 2, [t]);
       return {
         prompt:'听一听，选出拼对的单词', autoSpeech:t.w, autoSpeechLang:'en-US',
-        display:'<div class="english-phonics-card"><span>'+t.e+'</span><b>'+t.w[0]+' _ _</b><small>'+t.zh+'</small><button type="button" class="speak-btn" onclick="speak(\''+t.w+'\',\'en-US\')">🔊</button></div>',
+        display:'<div class="english-phonics-card"><span>'+t.e+'</span><b>'+t.w[0]+' _ _</b><small>'+t.zh+(t.family ? ' · '+t.family+' 词族' : '')+'</small><button type="button" class="speak-btn" onclick="speak(\''+t.w+'\',\'en-US\')">🔊</button></div>',
         hintSteps:['先听完整单词，再听开头的声音。','把声音和字母对应起来，选出正确拼写。'],
         explanation:t.w+' 是“'+t.zh+'”。',
         options:shuffle([{label:t.w, ok:true}, ...wrong.map(x => ({label:x.w, ok:false}))]),
@@ -3294,7 +4421,7 @@ const GAMES = {
         hintSteps:['听清楚句子里的关键词。','选出和句子意思相符的画面，答对后会显示英文句子。'],
         explanation:t.s+'：'+t.zh,
         options:shuffle([{label:t.ok.zh, emoji:t.ok.e, ok:true, name:t.s}, ...t.wrong.map(x => ({label:x.zh, emoji:x.e, ok:false, name:t.s}))]),
-        showWordAfter:false, optSpeech:x => x.name, optSpeechLang:'en-US'
+        showWordAfter:true, afterDetail:t.zh, optSpeech:x => x.name, optSpeechLang:'en-US'
       };
     }}
   ],
@@ -3356,15 +4483,37 @@ const GAMES = {
       return { prompt:t.n+'住在哪里？', speech:t.n+'住在哪里？',
         display:'<div class="big-emoji">'+t.e+'</div>',
         options:shuffle([{label:t.h, ok:true, emoji:t.he}, ...wrong]), optSpeech:x=>x.label };
+    }},
+    {id:'body', name:'身体小秘密', icon:'🦷', sub:'护牙 · 护眼 · 健康习惯', gen(){
+      const t = BODY_BANK[Math.floor(Math.random()*BODY_BANK.length)];
+      return {
+        prompt:t.q, speech:t.q,
+        display:'<div class="big-emoji">'+t.e+'</div>',
+        hintSteps:['想想平时在家里和学校学过的健康好习惯。','排除不安全或不卫生的做法，选出最保护身体的一项。'],
+        explanation:t.q+' 正确答案是：'+t.a+'。',
+        options:shuffle([{label:t.a, ok:true}, ...t.wrong.map(w => ({label:w, ok:false}))]),
+        optSpeech:x => x.label
+      };
+    }},
+    {id:'nature', name:'自然奥秘', icon:'🌈', sub:'保护色 · 水的三态 · 磁铁', gen(){
+      const t = NATURE_BANK[Math.floor(Math.random()*NATURE_BANK.length)];
+      return {
+        prompt:t.q, speech:t.q,
+        display:'<div class="big-emoji">'+t.e+'</div>',
+        hintSteps:['回忆一下在自然观察或科学实验里看到的现象。','想一想哪一种解释最符合自然规律。'],
+        explanation:t.q+' 正确答案是：'+t.a+'。',
+        options:shuffle([{label:t.a, ok:true}, ...t.wrong.map(w => ({label:w, ok:false}))]),
+        optSpeech:x => x.label
+      };
     }}
   ]
 };
 
 const SUBJECT_META = [
   {id:'chinese', name:'语文', icon:'📖', cls:'c-chinese', desc:'拼音 · 识字 · 句子'},
-  {id:'math', name:'数学', icon:'🔢', cls:'c-math', desc:'20以内 · 规律 · 钟表'},
+  {id:'math', name:'数学', icon:'🔢', cls:'c-math', desc:'加减 · 方位 · 钱币 · 钟表'},
   {id:'english', name:'英语', icon:'🔤', cls:'c-english', desc:'字母 · 主题词 · 短句 · 拼读'},
-  {id:'science', name:'科学', icon:'🔬', cls:'c-science', desc:'五感 · 生物 · 天气'}
+  {id:'science', name:'科学', icon:'🔬', cls:'c-science', desc:'五感 · 生物 · 身体 · 自然'}
 ];
 
 /* ================= 知识点掌握度 ================= */
@@ -3374,6 +4523,9 @@ const MASTERY_SKILLS = {
   ch_sentence:{subject:'chinese', label:'句子语境', gameId:'sent'},
   ch_antonym:{subject:'chinese', label:'反义词', gameId:'antonym'},
   ch_whole:{subject:'chinese', label:'整体认读', gameId:'zhengti'},
+  ch_measure:{subject:'chinese', label:'量词搭配', gameId:'measure'},
+  ch_tone:{subject:'chinese', label:'拼音四声调', gameId:'tone'},
+  math_within10:{subject:'math', label:'10以内加减与分合', gameId:'make10'},
   math_carry_add:{subject:'math', label:'一位数进位加法', gameId:'add10'},
   math_make_ten:{subject:'math', label:'凑十进位加法', gameId:'add20'},
   math_add_plain:{subject:'math', label:'20以内不进位加法', gameId:'add20'},
@@ -3384,6 +4536,8 @@ const MASTERY_SKILLS = {
   math_word_two_step:{subject:'math', label:'两步应用题', gameId:'word'},
   math_compare:{subject:'math', label:'比大小', gameId:'compare'},
   math_pattern:{subject:'math', label:'找规律', gameId:'pattern'},
+  math_space:{subject:'math', label:'方位与排队', gameId:'space'},
+  math_money:{subject:'math', label:'认识人民币', gameId:'money'},
   math_clock_whole:{subject:'math', label:'整点拨钟', gameId:'clock'},
   math_clock_half:{subject:'math', label:'半点认读与拨钟', gameId:'clock'},
   math_sharing:{subject:'math', label:'平均分', gameId:'life-tools'},
@@ -3400,7 +4554,9 @@ const MASTERY_SKILLS = {
   sci_odd:{subject:'science', label:'找不同类', gameId:'sort'},
   sci_weather:{subject:'science', label:'天气与生活', gameId:'weather'},
   sci_senses:{subject:'science', label:'五感观察', gameId:'senses'},
-  sci_homes:{subject:'science', label:'动物的家', gameId:'home'}
+  sci_homes:{subject:'science', label:'动物的家', gameId:'home'},
+  sci_body:{subject:'science', label:'身体小秘密', gameId:'body'},
+  sci_nature:{subject:'science', label:'自然奥秘', gameId:'nature'}
 };
 function masterySkillFor(subject, gameId, question){
   const prompt = String(question && question.prompt || '');
@@ -3410,8 +4566,11 @@ function masterySkillFor(subject, gameId, question){
     if (gameId === 'sent') return 'ch_sentence';
     if (gameId === 'antonym') return 'ch_antonym';
     if (gameId === 'zhengti') return 'ch_whole';
+    if (gameId === 'measure') return 'ch_measure';
+    if (gameId === 'tone') return 'ch_tone';
   }
   if (subject === 'math'){
+    if (gameId === 'make10') return 'math_within10';
     if (gameId === 'add10') return 'math_carry_add';
     if (gameId === 'add20'){
       const m = prompt.match(/(\d+)\s*\+\s*(\d+)/);
@@ -3429,6 +4588,8 @@ function masterySkillFor(subject, gameId, question){
     }
     if (gameId === 'compare') return 'math_compare';
     if (gameId === 'pattern') return 'math_pattern';
+    if (gameId === 'space') return 'math_space';
+    if (gameId === 'money') return 'math_money';
     if (gameId === 'clock'){
       return question && question.clockTask && question.clockTask.targetMinutes % 60 === 30
         ? 'math_clock_half' : 'math_clock_whole';
@@ -3442,7 +4603,7 @@ function masterySkillFor(subject, gameId, question){
   }
   if (subject === 'english'){
     if (gameId === 'en-letters-am' || gameId === 'en-letters-nz') return 'en_letters';
-    if (['en-colors','en-animals','en-daily'].includes(gameId)) return 'en_listen';
+    if (['en-colors','en-animals','en-daily','en-family','en-nature','en-actions'].includes(gameId)) return 'en_listen';
     if (gameId === 'en-picture-word') return 'en_picture_word';
     if (gameId === 'en-talk') return 'en_talk';
     if (gameId === 'en-phonics') return 'en_phonics';
@@ -3453,6 +4614,8 @@ function masterySkillFor(subject, gameId, question){
     if (gameId === 'weather') return 'sci_weather';
     if (gameId === 'senses') return 'sci_senses';
     if (gameId === 'home') return 'sci_homes';
+    if (gameId === 'body') return 'sci_body';
+    if (gameId === 'nature') return 'sci_nature';
   }
   return '';
 }
@@ -3629,6 +4792,12 @@ function setStudyPlanPreference(key, value){
   if (!allowed || !allowed.includes(selected)) throw new Error('Unsupported study plan preference: ' + key);
   EXTRA.studyPlan = {...getStudyPlanSettings(), [key]:selected};
   saveExtra();
+  if (key === 'minutesPerDay' && studyClockState){
+    if (typeof hideDailyLimitOverlay === 'function' && studyClockState.dailyActiveMs < dailyLimitMs()){
+      hideDailyLimitOverlay();
+    }
+    if (typeof renderStudyClock === 'function') renderStudyClock();
+  }
   renderPlan();
 }
 function studyDaysThisWeek(){
@@ -3720,7 +4889,7 @@ function snapshotQuestion(q){
     autoSpeech:q.autoSpeech || '', autoSpeechLang:q.autoSpeechLang || '',
     optSpeechLang:q.optSpeechLang || '', keypad:!!q.keypad, parentJudgment:!!q.parentJudgment,
     knownChar:q.knownChar || '', showWordAfter:!!q.showWordAfter,
-    storyType:q.storyType || '',
+    afterDetail:q.afterDetail || '', storyType:q.storyType || '',
     clockTask:q.clockTask ? {
       targetMinutes:q.clockTask.targetMinutes,
       targetLabel:q.clockTask.targetLabel,
@@ -3735,7 +4904,7 @@ function snapshotQuestion(q){
   };
 }
 function questionKey(sid, gid, q){
-  const display = ['add10','add20','sub20'].includes(gid) ? '' : q.display;
+  const display = ['make10','add10','add20','sub20'].includes(gid) ? '' : q.display;
   return JSON.stringify([sid, gid, q.prompt, q.speech || '', q.autoSpeech || '', display]);
 }
 function recordWrong(sid, gid, question, answer){
@@ -3783,7 +4952,14 @@ function reviewGame(sid, gid){
   }
   return Array.isArray(GAMES[sid]) && GAMES[sid].find(g => g.id === gid && g.gen);
 }
-function reviewSkillKey(gameId, question){
+function subjectForGameId(gameId){
+  if (typeof GAMES !== 'object' || !GAMES) return '';
+  for (const [sid, list] of Object.entries(GAMES)){
+    if (Array.isArray(list) && list.some(item => item.id === gameId)) return sid;
+  }
+  return '';
+}
+function reviewSkillKey(gameId, question, subject){
   if (gameId === 'word'){
     if (question.storyType === 'two-step') return 'two-step';
     if (/story-scene addition/.test(question.display)) return 'addition';
@@ -3799,21 +4975,52 @@ function reviewSkillKey(gameId, question){
     return null;
   }
   if (gameId === 'hanzi-shapes'){
-    return question.prompt;
+    const p = String(question && question.prompt || '');
+    const radicals = ['三点水','草字头','木字旁','单人旁','言字旁','提手旁','口字旁','女字旁','宝盖头','禾','足字旁','走之底','竹字头','心字底','王字旁','门'];
+    const matched = radicals.find(r => p.includes(r));
+    if (matched) return 'radical:' + matched;
+    if (/合起来|组合|组成哪个字|放在一起|聚在一起|排在一起/.test(p)) return 'combine';
+    return 'compare';
+  }
+  if (typeof masterySkillFor === 'function'){
+    const sid = subject || subjectForGameId(gameId);
+    const masteryKey = sid ? masterySkillFor(sid, gameId, question) : '';
+    if (masteryKey) return masteryKey;
   }
   return gameId;
 }
 function escapeText(value){
   return String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 }
-function safeQuestionDisplay(html){
+function safeQuestionDisplay(html, options = {}){
   const source = document.createElement('template');
   source.innerHTML = html;
   const result = document.createElement('div');
+  const allowedTags = ['DIV','SPAN','B','SMALL','BR','BUTTON'];
   const allowedStyles = ['font-size','font-weight','line-height','color','border-bottom','padding','margin','display','justify-content','gap','letter-spacing','--item-index'];
   function copy(node, parent){
     if (node.nodeType === Node.TEXT_NODE){ parent.appendChild(document.createTextNode(node.textContent)); return; }
-    if (node.nodeType !== Node.ELEMENT_NODE || !['DIV','SPAN'].includes(node.tagName)) return;
+    if (node.nodeType !== Node.ELEMENT_NODE || !allowedTags.includes(node.tagName)) return;
+    if (node.tagName === 'DIV' && node.hasAttribute('data-clock-practice')){
+      if (!options.allowClock || typeof window === 'undefined' || !window.ClockPractice) return;
+      const mins = Number(node.getAttribute('data-minutes'));
+      if (!Number.isFinite(mins)) return;
+      const holder = document.createElement('div');
+      holder.innerHTML = window.ClockPractice.markup(mins, {controls:false, readout:false});
+      while (holder.firstChild) parent.appendChild(holder.firstChild);
+      return;
+    }
+    if (node.tagName === 'BUTTON'){
+      const cls = node.getAttribute('class') || '';
+      if (!cls.split(/\s+/).includes('speak-btn')) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'speak-btn';
+      btn.setAttribute('aria-label', '再听一遍');
+      btn.textContent = (node.textContent || '🔊').trim() || '🔊';
+      parent.appendChild(btn);
+      return;
+    }
     const el = document.createElement(node.tagName.toLowerCase());
     const cls = node.getAttribute('class') || '';
     if (/^[\w\s-]*$/.test(cls)) el.className = cls;
@@ -3829,7 +5036,10 @@ function safeQuestionDisplay(html){
 }
 function questionPreview(q){
   const container = document.createElement('div');
-  container.innerHTML = safeQuestionDisplay(q.display);
+  container.innerHTML = safeQuestionDisplay(q.display, {allowClock:false});
+  if (typeof container.querySelectorAll === 'function'){
+    container.querySelectorAll('.speak-btn').forEach(btn => btn.remove());
+  }
   const detail = (container.textContent || '').replace(/\s+/g, ' ').trim();
   return q.knownChar ? '汉字：' + q.knownChar : q.prompt + (detail ? ' · ' + detail : (q.autoSpeech ? ' · ' + q.autoSpeech : ''));
 }
@@ -3923,10 +5133,10 @@ function reviewAction(id, action, batch){
   if (!game){ toast('原关卡不可用，暂时无法复习'); return; }
   let question = entry.question;
   if (action === 'similar'){
-    const skill = reviewSkillKey(entry.game, entry.question);
+    const skill = reviewSkillKey(entry.game, entry.question, entry.subject);
     for (let i=0; i<20; i++){
       const candidate = game.gen();
-      if (skill && reviewSkillKey(entry.game, candidate) === skill
+      if (skill && reviewSkillKey(entry.game, candidate, entry.subject) === skill
         && questionKey(entry.subject, entry.game, candidate) !== entry.key){ question = candidate; break; }
     }
     if (question === entry.question){
@@ -4060,11 +5270,25 @@ function renderLearnHome(){
   renderSubjectGrid('#learnSubjectGrid','learn');
 }
 function renderMyHome(){
+  if (typeof syncMilestoneDressupGifts === 'function') syncMilestoneDressupGifts(false);
+  const outfit = typeof getDressupState === 'function' ? getDressupState() : {owned:[], equipped:{}};
+  const equippedCount = typeof DRESSUP_ITEMS !== 'undefined'
+    ? DRESSUP_ITEMS.filter(item => outfit.equipped && outfit.equipped[item.slot] === item.id).length
+    : 0;
+  const charPreview = typeof renderVirtualCharacter === 'function'
+    ? '<button type="button" class="my-character-preview" onclick="renderShop();showScreen(\'shop\')" aria-label="去装扮橱窗换装">'
+      + renderVirtualCharacter(outfit, {mini:true}) + '</button>'
+    : '<img src="'+escapeText(P.img)+'" alt="">';
   $('#myProfileCard').innerHTML = '<div class="my-profile-card">'
-    + '<img src="'+escapeText(P.img)+'" alt="">'
-    + '<div class="my-profile-info"><b>'+escapeText(P.name)+'</b><span>累计获得 '+totalStars()+' 颗星 · 可用 '+availableStars()+' 颗</span></div>'
+    + charPreview
+    + '<div class="my-profile-info"><b>'+escapeText(P.name)+'</b>'
+    + '<span>累计获得 '+totalStars()+' 颗星 · 可用 '+availableStars()+' 颗</span>'
+    + '<small class="my-outfit-status">'+(equippedCount ? '已穿戴 '+equippedCount+' 件装扮' : '基础造型 · 点角色可免费换底色和试穿')+'</small>'
+    + '</div>'
+    + '<button type="button" class="my-dressup-btn" onclick="renderShop();showScreen(\'shop\')">换装 ›</button>'
     + '</div>';
   renderLevelCard();
+  if (typeof renderFamilyCoopCard === 'function') renderFamilyCoopCard();
   renderBoard();
   const tools = [
     {icon:'parent', title:'家长中心', description:'学习计划与数据报告', action:"openParentCenter()"},
@@ -4082,9 +5306,14 @@ function renderMyHome(){
 }
 function renderParentCenter(){
   const minutes = studyClockState ? Math.floor(studyClockState.dailyActiveMs / 60000) : 0;
+  const limitMinutes = typeof dailyLimitMs === 'function' ? Math.floor(dailyLimitMs() / 60000) : 10;
   const unlocked = studyClockState && studyClockState.dailyLimitUnlocked;
-  $('#parentDailyUsage').textContent = '今日已使用 '+minutes+(unlocked ? ' 分钟 · 家长已解锁' : '/10 分钟');
+  $('#parentDailyUsage').textContent = '今日已使用 '+minutes+(unlocked ? ' 分钟 · 家长已解锁' : '/'+limitMinutes+' 分钟');
   $('#parentTimeIcon').innerHTML = appIconSvg('clock');
+  const penaltySelect = $('#parentPenaltyMode');
+  if (penaltySelect && typeof getStarPenaltyMode === 'function'){
+    penaltySelect.value = getStarPenaltyMode();
+  }
   const tools = [
     {icon:'plan', title:'学习计划', description:'每周目标与建议节奏', action:"renderPlan();showScreen('plan')"},
     {icon:'report', title:'学习报告', description:'答题总数、正确率与薄弱关卡', action:"renderReport();showScreen('report')"},
@@ -4096,6 +5325,99 @@ function renderParentCenter(){
       + '<span><b>'+escapeText(tool.title)+'</b><small>'+escapeText(tool.description)+'</small></span>'
       + '<span class="my-tool-arrow" aria-hidden="true">›</span></button>'
   ).join('');
+  renderParentCustomPanels();
+}
+function renderParentCustomPanels(){
+  const hanziCard = $('#parentCustomHanziCard');
+  if (hanziCard && typeof getCustomHanziPack === 'function'){
+    const pack = getCustomHanziPack();
+    hanziCard.innerHTML = '<h3>📝 本周生字包（'+escapeText(P ? P.name : '')+'）</h3>'
+      + '<p class="parent-panel-desc">输入学校本周教的生字，自动匹配拼音和组词生成认读练习；不认识的字自动加入复习本。</p>'
+      + '<div class="parent-inline-form">'
+      + '<input id="customHanziInput" type="text" value="'+escapeText(pack.join(''))+'" placeholder="例如：春夏秋冬花草木" maxlength="60">'
+      + '<button type="button" class="les-btn primary" onclick="saveCustomHanziPack($(\'#customHanziInput\').value)">保存字包</button>'
+      + '</div>'
+      + (pack.length
+        ? '<div class="custom-hanzi-tags">'+pack.map(ch => '<span>'+escapeText(ch)+'</span>').join('')+'</div>'
+          + '<div class="parent-panel-actions">'
+          + '<button type="button" class="les-btn primary" onclick="startCustomHanziPractice()">▶ 开始认读这 '+pack.length+' 个字</button>'
+          + '<button type="button" class="les-btn" onclick="clearCustomHanziPack()">清空字包</button>'
+          + '</div>'
+        : '');
+  }
+  const coopCard = $('#parentFamilyCoopCard');
+  if (coopCard && typeof getFamilyConfig === 'function'){
+    const cfg = getFamilyConfig();
+    const myEnName = getProfileEnglishName();
+    coopCard.innerHTML = '<h3>🤝 姐妹合作目标与英文昵称</h3>'
+      + '<div class="parent-coop-grid">'
+      + '<label>本周合力目标（颗星）<input id="coopTargetInput" type="number" min="5" max="500" value="'+cfg.coTarget+'"></label>'
+      + '<label>达成奖励名称<input id="coopRewardInput" type="text" maxlength="40" value="'+escapeText(cfg.coReward)+'"></label>'
+      + '<label>'+escapeText(P ? P.name : '孩子')+'的英文昵称（英语对话用）<input id="profileEnNameInput" type="text" maxlength="18" value="'+escapeText(myEnName)+'" placeholder="如 Yao / Yi"></label>'
+      + '</div>'
+      + '<div class="parent-panel-actions"><button type="button" class="les-btn primary" onclick="saveParentCoopForm()">保存设置</button></div>';
+  }
+  const shopCard = $('#parentShopManagerCard');
+  if (shopCard && typeof getShopItems === 'function'){
+    const items = getShopItems();
+    shopCard.innerHTML = '<h3>🎟️ 家庭奖励券管理</h3>'
+      + '<p class="parent-panel-desc">自定义装扮橱窗下方的家庭奖励券名称和所需星星数。</p>'
+      + '<div class="parent-shop-list">'
+      + items.map(it => '<div class="parent-shop-row">'
+        + '<span><b>'+escapeText(it.name)+'</b><small>'+it.cost+'⭐ · '+escapeText(it.desc)+'</small></span>'
+        + '<button type="button" class="les-btn" onclick="removeCustomShopItem(\''+escapeText(it.id)+'\')">删除</button>'
+        + '</div>').join('')
+      + '</div>'
+      + '<div class="parent-shop-add">'
+      + '<input id="newRewardName" type="text" maxlength="24" placeholder="新奖励名称（如 一起烤饼干）">'
+      + '<input id="newRewardCost" type="number" min="5" max="500" placeholder="星星数" value="30">'
+      + '<input id="newRewardDesc" type="text" maxlength="60" placeholder="简短说明（选填）">'
+      + '<button type="button" class="les-btn primary" onclick="addCustomShopItem()">➕ 添加奖励券</button>'
+      + '</div>'
+      + '<div class="parent-panel-actions"><button type="button" class="les-btn" onclick="resetShopItems()">恢复默认 5 张奖励券</button></div>';
+  }
+}
+function saveParentCoopForm(){
+  const target = Math.max(5, Math.min(500, Math.round(Number($('#coopTargetInput').value) || 30)));
+  const reward = ($('#coopRewardInput').value || '').trim() || '周末家庭电影夜 / 公园野餐';
+  const enRaw = ($('#profileEnNameInput').value || '').replace(/[^A-Za-z -]/g, '').trim().slice(0, 18);
+  const cfg = getFamilyConfig();
+  const enNames = {...cfg.enNames};
+  if (P && enRaw) enNames[P.id] = enRaw;
+  saveFamilyConfig({coTarget:target, coReward:reward, enNames});
+  toast('✅ 已保存合作目标与英文昵称');
+  renderParentCustomPanels();
+}
+function addCustomShopItem(){
+  const name = ($('#newRewardName').value || '').trim();
+  const cost = Math.round(Number($('#newRewardCost').value) || 0);
+  const desc = ($('#newRewardDesc').value || '').trim() || '家庭小奖励，兑换前需要家长确认。';
+  if (!name || cost < 1){
+    toast('请填写奖励名称和有效的星星数');
+    return false;
+  }
+  const list = getShopItems().slice();
+  list.push({id:'custom-' + Date.now().toString(36), name:name.slice(0,24), desc:desc.slice(0,60), cost:Math.min(999, cost)});
+  saveFamilyConfig({customShop:list});
+  toast('✅ 已添加家庭奖励券：'+name);
+  renderParentCustomPanels();
+  return true;
+}
+function removeCustomShopItem(id){
+  const list = getShopItems().filter(item => item.id !== id);
+  if (!list.length){
+    toast('至少保留 1 张家庭奖励券哦');
+    return false;
+  }
+  saveFamilyConfig({customShop:list});
+  toast('已删除该奖励券');
+  renderParentCustomPanels();
+  return true;
+}
+function resetShopItems(){
+  saveFamilyConfig({customShop:null});
+  toast('已恢复默认家庭奖励券');
+  renderParentCustomPanels();
 }
 function openParentCenter(){
   renderParentCenter();
@@ -4230,6 +5552,12 @@ function leaveSubject(){
 }
 function renderHome(){
   $('#helloName').textContent = P.name;
+  const homeChar = $('#homeCharacterBtn');
+  if (homeChar && typeof renderVirtualCharacter === 'function' && typeof getDressupState === 'function'){
+    if (typeof syncMilestoneDressupGifts === 'function') syncMilestoneDressupGifts(false);
+    homeChar.innerHTML = renderVirtualCharacter(getDressupState(), {mini:true});
+    homeChar.hidden = false;
+  }
   $('#homeChips').innerHTML = '<span class="mini-chip">'+appIconSvg('clock')
     +'本次 <b id="studySessionMinutes">0</b> 分钟 · 今日 <b id="studyTodayMinutes">0</b><span id="studyTodayLimitSuffix">/10 分钟</span></span>';
   renderContinueLearningCard();
@@ -4246,13 +5574,13 @@ function englishLessonCards(gameId){
   if (gameId === 'en-letters-am' || gameId === 'en-letters-nz'){
     const pool = gameId === 'en-letters-am' ? course.alphabet.slice(0, 13) : course.alphabet.slice(13);
     return pool.map(item => ({
-      emoji:item.emoji, main:item.L, title:item.L+' '+item.l,
+      emoji:item.emoji, main:item.L, title:item.L+' '+item.l+(item.sound ? ' · '+item.sound : ''),
       detail:item.word+' · '+item.zh, speak:item.L+'. '+item.word,
-      tip:'先听字母名，再跟读后面的例词。'
+      tip:item.soundTip || '先听字母名，再跟读后面的例词。'
     }));
   }
-  if (gameId === 'en-colors' || gameId === 'en-animals' || gameId === 'en-daily'){
-    const themeId = {'en-colors':'basics','en-animals':'animals','en-daily':'daily'}[gameId];
+  if (['en-colors','en-animals','en-daily','en-family','en-nature','en-actions'].includes(gameId)){
+    const themeId = {'en-colors':'basics','en-animals':'animals','en-daily':'daily','en-family':'family','en-nature':'nature','en-actions':'actions'}[gameId];
     const theme = course.wordThemes.find(item => item.id === themeId);
     return theme.words.map(item => ({
       emoji:item.emoji, main:'', title:item.en, detail:item.zh,
@@ -4260,7 +5588,7 @@ function englishLessonCards(gameId){
     }));
   }
   if (gameId === 'en-picture-word'){
-    return course.wordThemes.flatMap(theme => theme.words.slice(0, 4)).map(item => ({
+    return shuffle(course.allWords).slice(0, 12).map(item => ({
       emoji:item.emoji, main:'', title:item.en, detail:item.zh,
       speak:item.en, tip:'先看图片想英语，再点卡片核对发音。'
     }));
@@ -4316,6 +5644,9 @@ function playEnglishLessonCard(index){
 }
 function beginEnglishGuided(){
   if (EL.played.length < Math.min(3, EL.cards.length)) return;
+  const playedCards = EL.played.map(index => EL.cards[index]).filter(Boolean);
+  const pool = playedCards.length >= 2 ? playedCards : EL.cards;
+  EL.guided = shuffle(pool).slice(0, Math.min(2, pool.length));
   EL.phase = 'guided';
   EL.index = 0;
   EL.feedback = '';
@@ -4442,7 +5773,7 @@ function renderSubject(sid){
             + '<span class="g-icon">'+game.icon+'</span><span class="g-name">'+game.name+'</span>'
             + '<span class="g-sub">先学后练 · '+game.sub+'</span>'+levelDots(game.id)
             + '<span class="g-stars">'+appIconSvg('star')+' '+gameStars(game.id)+' · 第'+levelOf(game.id)+'关</span></button>'
-          ).join('')+'</div></section>';
+          ).join('')+(stage.id === 'phonics' && course.miniBooks && course.miniBooks.length ? '<button class="game-card english-game-card" onclick="openBooks(\'en\')"><span class="g-icon">📘</span><span class="g-name">英文分级小绘本</span><span class="g-sub">'+course.miniBooks.length+' 本 5 页故事 · 点词听发音</span><span class="g-stars">进入跟读 →</span></button>' : '')+'</div></section>';
       }).join('')+'</div>';
     updateHUD();
     return;
@@ -4495,9 +5826,11 @@ function nextFreshQuestion(game, subject, gameId){
   return oldestCandidate;
 }
 function showCharacterWordExamples(character, onContinue){
-  const isCurrentCharacter = CHAR_BANK.some(entry => entry.c === character);
+  const isCurrentCharacter = Array.isArray(CHAR_BANK) && CHAR_BANK.some(entry => entry.c === character);
+  const extraInfo = typeof lookupHanziInfo === 'function' ? lookupHanziInfo(character) : null;
   const examples = isCurrentCharacter && window.HANZI_WORDS && Array.isArray(window.HANZI_WORDS[character])
-    ? window.HANZI_WORDS[character] : [];
+    ? window.HANZI_WORDS[character]
+    : (extraInfo && Array.isArray(extraInfo.words) ? extraInfo.words : []);
   const panel = document.createElement('section');
   panel.className = 'character-word-examples';
   panel.setAttribute('aria-live', 'polite');
@@ -4543,7 +5876,7 @@ function showCharacterWordExamples(character, onContinue){
 
   const next = document.createElement('button');
   next.className = 'les-btn primary character-word-continue';
-  next.textContent = reviewSession ? '返回复习本' : '继续认下一个字 ➜';
+  next.textContent = reviewSession ? '返回复习本' : ((typeof customHanziQueue !== 'undefined' && customHanziQueue && customHanziQueue.index + 1 >= customHanziQueue.chars.length) ? '完成本周生字包 🎉' : '继续认下一个字 ➜');
   next.onclick = () => {
     next.disabled = true;
     onContinue();
@@ -4652,7 +5985,7 @@ function renderQuestion(savedQuestion){
     const labels = ['','基础','进阶','挑战'];
     html += '<div class="difficulty-tier">当前难度：<b>'+labels[q.difficultyLevel]+'</b></div>';
   }
-  if (q.parentJudgment && !reviewSession && CHAR_BANK_BY_LEVEL[2].length){
+  if (q.parentJudgment && !reviewSession && !(typeof customHanziQueue !== 'undefined' && customHanziQueue) && CHAR_BANK_BY_LEVEL[2].length){
     const foundationCount = CHAR_BANK_BY_LEVEL[1].length;
     const extensionCount = CHAR_BANK_BY_LEVEL[2].length;
     html += '<div class="hanzi-levels" role="group" aria-label="选择识字难度">'
@@ -4666,7 +5999,7 @@ function renderQuestion(savedQuestion){
   if (q.clockTask && window.ClockPractice){
     html += '<div class="display clock-task-display">'+window.ClockPractice.markup(q.clockTask.initialMinutes)+'</div>';
   } else if (questionDisplay){
-    html += '<div class="display">'+(reviewSession ? safeQuestionDisplay(questionDisplay) : questionDisplay)+'</div>';
+    html += '<div class="display">'+(reviewSession ? safeQuestionDisplay(questionDisplay, {allowClock:true}) : questionDisplay)+'</div>';
   }
   if (q.keypad){
     html += '<div class="keypad'+(q.options.length > 15 ? ' wide' : '')+'">'
@@ -4729,8 +6062,20 @@ function renderQuestion(savedQuestion){
         }
         if (!reviewSession) gameRoundAnswered = (gameRoundAnswered + 1) % GAME_ROUND_QUESTION_COUNT;
         showCharacterWordExamples(q.knownChar, () => {
-          if (reviewSession) finishReview(recognized);
-          else renderQuestion();
+          if (reviewSession){
+            finishReview(recognized);
+          } else if (typeof customHanziQueue !== 'undefined' && customHanziQueue){
+            customHanziQueue.index++;
+            if (customHanziQueue.index >= customHanziQueue.chars.length){
+              customHanziQueue = null;
+              toast('🎉 本周生字包全部认完啦！不认识的字已收入复习本');
+              openParentCenter();
+            } else {
+              renderQuestion(makeHanziReviewQuestion(customHanziQueue.chars[customHanziQueue.index]));
+            }
+          } else {
+            renderQuestion();
+          }
         });
       };
     });
@@ -4799,6 +6144,12 @@ function renderQuestion(savedQuestion){
           d.style.cssText = 'font-size:26px;font-weight:800;color:#2ea44f;margin-top:12px;';
           d.textContent = o.name || '';
           box.appendChild(d);
+          if (q.afterDetail){
+            const sub = document.createElement('div');
+            sub.style.cssText = 'font-size:16px;font-weight:700;color:#6f665e;margin-top:4px;';
+            sub.textContent = q.afterDetail;
+            box.appendChild(sub);
+          }
         }
         const advanceAfterSpeech = () => {
           if (renderId !== questionRenderId || currentQ !== q) return;

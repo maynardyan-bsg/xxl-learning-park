@@ -2,54 +2,54 @@
 window.ENGLISH_COURSE = (() => {
   const stages = [
     {
-      id:'letters', title:'第一阶段 · 字母启蒙', weeks:'第 1–2 周', icon:'🔤',
-      goal:'听字母名、认大小写，不要求默写',
-      detail:'每天认识 4–6 个字母：先听字母名，再跟读例词，最后玩大小写配对。'
+      id:'letters', title:'第一阶段 · 字母与发音', weeks:'第 1–2 周', icon:'🔤',
+      goal:'听字母名和自然发音、认大小写，不要求默写',
+      detail:'每天认识 4–6 个字母：先听字母名与自然发音提示，再跟读例词，最后玩大小写配对。'
     },
     {
       id:'words', title:'第二阶段 · 看图听词', weeks:'第 3–5 周', icon:'🖼️',
-      goal:'听懂 40 多个生活高频词，看图能选出来',
-      detail:'先听英语指图片，再跟着读。不解释语法，不要求抄写单词。'
+      goal:'听懂近 100 个生活高频词，看图能选出来',
+      detail:'按颜色数字、动物、食物、家庭身体、天气自然和常见动作 6 大主题听词选图，不解释语法。'
     },
     {
       id:'talk', title:'第三阶段 · 认词与短句', weeks:'第 6–8 周', icon:'💬',
       goal:'看图认单词，在生活情境里听懂并回应短句',
-      detail:'每次只学一个功能句，如问候、道谢、介绍名字和表达喜好。'
+      detail:'每次只学一个功能句，如问候、道谢、介绍自己和表达喜好。'
     },
     {
-      id:'phonics', title:'第四阶段 · 拼读与阅读', weeks:'第 9–12 周', icon:'📚',
-      goal:'听音拼读简单 CVC 单词，听懂短句并选图',
-      detail:'先练短元音 a/e/i/o/u，再把单词放进极短句，建立“听懂—认词—朗读”的连接。'
+      id:'phonics', title:'第四阶段 · 拼读与迷你绘本', weeks:'第 9–12 周', icon:'📚',
+      goal:'听音拼读简单 CVC 词族，听懂短句并读完英文小绘本',
+      detail:'先练短元音 a/e/i/o/u 词族，再把单词放进极短句和 5 页英文小绘本，建立阅读信心。'
     }
   ];
 
   const alphabet = [
-    {L:'A', l:'a', word:'apple', zh:'苹果', emoji:'🍎'},
-    {L:'B', l:'b', word:'book', zh:'书', emoji:'📖'},
-    {L:'C', l:'c', word:'cat', zh:'猫', emoji:'🐱'},
-    {L:'D', l:'d', word:'dog', zh:'狗', emoji:'🐶'},
-    {L:'E', l:'e', word:'egg', zh:'鸡蛋', emoji:'🥚'},
-    {L:'F', l:'f', word:'fish', zh:'鱼', emoji:'🐟'},
-    {L:'G', l:'g', word:'grapes', zh:'葡萄', emoji:'🍇'},
-    {L:'H', l:'h', word:'hat', zh:'帽子', emoji:'🎩'},
-    {L:'I', l:'i', word:'ice cream', zh:'冰淇淋', emoji:'🍦'},
-    {L:'J', l:'j', word:'juice', zh:'果汁', emoji:'🧃'},
-    {L:'K', l:'k', word:'kite', zh:'风筝', emoji:'🪁'},
-    {L:'L', l:'l', word:'lion', zh:'狮子', emoji:'🦁'},
-    {L:'M', l:'m', word:'milk', zh:'牛奶', emoji:'🥛'},
-    {L:'N', l:'n', word:'nose', zh:'鼻子', emoji:'👃'},
-    {L:'O', l:'o', word:'orange', zh:'橙子', emoji:'🍊'},
-    {L:'P', l:'p', word:'panda', zh:'熊猫', emoji:'🐼'},
-    {L:'Q', l:'q', word:'queen', zh:'王后', emoji:'👑'},
-    {L:'R', l:'r', word:'rabbit', zh:'兔子', emoji:'🐰'},
-    {L:'S', l:'s', word:'sun', zh:'太阳', emoji:'☀️'},
-    {L:'T', l:'t', word:'tree', zh:'树', emoji:'🌳'},
-    {L:'U', l:'u', word:'umbrella', zh:'雨伞', emoji:'☂️'},
-    {L:'V', l:'v', word:'violin', zh:'小提琴', emoji:'🎻'},
-    {L:'W', l:'w', word:'water', zh:'水', emoji:'💧'},
-    {L:'X', l:'x', word:'fox', zh:'狐狸', emoji:'🦊'},
-    {L:'Y', l:'y', word:'yellow', zh:'黄色', emoji:'🟡'},
-    {L:'Z', l:'z', word:'zebra', zh:'斑马', emoji:'🦓'}
+    {L:'A', l:'a', word:'apple', zh:'苹果', emoji:'🍎', sound:'/æ/', soundTip:'短音 /æ/，嘴巴张大，像 apple 的开头音'},
+    {L:'B', l:'b', word:'book', zh:'书', emoji:'📖', sound:'/b/', soundTip:'双唇轻闭弹开 /b/，像 book 的开头音'},
+    {L:'C', l:'c', word:'cat', zh:'猫', emoji:'🐱', sound:'/k/', soundTip:'清辅音 /k/，轻短送气，像 cat 的开头音'},
+    {L:'D', l:'d', word:'dog', zh:'狗', emoji:'🐶', sound:'/d/', soundTip:'舌尖轻弹 /d/，像 dog 的开头音'},
+    {L:'E', l:'e', word:'egg', zh:'鸡蛋', emoji:'🥚', sound:'/e/', soundTip:'短音 /e/，嘴角微展，像 egg 的开头音'},
+    {L:'F', l:'f', word:'fish', zh:'鱼', emoji:'🐟', sound:'/f/', soundTip:'上齿轻碰下唇吹气 /f/，像 fish 的开头音'},
+    {L:'G', l:'g', word:'grapes', zh:'葡萄', emoji:'🍇', sound:'/g/', soundTip:'舌根轻弹 /g/，像 grapes 的开头音'},
+    {L:'H', l:'h', word:'hat', zh:'帽子', emoji:'🎩', sound:'/h/', soundTip:'轻轻哈一口气 /h/，像 hat 的开头音'},
+    {L:'I', l:'i', word:'ice cream', zh:'冰淇淋', emoji:'🍦', sound:'/ɪ/', soundTip:'拼读中常发短音 /ɪ/（如 pig），字母名像 ice 的开头音'},
+    {L:'J', l:'j', word:'juice', zh:'果汁', emoji:'🧃', sound:'/dʒ/', soundTip:'舌尖轻翘发 /dʒ/，像 juice 的开头音'},
+    {L:'K', l:'k', word:'kite', zh:'风筝', emoji:'🪁', sound:'/k/', soundTip:'清脆送气 /k/，像 kite 的开头音'},
+    {L:'L', l:'l', word:'lion', zh:'狮子', emoji:'🦁', sound:'/l/', soundTip:'舌尖顶上齿龈 /l/，像 lion 的开头音'},
+    {L:'M', l:'m', word:'milk', zh:'牛奶', emoji:'🥛', sound:'/m/', soundTip:'双唇闭合鼻音 /m/，像 milk 的开头音'},
+    {L:'N', l:'n', word:'nose', zh:'鼻子', emoji:'👃', sound:'/n/', soundTip:'舌尖抵上齿龈鼻音 /n/，像 nose 的开头音'},
+    {L:'O', l:'o', word:'orange', zh:'橙子', emoji:'🍊', sound:'/ɒ/', soundTip:'嘴巴拢圆短音 /ɒ/，像 orange、dog 中的 o'},
+    {L:'P', l:'p', word:'panda', zh:'熊猫', emoji:'🐼', sound:'/p/', soundTip:'双唇轻闭送气 /p/，像 panda 的开头音'},
+    {L:'Q', l:'q', word:'queen', zh:'王后', emoji:'👑', sound:'/kw/', soundTip:'常与 u 结伴发 /kw/，像 queen 的开头音'},
+    {L:'R', l:'r', word:'rabbit', zh:'兔子', emoji:'🐰', sound:'/r/', soundTip:'舌尖微卷不碰上颚 /r/，像 rabbit 的开头音'},
+    {L:'S', l:'s', word:'sun', zh:'太阳', emoji:'☀️', sound:'/s/', soundTip:'像小蛇吐气 /s/，像 sun 的开头音'},
+    {L:'T', l:'t', word:'tree', zh:'树', emoji:'🌳', sound:'/t/', soundTip:'舌尖轻弹送气 /t/，像 tree 的开头音'},
+    {L:'U', l:'u', word:'umbrella', zh:'雨伞', emoji:'☂️', sound:'/ʌ/', soundTip:'自然张口短音 /ʌ/，像 umbrella、sun 中的 u'},
+    {L:'V', l:'v', word:'violin', zh:'小提琴', emoji:'🎻', sound:'/v/', soundTip:'上齿轻咬下唇振动 /v/，像 violin 的开头音'},
+    {L:'W', l:'w', word:'water', zh:'水', emoji:'💧', sound:'/w/', soundTip:'嘴唇收圆滑出 /w/，像 water 的开头音'},
+    {L:'X', l:'x', word:'fox', zh:'狐狸', emoji:'🦊', sound:'/ks/', soundTip:'注意：x 在 fox 的词尾，发 /ks/ 的声音'},
+    {L:'Y', l:'y', word:'yellow', zh:'黄色', emoji:'🟡', sound:'/j/', soundTip:'在词首常发 /j/，像 yellow 的开头音'},
+    {L:'Z', l:'z', word:'zebra', zh:'斑马', emoji:'🦓', sound:'/z/', soundTip:'像小蜜蜂嗡嗡振动 /z/，像 zebra 的开头音'}
   ];
 
   const wordThemes = [
@@ -83,6 +83,36 @@ window.ENGLISH_COURSE = (() => {
       {en:'book', zh:'书', emoji:'📖'}, {en:'pen', zh:'钢笔', emoji:'🖊️'},
       {en:'bag', zh:'书包', emoji:'🎒'}, {en:'chair', zh:'椅子', emoji:'🪑'},
       {en:'ball', zh:'球', emoji:'⚽'}, {en:'car', zh:'小汽车', emoji:'🚗'}
+    ]},
+    {id:'family', name:'家庭与身体', icon:'👨‍👩‍👧', words:[
+      {en:'mom', zh:'妈妈', emoji:'👩'}, {en:'dad', zh:'爸爸', emoji:'👨'},
+      {en:'baby', zh:'宝宝', emoji:'👶'}, {en:'boy', zh:'男孩', emoji:'👦'},
+      {en:'girl', zh:'女孩', emoji:'👧'}, {en:'hand', zh:'手', emoji:'✋'},
+      {en:'eye', zh:'眼睛', emoji:'👁️'}, {en:'ear', zh:'耳朵', emoji:'👂'},
+      {en:'nose', zh:'鼻子', emoji:'👃'}, {en:'mouth', zh:'嘴巴', emoji:'👄'},
+      {en:'foot', zh:'脚', emoji:'🦶'}, {en:'head', zh:'头', emoji:'🧑'},
+      {en:'tooth', zh:'牙齿', emoji:'🦷'}, {en:'leg', zh:'腿', emoji:'🦵'},
+      {en:'arm', zh:'手臂', emoji:'💪'}, {en:'heart', zh:'爱心', emoji:'❤️'}
+    ]},
+    {id:'nature', name:'天气与自然', icon:'🌤️', words:[
+      {en:'sun', zh:'太阳', emoji:'☀️'}, {en:'moon', zh:'月亮', emoji:'🌙'},
+      {en:'star', zh:'星星', emoji:'⭐'}, {en:'cloud', zh:'云朵', emoji:'☁️'},
+      {en:'rain', zh:'雨', emoji:'🌧️'}, {en:'snow', zh:'雪', emoji:'❄️'},
+      {en:'wind', zh:'风', emoji:'💨'}, {en:'rainbow', zh:'彩虹', emoji:'🌈'},
+      {en:'tree', zh:'大树', emoji:'🌳'}, {en:'flower', zh:'花朵', emoji:'🌸'},
+      {en:'grass', zh:'小草', emoji:'🌱'}, {en:'mountain', zh:'高山', emoji:'⛰️'},
+      {en:'river', zh:'小河', emoji:'🏞️'}, {en:'fire', zh:'火', emoji:'🔥'},
+      {en:'leaf', zh:'树叶', emoji:'🍃'}, {en:'sky', zh:'夜空', emoji:'🌌'}
+    ]},
+    {id:'actions', name:'常见动作', icon:'🏃', words:[
+      {en:'run', zh:'跑', emoji:'🏃'}, {en:'jump', zh:'跳', emoji:'🤸'},
+      {en:'swim', zh:'游泳', emoji:'🏊'}, {en:'walk', zh:'走路', emoji:'🚶'},
+      {en:'sleep', zh:'睡觉', emoji:'😴'}, {en:'eat', zh:'吃', emoji:'🍽️'},
+      {en:'drink', zh:'喝', emoji:'🥤'}, {en:'read', zh:'阅读', emoji:'📚'},
+      {en:'write', zh:'写字', emoji:'✍️'}, {en:'sing', zh:'唱歌', emoji:'🎤'},
+      {en:'dance', zh:'跳舞', emoji:'💃'}, {en:'draw', zh:'画画', emoji:'🎨'},
+      {en:'play', zh:'玩耍', emoji:'🪀'}, {en:'wash', zh:'洗手', emoji:'🧼'},
+      {en:'clap', zh:'拍手', emoji:'👏'}, {en:'smile', zh:'微笑', emoji:'😄'}
     ]}
   ];
 
@@ -105,15 +135,26 @@ window.ENGLISH_COURSE = (() => {
     {emoji:'🙌', zh:'别人说 Happy birthday! 你可以怎么回答？', audio:'Happy birthday!', answer:'Thank you!', options:['Thank you!','I am six.','Good night!']}
   ];
 
+  const wordFamilies = [
+    {id:'-at', vowel:'a', sound:'/æt/', words:['cat','hat','mat','fat'], tip:'短元音 a 发 /æ/，和 t 拼成 -at 词族'},
+    {id:'-an', vowel:'a', sound:'/æn/', words:['fan','man','pan'], tip:'短元音 a 发 /æ/，和 n 拼成 -an 词族'},
+    {id:'-ig', vowel:'i', sound:'/ɪg/', words:['pig','big','dig'], tip:'短元音 i 发 /ɪ/，和 g 拼成 -ig 词族'},
+    {id:'-og', vowel:'o', sound:'/ɒg/', words:['dog','log','jog'], tip:'短元音 o 发 /ɒ/，和 g 拼成 -og 词族'},
+    {id:'-un', vowel:'u', sound:'/ʌn/', words:['sun','run','bun'], tip:'短元音 u 发 /ʌ/，和 n 拼成 -un 词族'}
+  ];
+
   const phonics = [
-    {w:'cat', zh:'猫', e:'🐱'}, {w:'hat', zh:'帽子', e:'🎩'}, {w:'bag', zh:'书包', e:'🎒'},
-    {w:'map', zh:'地图', e:'🗺️'}, {w:'fan', zh:'扇子', e:'🪭'}, {w:'bed', zh:'床', e:'🛏️'},
-    {w:'hen', zh:'母鸡', e:'🐔'}, {w:'pen', zh:'笔', e:'🖊️'}, {w:'ten', zh:'十', e:'🔟'},
-    {w:'red', zh:'红色', e:'🔴'}, {w:'pig', zh:'猪', e:'🐷'}, {w:'six', zh:'六', e:'6️⃣'},
-    {w:'net', zh:'网', e:'🕸️'}, {w:'leg', zh:'腿', e:'🦵'}, {w:'sit', zh:'坐', e:'🪑'},
-    {w:'dog', zh:'狗', e:'🐶'}, {w:'box', zh:'盒子', e:'📦'}, {w:'fox', zh:'狐狸', e:'🦊'},
-    {w:'sun', zh:'太阳', e:'☀️'}, {w:'cup', zh:'杯子', e:'☕'}, {w:'bus', zh:'公交车', e:'🚌'},
-    {w:'bug', zh:'小虫', e:'🐛'}, {w:'run', zh:'跑', e:'🏃'}, {w:'mud', zh:'泥巴', e:'🟤'}
+    {w:'cat', zh:'猫', e:'🐱', family:'-at'}, {w:'hat', zh:'帽子', e:'🎩', family:'-at'}, {w:'bag', zh:'书包', e:'🎒', family:'-ag'},
+    {w:'map', zh:'地图', e:'🗺️', family:'-ap'}, {w:'fan', zh:'扇子', e:'🪭', family:'-an'}, {w:'man', zh:'男士', e:'👨', family:'-an'},
+    {w:'pan', zh:'平底锅', e:'🍳', family:'-an'}, {w:'bed', zh:'床', e:'🛏️', family:'-ed'},
+    {w:'hen', zh:'母鸡', e:'🐔', family:'-en'}, {w:'pen', zh:'笔', e:'🖊️', family:'-en'}, {w:'ten', zh:'十', e:'🔟', family:'-en'},
+    {w:'red', zh:'红色', e:'🔴', family:'-ed'}, {w:'pig', zh:'猪', e:'🐷', family:'-ig'}, {w:'big', zh:'大的', e:'🐘', family:'-ig'},
+    {w:'dig', zh:'挖土', e:'⛏️', family:'-ig'}, {w:'six', zh:'六', e:'6️⃣', family:'-ix'},
+    {w:'net', zh:'网', e:'🕸️', family:'-et'}, {w:'leg', zh:'腿', e:'🦵', family:'-eg'}, {w:'sit', zh:'坐', e:'🪑', family:'-it'},
+    {w:'dog', zh:'狗', e:'🐶', family:'-og'}, {w:'log', zh:'木头', e:'🪵', family:'-og'}, {w:'box', zh:'盒子', e:'📦', family:'-ox'},
+    {w:'fox', zh:'狐狸', e:'🦊', family:'-ox'}, {w:'sun', zh:'太阳', e:'☀️', family:'-un'}, {w:'cup', zh:'杯子', e:'☕', family:'-up'},
+    {w:'bus', zh:'公交车', e:'🚌', family:'-us'}, {w:'bug', zh:'小虫', e:'🐛', family:'-ug'}, {w:'run', zh:'跑', e:'🏃', family:'-un'},
+    {w:'bun', zh:'小圆面包', e:'🥯', family:'-un'}, {w:'mud', zh:'泥巴', e:'🟤', family:'-ud'}
   ];
 
   const reading = [
@@ -129,6 +170,95 @@ window.ENGLISH_COURSE = (() => {
     {s:'I wash my hands.', zh:'我洗手。', ok:{e:'🧼',zh:'香皂洗手'}, wrong:[{e:'🪥',zh:'牙刷'},{e:'🍽️',zh:'餐具'}]},
     {s:'It is raining.', zh:'正在下雨。', ok:{e:'🌧️',zh:'下雨'}, wrong:[{e:'☀️',zh:'晴天'},{e:'❄️',zh:'下雪'}]},
     {s:'Happy birthday!', zh:'生日快乐！', ok:{e:'🎂',zh:'生日蛋糕'}, wrong:[{e:'🍞',zh:'面包'},{e:'🍚',zh:'米饭'}]}
+  ];
+
+  const miniBooks = [
+    {
+      id:'fat-cat', title:'A Fat Cat', zhTitle:'胖胖的小猫', cover:'🐱',
+      focus:'短元音 a · -at 词族',
+      parentTip:'读的时候请孩子找找每页里以 -at 结尾的单词（cat、fat、hat、mat、sat），感受押韵节奏。',
+      pages:[
+        {e:'🐱', en:'I see a cat.', zh:'我看见一只猫。'},
+        {e:'🐈', en:'The cat is fat.', zh:'这只猫胖胖的。'},
+        {e:'🎩🐱', en:'The cat has a red hat.', zh:'小猫有一顶红帽子。'},
+        {e:'🧶🐱', en:'The cat sat on a mat.', zh:'小猫坐在垫子上。'},
+        {e:'🐱😊', en:'Good cat! Happy cat!', zh:'乖小猫！开心的小猫！'}
+      ],
+      glossary:{
+        i:'我', see:'看见', a:'一（只/个）', cat:'猫', the:'这/那', is:'是', fat:'胖的',
+        has:'有', red:'红色的', hat:'帽子', sat:'坐（过去式）', on:'在……上面', mat:'垫子',
+        good:'好的、乖的', happy:'开心的'
+      }
+    },
+    {
+      id:'red-bus', title:'The Red Bus', zhTitle:'红色公交车', cover:'🚌',
+      focus:'短元音 e / u · 生活出行',
+      parentTip:'一边听读，一边请孩子指出公交车、太阳和奔跑的小朋友，熟悉 red、bus、sun、run。',
+      pages:[
+        {e:'☀️', en:'The sun is up.', zh:'太阳升起来了。'},
+        {e:'🚌', en:'I see a red bus.', zh:'我看见一辆红色公交车。'},
+        {e:'🏃🎒', en:'I run to the bus.', zh:'我跑向公交车。'},
+        {e:'👧👦🚌', en:'Ten kids sit on the bus.', zh:'十个小朋友坐在公交车上。'},
+        {e:'🚌🎉', en:'The bus is fun!', zh:'坐公交车真有趣！'}
+      ],
+      glossary:{
+        the:'这/那', sun:'太阳', is:'是', up:'向上、升起', i:'我', see:'看见', a:'一（辆/个）',
+        red:'红色的', bus:'公交车', run:'跑', to:'向、去', ten:'十', kids:'小朋友们',
+        sit:'坐', on:'在……上', fun:'有趣的'
+      }
+    },
+    {
+      id:'big-pig', title:'A Big Pig', zhTitle:'大大的小猪', cover:'🐷',
+      focus:'短元音 i · -ig 词族',
+      parentTip:'让孩子先听整句，再点一点 pig、big、dig、mud 这些三字母词，试试自己拼读出来。',
+      pages:[
+        {e:'🐷', en:'This is a big pig.', zh:'这是一只大猪。'},
+        {e:'🐷🟤', en:'The pig likes mud.', zh:'小猪喜欢泥巴。'},
+        {e:'⛏️🐷', en:'The pig can dig and dig.', zh:'小猪会不停地挖土。'},
+        {e:'🐞🐞🐞', en:'It sees six bugs.', zh:'它看见六只小虫。'},
+        {e:'🐷🛁', en:'Wash the big pig!', zh:'给大猪洗洗澡吧！'}
+      ],
+      glossary:{
+        this:'这', is:'是', a:'一（只）', big:'大的', pig:'猪', the:'这/那', likes:'喜欢',
+        mud:'泥巴', can:'会、能', dig:'挖土', and:'和、并且', it:'它', sees:'看见',
+        six:'六', bugs:'小虫子们', wash:'洗'
+      }
+    },
+    {
+      id:'pet-dog', title:'My Pet Dog', zhTitle:'我的小宠物狗', cover:'🐶',
+      focus:'短元音 o · -og / -ox 词族',
+      parentTip:'可以和孩子用动作演一演 hop（单脚跳）和 run（跑），把动词和身体动作连起来记忆。',
+      pages:[
+        {e:'🐶', en:'This is my dog.', zh:'这是我的小狗。'},
+        {e:'🪵🐶', en:'My dog can hop on a log.', zh:'我的小狗能跳上木头。'},
+        {e:'📦🦊', en:'A fox is in a box.', zh:'一只狐狸在盒子里。'},
+        {e:'🐶🏃', en:'Run, dog, run!', zh:'跑呀，小狗，快跑！'},
+        {e:'🐶❤️', en:'I love my pet dog.', zh:'我爱我的宠物狗。'}
+      ],
+      glossary:{
+        this:'这', is:'是', my:'我的', dog:'狗', can:'会、能', hop:'跳、蹦跳', on:'在……上',
+        a:'一（只/个）', log:'木头、原木', fox:'狐狸', in:'在……里面', box:'盒子',
+        run:'跑', i:'我', love:'爱', pet:'宠物'
+      }
+    },
+    {
+      id:'fun-picnic', title:'A Fun Picnic', zhTitle:'开心的野餐', cover:'🧺',
+      focus:'高频句型 I have / I like 复习',
+      parentTip:'读完后可以指着家里的牛奶、苹果或水杯，和孩子轮流用 I have... 和 I like... 造句。',
+      pages:[
+        {e:'🌳🧺', en:'We go to the park.', zh:'我们去公园。'},
+        {e:'🥯☕', en:'I have a bun and a cup.', zh:'我有一个小面包和一个杯子。'},
+        {e:'🥛🍎', en:'I drink milk and eat an apple.', zh:'我喝牛奶，吃一个苹果。'},
+        {e:'🐦🌸', en:'Birds sing in the green tree.', zh:'小鸟在绿树上唱歌。'},
+        {e:'😄☀️', en:'We are very happy!', zh:'我们非常开心！'}
+      ],
+      glossary:{
+        we:'我们', go:'去', to:'到、向', the:'这/那', park:'公园', i:'我', have:'有',
+        a:'一（个）', bun:'小圆面包', and:'和', cup:'杯子', drink:'喝', milk:'牛奶',
+        eat:'吃', an:'一（个）', apple:'苹果', birds:'小鸟们', sing:'唱歌', in:'在……里',
+        green:'绿色的', tree:'树', are:'是', very:'非常', happy:'开心的'
+      }
+    }
   ];
 
   const dailyRoutine = [
@@ -149,5 +279,5 @@ window.ENGLISH_COURSE = (() => {
     'Clap your hands.':'拍拍手。', 'Wash your hands.':'洗手。', 'Happy birthday!':'生日快乐！'
   };
   const allWords = wordThemes.flatMap(theme => theme.words.map(word => ({...word, theme:theme.id})));
-  return {stages, alphabet, wordThemes, allWords, situations, phrases, phonics, reading, dailyRoutine};
+  return {stages, alphabet, wordThemes, allWords, situations, phrases, wordFamilies, phonics, reading, miniBooks, dailyRoutine};
 })();

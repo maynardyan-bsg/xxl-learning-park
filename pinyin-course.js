@@ -34,7 +34,7 @@ window.PINYIN_COURSE = [
   {
     id:'finals', title:'韵母', subtitle:'韵母在音节里和声母相拼，也可以单独成音节。', cards:[
       {symbol:'a',sound:'ā',example:'阿',note:'单韵母，嘴巴自然张开。'},
-      {symbol:'o',sound:'ō',example:'',note:'单韵母，嘴唇拢圆。'},
+      {symbol:'o',sound:'ō',example:'喔',note:'单韵母，嘴唇拢圆。'},
       {symbol:'e',sound:'é',example:'鹅',note:'单韵母，嘴角稍向两边。'},
       {symbol:'i',sound:'yī',example:'衣',note:'单韵母，嘴角向两边展开。'},
       {symbol:'u',sound:'wū',example:'屋',note:'单韵母，嘴唇收圆向前。'},
@@ -103,7 +103,7 @@ window.PINYIN_COURSE = [
     id:'two-spelling', title:'两拼音节', subtitle:'声母和韵母碰在一起，合成一个音节。', cards:[
       {symbol:'b + a → ba',sound:'bā',example:'八',note:'声母“b”轻短，韵母“a”读清楚，连起来读“bā”。'},
       {symbol:'m + ao → mao',sound:'māo',example:'猫',note:'声母“m”和韵母“ao”连起来读“māo”。'},
-      {symbol:'x + iao → xiao',sound:'xiǎo',example:'小',note:'声母“x”和韵母“iao”连起来读“xiǎo”。'}
+      {symbol:'m + a → ma',sound:'mā',example:'妈',note:'声母“m”和韵母“a”连起来读“mā”。'}
     ],
     quiz:[
       {prompt:'“m + ao”合起来是什么？',options:['mao','mou','mei'],answer:'mao',hint:'把声母“m”和韵母“ao”连起来。'},

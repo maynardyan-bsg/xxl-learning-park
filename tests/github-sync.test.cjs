@@ -148,5 +148,6 @@ test('GitHub backup screen and parent-center entry are wired into the app and of
   assert.match(app, /async function uploadGitHubBackup\(\)/);
   assert.match(app, /async function pullGitHubBackup\(\)/);
   assert.match(worker, /'github-sync\.js'/);
-  assert.match(worker, /CACHE = 'xxl-v50'/);
+  assert.match(worker, /CACHE = 'xxl-v\d+'/);
+  assert.match(worker, /'audio-manifest\.js'/);
 });

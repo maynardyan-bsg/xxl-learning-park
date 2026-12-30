@@ -2,3 +2,4 @@
 .venv/
 .tts-cache/
 __pycache__/
+.idea/

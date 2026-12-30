@@ -29,7 +29,7 @@ test('alphabet and themed vocabulary are complete, concrete, and unambiguous', (
     assert.equal(item.l, item.L.toLowerCase());
     assert.ok(item.word && item.zh && item.emoji);
   }
-  assert.deepEqual(course.wordThemes.map(theme => theme.id), ['basics','animals','daily']);
+  assert.deepEqual(course.wordThemes.map(theme => theme.id), ['basics','animals','daily','family','nature','actions']);
   assert.ok(course.allWords.length >= 48);
   assert.equal(new Set(course.allWords.map(word => word.en)).size, course.allWords.length);
   assert.equal(new Set(course.allWords.map(word => word.emoji)).size, course.allWords.length);

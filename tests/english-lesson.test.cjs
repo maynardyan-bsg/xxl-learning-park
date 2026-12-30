@@ -42,7 +42,7 @@ const run = code => vm.runInContext(code, context);
 
 test('every English game has concrete teaching cards before practice', () => {
   const counts = JSON.parse(run(`JSON.stringify(GAMES.english.map(game => englishLessonCards(game.id).length))`));
-  assert.deepEqual(counts, [13,13,18,16,16,12,16,24,12]);
+  assert.deepEqual(counts, [13,13,18,16,16,12,16,30,12]);
   for (const game of context.GAMES.english){
     const cards = JSON.parse(run(`JSON.stringify(englishLessonCards(${JSON.stringify(game.id)}))`));
     assert.ok(cards.every(card => card.emoji && card.title && card.detail && card.speak && card.tip));

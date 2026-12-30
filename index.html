@@ -47,8 +47,13 @@
 <!-- ================= 首页 ================= -->
 <section class="screen" id="scr-home">
   <div class="hero">
-    <h1>你好，<span id="helloName"></span>！</h1>
-    <p>准备好开始今天的学习了吗？</p>
+    <div class="hero-header">
+      <button type="button" class="hero-character-btn" id="homeCharacterBtn" onclick="renderShop();showScreen('shop')" aria-label="查看角色造型" hidden></button>
+      <div class="hero-copy">
+        <h1>你好，<span id="helloName"></span>！</h1>
+        <p>准备好开始今天的学习了吗？</p>
+      </div>
+    </div>
     <div class="chip-row" id="homeChips"></div>
   </div>
   <div id="continueLearningCard"></div>
@@ -75,6 +80,7 @@
   <div class="topbar"><span class="page-title">我的</span></div>
   <div id="myProfileCard"></div>
   <div class="card level-card" id="levelCard"></div>
+  <div id="familyCoopCard"></div>
   <div class="section-title">家庭总排名 <span class="section-note">按累计星星排序</span></div>
   <div id="boardList"></div>
   <div class="section-title">我的功能</div>
@@ -93,6 +99,22 @@
     <span id="parentTimeIcon"></span>
     <div><b>每日使用时长</b><p id="parentDailyUsage"></p></div>
   </div>
+  <div class="card parent-center-time">
+    <span aria-hidden="true" style="font-size:24px;">⭐</span>
+    <div>
+      <b>答错扣星设置</b>
+      <p>
+        <select id="parentPenaltyMode" onchange="setStarPenaltyMode(this.value)" aria-label="答错扣星设置" style="margin-top:4px;border:1px solid #e8dfd0;border-radius:10px;padding:6px 10px;color:#4a3b2a;background:#fff;font:inherit;">
+          <option value="encourage">鼓励模式（答错不扣星）</option>
+          <option value="gentle">轻扣模式（连错 2 题扣 1 星）</option>
+          <option value="strict">挑战模式（答错 1 题扣 1 星）</option>
+        </select>
+      </p>
+    </div>
+  </div>
+  <div class="card parent-panel-card" id="parentCustomHanziCard"></div>
+  <div class="card parent-panel-card" id="parentFamilyCoopCard"></div>
+  <div class="card parent-panel-card" id="parentShopManagerCard"></div>
   <p class="parent-center-reset">
     家长操作：<button type="button" class="reset-link" onclick="resetAll()">清空当前账号记录</button>
   </p>
@@ -171,7 +193,7 @@
     <button class="back-btn" onclick="openMainTab('home')">返回首页</button>
     <span class="page-title">错题与复习</span>
   </div>
-  <p class="review-note">自动收集学科关卡和数学小课堂的错题，以及还不认识的字。重做不会重复获得星星；是否掌握由家长判断。口语对话暂不收集。</p>
+  <p class="review-note">自动收集学科关卡、数学小课堂的错题，以及识字与绘本里还不认识的字。重做不会重复获得星星；是否掌握由家长判断。</p>
   <div id="reviewToday"></div>
   <div class="review-tabs">
     <button class="review-tab" data-review-filter="pending">待复习</button>
@@ -294,6 +316,7 @@
       <div class="dressup-stage-info">
         <h2 id="dressupOwner">我的更衣舞台</h2>
         <p id="dressupEquipped"></p>
+        <div class="dressup-base-switcher" id="dressupBaseSwitcher" role="group" aria-label="基础造型底色"></div>
         <button type="button" class="dressup-preview-clear" id="dressupPreviewReset" onclick="clearDressupPreview()" hidden>清空试穿</button>
       </div>
     </div>
@@ -320,7 +343,7 @@
   </div>
   <div class="hub-grid" id="hubGrid"></div>
   <p style="font-size:14px;color:#746b63;margin-top:14px;">
-    拼读、绘本、数学小课堂和科学实验都在这里；数学工具可以自由探索，不计答题和星星。
+    拼音系统课、汉字主题课、中英文绘本跟读、数学小课堂和科学实验都在这里。
   </p>
 </section>
 
@@ -407,6 +430,7 @@
 <!-- 升级弹窗 -->
 <div class="level-overlay" id="levelOverlay">
   <div class="level-modal">
+    <div class="level-character" id="levelCharacter"></div>
     <div class="lv-big" id="levelNum">Lv.2</div>
     <h2>升级啦！🎉</h2>
     <p>恭喜获得新称号：<b id="levelTitle"></b></p>
@@ -445,7 +469,7 @@
   <section class="study-break-card daily-limit-card" role="dialog" aria-modal="true" aria-labelledby="dailyLimitTitle">
     <div class="study-break-icon">⏰</div>
     <h2 id="dailyLimitTitle">今天的学习时间到啦</h2>
-    <p>每日可使用 10 分钟。想继续学习，请家长完成确认；解锁后可使用到今天结束。</p>
+    <p id="dailyLimitDesc">每日可使用 10 分钟。想继续学习，请家长完成确认；解锁后可使用到今天结束。</p>
     <div class="daily-limit-question" id="dailyLimitQuestion"></div>
     <input class="gate-input" id="dailyLimitInput" type="number" inputmode="numeric" placeholder="家长输入答案" aria-label="家长确认答案">
     <p class="daily-limit-status" id="dailyLimitStatus" role="status" aria-live="polite"></p>
@@ -477,7 +501,7 @@
 <footer>
   <b>家长须知：</b>本应用为原创互动课件，仅借鉴"动画互动 + 闯关 + 即时反馈"的教学设计思路，未使用任何商业机构版权内容。
   汉字认读采用原创分级字库，参考人教版学习阶段和常用字频，不是教材完整字表；二年级字为家长可选的拓展内容。
-  每日使用限时 10 分钟，需要继续时请家长在家长中心解锁。
+  每日使用时长可在学习计划中按需设置（默认 10 分钟），超时后请家长确认解锁。
 </footer>
 
 <script src="hanzi-bank.js"></script>
@@ -489,6 +513,7 @@
 <script src="english-course.js"></script>
 <script src="clock-practice.js"></script>
 <script src="github-sync.js"></script>
+<script src="audio-manifest.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
