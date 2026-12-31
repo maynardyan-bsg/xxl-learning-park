@@ -2609,7 +2609,19 @@ function renderPinyinCourseUnit(){
     renderPinyinCourseUnit();
   };
 }
+/* 全局触控识别：iPad Pro 配有键鼠/触控笔时 hover:none 可能不生效，用 touch-input 彻底消除残留 hover */
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function'){
+  document.addEventListener('pointerdown', event => {
+    if (!document.body) return;
+    const isTouch = event && (event.pointerType === 'touch' || event.pointerType === 'pen');
+    document.body.classList.toggle('touch-input', isTouch);
+  }, {passive:true});
+}
+
 function renderPinyinUnitQuiz(unit){
+  if (typeof document !== 'undefined' && document.activeElement && typeof document.activeElement.blur === 'function'){
+    document.activeElement.blur();
+  }
   const pool = (pinyinCourseState && Array.isArray(pinyinCourseState.quizPool) && pinyinCourseState.quizPool.length) ? pinyinCourseState.quizPool : unit.quiz;
   const question = pool[pinyinCourseState.quizIndex];
   if (!question) throw new Error('Missing pinyin quiz question for ' + unit.id);
@@ -2994,6 +3006,9 @@ function answerLabConclusion(index){
   renderLabDetail();
 }
 function renderLabDetail(){
+  if (typeof document !== 'undefined' && document.activeElement && typeof document.activeElement.blur === 'function'){
+    document.activeElement.blur();
+  }
   const l = LAB.lab;
   const done = extraArr('labs').includes(l.id);
   const oldRecord = EXTRA.labRecords && EXTRA.labRecords[l.id];
@@ -5791,6 +5806,9 @@ function answerEnglishGuided(index){
   }, 1100);
 }
 function renderEnglishLesson(){
+  if (typeof document !== 'undefined' && document.activeElement && typeof document.activeElement.blur === 'function'){
+    document.activeElement.blur();
+  }
   const game = GAMES.english.find(item => item.id === EL.gameId);
   if (!game){
     $('#englishLessonBody').innerHTML = '<div class="card">微课内容暂时不可用。</div>';

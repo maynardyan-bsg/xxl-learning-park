@@ -65,6 +65,12 @@ test('new questions clear focus and touch hover cannot make the next button look
   assert.match(app, /if \(document\.activeElement && typeof document\.activeElement\.blur === 'function'\) document\.activeElement\.blur\(\)/);
   assert.match(app, /if \(event && event\.detail > 0 && typeof btn\.blur === 'function'\) btn\.blur\(\)/);
   assert.match(css, /\.opt\.clock-submit-opt:not\(\.correct\):hover \{ border-color:#53b77d; background:#e9f8ee; color:#17633a/);
+  assert.match(app, /classList\.toggle\('touch-input'/);
+  assert.match(css, /body\.touch-input \.opt:not\(\.correct\):not\(\.wrong\):not\(\.answer-reveal\):not\(\.clock-submit-opt\):hover/);
+  assert.match(css, /body\.touch-input\.night-mode \.opt:not\(\.correct\):not\(\.wrong\):not\(\.answer-reveal\):not\(\.clock-submit-opt\):hover/);
+  assert.match(app, /function renderPinyinUnitQuiz\(unit\)\{\s*if \(typeof document !== 'undefined' && document\.activeElement/);
+  assert.match(app, /function renderLabDetail\(\)\{\s*if \(typeof document !== 'undefined' && document\.activeElement/);
+  assert.match(app, /function renderEnglishLesson\(\)\{\s*if \(typeof document !== 'undefined' && document\.activeElement/);
 });
 
 test('clock submit and answer feedback use distinct, prominent visual states', () => {

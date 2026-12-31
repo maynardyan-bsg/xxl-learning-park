@@ -1,5 +1,5 @@
 /* 离线缓存：静态资源与离线语音双缓存分离，升级应用版本不清空已缓存音频 */
-const CACHE = 'xxl-v65';
+const CACHE = 'xxl-v66';
 const AUDIO_CACHE = 'xxl-audio-v1';
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'hanzi-bank.js', 'hanzi-curriculum.js', 'hanzi-words.js', 'hanzi-words-curated.js', 'hanzi-learning.js', 'pinyin-course.js', 'english-course.js', 'clock-practice.js', 'github-sync.js', 'audio-manifest.js', 'manifest.json', 'icon-180.png', 'icon-512.png', 'avatar-shuyao.svg', 'avatar-shuyi.svg'];
 

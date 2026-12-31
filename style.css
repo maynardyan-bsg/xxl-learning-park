@@ -2084,6 +2084,50 @@ body.night-mode .lab-feedback { background:#43351d; color:#ffe0a3; }
 body.night-mode .lab-ready-note { color:#9fe0b2; }
 body.night-mode .lab-old-record { background:#2f3528; color:#c7b8a4; }
 
+/* 触屏与 Apple Pencil 残留 hover 全面清除（覆盖 3D 按钮与睡前夜读模式） */
+body.touch-input .opt:not(.correct):not(.wrong):not(.answer-reveal):not(.clock-submit-opt):hover {
+  border-color:#e6dfd4; background:#fff; transform:none;
+}
+body.touch-input.night-mode .opt:not(.correct):not(.wrong):not(.answer-reveal):not(.clock-submit-opt):hover {
+  border-color:#473c30; background:#2c251e; color:#ede3d2; transform:none;
+}
+body.touch-input .opt.clock-submit-opt:not(.correct):hover {
+  border-color:#53b77d; background:#e9f8ee; color:#17633a; transform:none;
+  box-shadow:0 5px 14px rgba(37,143,82,.13);
+}
+body.touch-input .clock-cw-btn:not(.play):hover { background:#f3f9fd; border-color:#c7dceb; }
+body.touch-input .clock-cw-btn.play:not(.playing):hover { background:#fff3df; border-color:#e5b884; }
+body.touch-input .clock-time-option:not(.selected):hover { border-color:#eed4af; background:#fff; }
+body.touch-input .clock-number-option:not(.selected):hover circle { fill:transparent; stroke:transparent; }
+body.touch-input.night-mode .clock-cw-btn:not(.play):hover { background:#253442; border-color:#43607a; }
+body.touch-input.night-mode .clock-cw-btn.play:not(.playing):hover { background:#42331f; border-color:#785b30; }
+body.touch-input.night-mode .clock-time-option:not(.selected):hover { background:#342b23; border-color:#534536; }
+body.touch-input .picker-card:hover, body.touch-input .continue-learning-card:hover,
+body.touch-input .subject-card:hover, body.touch-input .game-card:hover,
+body.touch-input .shop-card:hover, body.touch-input .hub-card:hover,
+body.touch-input .dressup-card:hover, body.touch-input .book-cover:hover,
+body.touch-input .lab-card:hover, body.touch-input .english-micro-card:hover,
+body.touch-input .my-badge-shelf:hover {
+  transform:none;
+}
+@media (hover:none), (pointer:coarse) {
+  .opt:not(.correct):not(.wrong):not(.answer-reveal):not(.clock-submit-opt):hover {
+    border-color:#e6dfd4; background:#fff; transform:none;
+  }
+  body.night-mode .opt:not(.correct):not(.wrong):not(.answer-reveal):not(.clock-submit-opt):hover {
+    border-color:#473c30; background:#2c251e; color:#ede3d2; transform:none;
+  }
+  .clock-cw-btn:not(.play):hover { background:#f3f9fd; border-color:#c7dceb; }
+  .clock-cw-btn.play:not(.playing):hover { background:#fff3df; border-color:#e5b884; }
+  .clock-time-option:not(.selected):hover { border-color:#eed4af; background:#fff; }
+  .clock-number-option:not(.selected):hover circle { fill:transparent; stroke:transparent; }
+  body.night-mode .clock-cw-btn:not(.play):hover { background:#253442; border-color:#43607a; }
+  body.night-mode .clock-cw-btn.play:not(.playing):hover { background:#42331f; border-color:#785b30; }
+  body.night-mode .clock-time-option:not(.selected):hover { background:#342b23; border-color:#534536; }
+  .picker-card:hover, .continue-learning-card:hover, .shop-card:hover, .hub-card:hover,
+  .my-badge-shelf:hover { transform:none; }
+}
+
 /* 周报友好打印样式 */
 @media print {
   header, .bottom-nav, footer, .topbar, .record-database-actions,
