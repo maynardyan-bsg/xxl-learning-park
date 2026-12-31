@@ -5198,6 +5198,20 @@ function renderMyHome(){
     ? '<button type="button" class="my-character-preview" onclick="renderShop();showScreen(\'shop\')" aria-label="去装扮橱窗换装">'
       + renderVirtualCharacter(outfit, {mini:true}) + '</button>'
     : '<img src="'+escapeText(P.img)+'" alt="">';
+  const earnedBadges = BADGES.filter(b => badges[b.id])
+    .sort((a, b) => (Number(badges[b.id]) || 0) - (Number(badges[a.id]) || 0));
+  const shelfBadges = earnedBadges.slice(0, 5);
+  const moreBadges = earnedBadges.length - shelfBadges.length;
+  const badgeStrip = shelfBadges.length
+    ? shelfBadges.map(b => '<span class="my-badge-item" title="'+escapeText(b.name)+'">'+badgeArt(b)+'</span>').join('')
+      + (moreBadges > 0 ? '<span class="my-badge-more-count">+' + moreBadges + '</span>' : '')
+    : '<span class="my-badge-empty">完成学习任务，点亮第一枚勋章吧！</span>';
+  const badgeShelf = '<button type="button" class="my-badge-shelf" onclick="renderBadges();showScreen(\'badges\')" aria-label="查看我的勋章，已获得 '+earnedBadges.length+' 枚">'
+    + '<span class="my-badge-shelf-head"><span class="my-badge-shelf-title">🏅 我的勋章</span>'
+    + '<small>' + (earnedBadges.length ? '已获得 '+earnedBadges.length+' / '+BADGES.length+' 枚' : '共 '+BADGES.length+' 枚待点亮') + '</small></span>'
+    + '<span class="my-badge-shelf-strip">'+badgeStrip+'</span>'
+    + '<span class="my-badge-shelf-go">'+(earnedBadges.length ? '查看全部 ›' : '去点亮 ›')+'</span>'
+    + '</button>';
   $('#myProfileCard').innerHTML = '<div class="my-profile-card">'
     + charPreview
     + '<div class="my-profile-info"><b>'+escapeText(P.name)+'</b>'
@@ -5205,6 +5219,7 @@ function renderMyHome(){
     + '<small class="my-outfit-status">'+(equippedCount ? '已穿戴 '+equippedCount+' 件装扮' : '基础造型 · 点角色可免费换底色和试穿')+'</small>'
     + '</div>'
     + '<button type="button" class="my-dressup-btn" onclick="renderShop();showScreen(\'shop\')">换装 ›</button>'
+    + badgeShelf
     + '</div>';
   renderLevelCard();
   if (typeof renderFamilyCoopCard === 'function') renderFamilyCoopCard();

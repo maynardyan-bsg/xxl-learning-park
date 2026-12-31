@@ -101,7 +101,7 @@ header {
 }
 .bottom-nav button.active { background:#f6eee1; color:#735b3d; }
 .bottom-nav button svg { width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
-.my-profile-card { display:flex; align-items:center; gap:14px; margin-bottom:12px; padding:16px; border:1px solid var(--color-border); border-radius:var(--radius-card); background:#fff; box-shadow:var(--shadow-card); }
+.my-profile-card { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px 14px; margin-bottom:12px; padding:16px; border:1px solid var(--color-border); border-radius:var(--radius-card); background:#fff; box-shadow:var(--shadow-card); }
 .my-profile-card img { width:58px; height:58px; border-radius:50%; flex:none; }
 .my-profile-info { display:grid; gap:4px; min-width:0; flex:1; }
 .my-profile-info b { font-size:18px; }
@@ -1107,14 +1107,40 @@ footer b { color: #7a6a50; }
 .virtual-character-frame.mini .virtual-character-motion,
 .virtual-character-frame.mini .virtual-character { width:68px; height:96px; }
 .my-character-preview {
-  flex:none; padding:0; border:2px solid #f0e4d6; border-radius:20px; background:transparent;
+  grid-column:1; grid-row:1 / span 2; flex:none; padding:0; border:2px solid #f0e4d6; border-radius:20px; background:transparent;
   cursor:pointer; transition:transform .15s;
 }
 .my-character-preview:active { transform:scale(.96); }
 .my-outfit-status { color:#8d765b; font-size:13px; }
 .my-dressup-btn {
-  flex:none; min-height:40px; padding:0 13px; border:0; border-radius:999px;
+  grid-column:3; grid-row:1; flex:none; min-height:40px; padding:0 13px; border:0; border-radius:999px;
   background:#fff0f6; color:#9f3561; font-size:14px; font-weight:800; cursor:pointer;
+}
+.my-profile-info { grid-column:2; grid-row:1; }
+.my-badge-shelf {
+  grid-column:2 / -1; grid-row:2; display:flex; align-items:center; gap:10px; width:100%;
+  min-height:54px; padding:9px 12px; border:1px solid #f0dfc4; border-radius:18px;
+  background:linear-gradient(120deg,#fffaf0 0%,#fff3df 100%); color:var(--color-ink);
+  text-align:left; cursor:pointer; box-shadow:0 2px 8px rgba(180,130,50,.08);
+  transition:transform .15s, box-shadow .15s;
+}
+.my-badge-shelf:hover { transform:translateY(-1px); box-shadow:0 5px 14px rgba(180,130,50,.16); }
+.my-badge-shelf:active { transform:scale(.99); }
+.my-badge-shelf-head { display:flex; flex-direction:column; gap:1px; flex:none; }
+.my-badge-shelf-title { font-size:14px; font-weight:800; white-space:nowrap; }
+.my-badge-shelf-head small { color:#9a7a4d; font-size:12px; font-weight:700; white-space:nowrap; }
+.my-badge-shelf-strip { display:flex; align-items:center; gap:4px; flex:1; min-width:0; flex-wrap:wrap; }
+.my-badge-item { width:36px; height:36px; flex:none; display:block; }
+.my-badge-item svg { width:100%; height:100%; display:block; filter:drop-shadow(0 2px 3px rgba(120,80,20,.18)); }
+.my-badge-more-count {
+  flex:none; padding:3px 7px; border-radius:999px; background:#fff0d0;
+  color:#8a5b16; font-size:12px; font-weight:800;
+}
+.my-badge-empty { color:#9a7a4d; font-size:12.5px; line-height:1.4; }
+.my-badge-shelf-go { flex:none; color:#a46b18; font-size:13px; font-weight:800; white-space:nowrap; }
+@media (max-width:640px) {
+  .my-character-preview { grid-row:1; }
+  .my-badge-shelf { grid-column:1 / -1; grid-row:2; }
 }
 .level-character { display:flex; justify-content:center; margin-bottom:8px; }
 .level-character .virtual-character-frame.mini { width:108px; height:144px; border-radius:22px; }
@@ -1891,6 +1917,12 @@ body.night-mode .parent-coop-grid label { color:#c7b8a4; }
 body.night-mode .parent-shop-row { background:#332a22; border-color:#473c30; }
 body.night-mode .parent-shop-row small { color:#c7b8a4; }
 body.night-mode .parent-center-reset .reset-link { color:#ff9d8a; }
+body.night-mode .my-character-preview { border-color:#4a3d30; }
+body.night-mode .my-dressup-btn { background:#4a2b3a; color:#ffd3e4; }
+body.night-mode .my-badge-shelf { background:linear-gradient(120deg,#332a22 0%,#3a2c22 100%); border-color:#5a4432; box-shadow:0 2px 8px rgba(0,0,0,.25); }
+body.night-mode .my-badge-shelf-head small, body.night-mode .my-badge-empty { color:#c7b8a4; }
+body.night-mode .my-badge-shelf-go { color:#ffc46b; }
+body.night-mode .my-badge-more-count { background:#43351d; color:#ffd27a; }
 body.night-mode .coop-card { background:linear-gradient(135deg,#332a22 0%,#34262c 100%); border-color:#5a4432; }
 body.night-mode .coop-card.reached { background:linear-gradient(135deg,#263a2e 0%,#332f1f 100%); border-color:#3f6a4f; }
 body.night-mode .coop-head b { color:#f5ead8; }
