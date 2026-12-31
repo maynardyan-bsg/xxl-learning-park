@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 
 test('family leaderboard ranks both profiles by lifetime stars', () => {
-  const start = source.indexOf('function renderBoard(){');
+  const start = source.indexOf('function rankHonorArt(){');
   const end = source.indexOf('\n/* ================= 积分商城', start);
   assert.ok(start >= 0 && end > start);
   const board = {innerHTML:''};
@@ -28,6 +28,9 @@ test('family leaderboard ranks both profiles by lifetime stars', () => {
   assert.match(board.innerHTML, /28 颗星/);
   assert.match(board.innerHTML, /12 颗星/);
   assert.match(board.innerHTML, /class="board-row me"/);
+  assert.match(board.innerHTML, /class="board-row board-first"/);
+  assert.match(board.innerHTML, /class="honor-crown"/);
+  assert.match(board.innerHTML, /class="honor-medal"/);
 
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(html, /家庭总排名/);

@@ -79,7 +79,7 @@ test('does not make the available star balance negative', () => {
 
 test('lesson quiz wrong answers deduct a star and disable the chosen answer', () => {
   const lessonStart = source.indexOf('function answerLesQuiz(v){');
-  const lessonEnd = source.indexOf('\n/* ---------- 绘本跟读 ---------- */', lessonStart);
+  const lessonEnd = source.indexOf('\n/* ---------- 科学实验 ---------- */', lessonStart);
   assert.ok(lessonStart >= 0 && lessonEnd > lessonStart);
 
   const selectedClasses = new Set();

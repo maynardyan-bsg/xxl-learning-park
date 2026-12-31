@@ -613,10 +613,12 @@ footer b { color: #7a6a50; }
 /* 勋章墙 */
 .badge-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
 .badge-card { background:#fff; border:none; border-radius:18px; padding:14px 6px; text-align:center; box-shadow:0 4px 12px rgba(0,0,0,.06); }
-.badge-card.locked { filter:grayscale(1); opacity:.4; }
-.badge-card .b-icon { font-size:36px; display:block; margin-bottom:6px; }
+.badge-card.locked { opacity:.62; }
+.badge-card .b-icon { width:64px; height:64px; display:flex; align-items:center; justify-content:center; margin:0 auto 6px; }
+.badge-card .b-icon svg { width:100%; height:100%; display:block; filter:drop-shadow(0 4px 6px rgba(120,80,20,.18)); }
 .badge-card .b-name { font-size:14px; font-weight:700; color:#555; display:block; line-height:1.3; }
 .badge-card.earned .b-icon { animation: medalIn .6s both; }
+.badge-card.earned:nth-child(2n) .b-icon { animation-delay:.06s; }
 @keyframes medalIn { 0%{transform:scale(0) rotate(-180deg);} 70%{transform:scale(1.25) rotate(8deg);} 100%{transform:scale(1) rotate(0);} }
 @media (max-width:560px){ .badge-grid { grid-template-columns:repeat(3,1fr); } }
 
@@ -639,7 +641,8 @@ footer b { color: #7a6a50; }
 .badge-overlay { position:fixed; inset:0; background:rgba(50,40,30,.45); display:none; align-items:center; justify-content:center; z-index:80; padding:20px; }
 .badge-overlay.show { display:flex; animation:fadein .2s; }
 .badge-modal { background:#fff; border-radius:30px; padding:32px 36px; text-align:center; max-width:340px; animation:popIn .4s; }
-.badge-modal .medal { font-size:88px; display:block; margin-bottom:8px; animation:medalIn .7s both, floaty 2.5s .9s infinite; }
+.badge-modal .medal { display:flex; justify-content:center; margin-bottom:8px; animation:medalIn .7s both, floaty 2.5s .9s infinite; }
+.badge-modal .medal svg { width:120px; height:120px; display:block; filter:drop-shadow(0 8px 14px rgba(120,75,10,.22)); }
 .badge-modal h2 { font-size:21px; margin-bottom:6px; color:#4a3b2a; }
 .badge-modal p { font-size:14px; color:#7a6a50; margin-bottom:20px; }
 .badge-modal .btn-ok {
@@ -677,6 +680,15 @@ footer b { color: #7a6a50; }
 .board-row { display:flex; align-items:center; gap:12px; background:#fff; border-radius:16px; padding:12px 16px; margin-bottom:8px; box-shadow:0 3px 10px rgba(0,0,0,.05); animation:popIn .35s both; }
 .board-row:nth-child(2){animation-delay:.08s;}
 .board-row.me { outline:3px solid #ffe1a8; }
+.board-row.board-first { background:linear-gradient(120deg,#fffef8 0%,#fff8e2 55%,#fff1cc 100%); border:1px solid #f7e0a4; box-shadow:0 6px 18px rgba(214,156,40,.18); }
+.board-row.board-first.me { outline-color:#f6cf7a; }
+.rank-honor { display:inline-flex; align-items:center; gap:1px; flex:none; margin-left:-5px; margin-right:-3px; }
+.rank-honor svg { display:block; flex:none; }
+.rank-honor .honor-crown { width:34px; height:28px; filter:drop-shadow(0 3px 4px rgba(190,126,10,.32)); transform:rotate(-8deg); animation:honorCrown 3.2s ease-in-out infinite; }
+.rank-honor .honor-medal { width:26px; height:32px; filter:drop-shadow(0 3px 4px rgba(166,100,6,.28)); animation:honorMedal 3.2s ease-in-out infinite; }
+@keyframes honorCrown { 0%,100% { transform:translateY(0) rotate(-8deg); } 50% { transform:translateY(-2px) rotate(-4deg); } }
+@keyframes honorMedal { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-2px); } }
+@media (prefers-reduced-motion:reduce) { .rank-honor .honor-crown, .rank-honor .honor-medal { animation:none; } }
 .board-row .rank { display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:#f3efe8; color:#746b63; font-size:15px; font-weight:800; flex:none; }
 .board-row .rank-1 { background:#f7e6bd; color:#8d6623; }
 .board-row .rank-2 { background:#e9edf0; color:#66737b; }
@@ -1766,6 +1778,202 @@ body.night-mode input, body.night-mode select { background:#221c16; color:#ede3d
 body.night-mode footer { color:#9f9280; }
 body.night-mode .continue-learning-card { background:linear-gradient(110deg,#2e261f 0%,#3a2f24 100%); border-color:#524436; box-shadow:0 5px 0 #1a1510; }
 body.night-mode .subject-card { filter:brightness(.88) saturate(.9); }
+
+/* 暖光夜读：组件文字与底色对比度修正 */
+body.night-mode footer b { color:#d8c7ae; }
+body.night-mode .subject-card { filter:none; background:#332a22; border-color:#4a3d30; box-shadow:0 4px 14px rgba(0,0,0,.3); }
+body.night-mode .subject-card .subject-card-icon { background:rgba(255,255,255,.08); }
+body.night-mode .subject-card .name { color:#f5ead8; }
+body.night-mode .subject-card .meta { color:#c3b4a0; }
+body.night-mode .subject-card .go { background:rgba(255,255,255,.1); color:#f0d7ad; }
+body.night-mode .hub-entry, body.night-mode .shop-card, body.night-mode .redeem-list,
+body.night-mode .english-micro-card, body.night-mode .mastery-subject, body.night-mode .les-stage,
+body.night-mode .pinyin-course-summary, body.night-mode .plan-focus-item,
+body.night-mode .dressup-card, body.night-mode .dressup-action-bar {
+  background:#2c251e; border-color:#473c30; color:#ede3d2;
+}
+body.night-mode .hub-entry-icon, body.night-mode .my-tool-icon, body.night-mode .parent-center-icon,
+body.night-mode .task-card .t-icon, body.night-mode .game-card .g-icon { background:#3a3025; color:#d8b992; }
+body.night-mode .hub-entry small, body.night-mode .hub-entry-arrow,
+body.night-mode .my-tool-arrow, body.night-mode .my-outfit-status,
+body.night-mode .review-note, body.night-mode .review-empty, body.night-mode .review-meta,
+body.night-mode .cal-dow, body.night-mode .cal-streak, body.night-mode .ph-note,
+body.night-mode .record-database-actions span, body.night-mode .card-sub-text,
+body.night-mode .card-sub-note, body.night-mode .plan-progress, body.night-mode .plan-time-progress,
+body.night-mode .plan-hint, body.night-mode .plan-focus-heading, body.night-mode .plan-settings label,
+body.night-mode .learn-intro, body.night-mode .continue-copy small, body.night-mode .continue-copy span,
+body.night-mode .info-note { color:#c7b8a4; }
+body.night-mode .task-card .t-name { color:#f1e5d3; }
+body.night-mode .task-card .t-prog { color:#c7b8a4; }
+body.night-mode .task-card .t-bar { background:#463b30; }
+body.night-mode .task-card.done { background:#2f3528; }
+body.night-mode .task-card .t-check { color:#8fd39b; }
+body.night-mode .hub-card .h-name, body.night-mode .game-card .g-name,
+body.night-mode .lab-card .l-name, body.night-mode .lv-title,
+body.night-mode .board-row .b-name, body.night-mode .parent-panel-card h3,
+body.night-mode .parent-shop-row b, body.night-mode .coop-head b { color:#f2e6d4; }
+body.night-mode .hub-card .h-sub, body.night-mode .game-card .g-sub,
+body.night-mode .game-card .g-stars, body.night-mode .lv-sub,
+body.night-mode .my-profile-info span, body.night-mode .parent-center-time p { color:#c7b8a4; }
+body.night-mode .hub-card .h-prog, body.night-mode .hanzi-topic-card .topic-progress,
+body.night-mode .pinyin-unit-progress { color:#8fd39b; }
+body.night-mode .hanzi-topic-card .topic-description, body.night-mode .pinyin-unit-card small,
+body.night-mode .hanzi-class-progress, body.night-mode .pinyin-lesson-progress,
+body.night-mode .pinyin-lesson-summary, body.night-mode .pinyin-lesson-note,
+body.night-mode .pinyin-lesson-example, body.night-mode .hanzi-class-clue,
+body.night-mode .hanzi-class-similar, body.night-mode .hanzi-class-complete p { color:#c7b8a4; }
+body.night-mode .hanzi-class-words span { background:#3a3025; color:#f2e6d4; }
+body.night-mode .hanzi-class-words strong { color:#ff9a8f; }
+body.night-mode .hanzi-class-back, body.night-mode .pinyin-course-back { color:#c7b8a4; }
+body.night-mode .pinyin-unit-number, body.night-mode .g-stars,
+body.night-mode .board-row .b-score, body.night-mode .shop-card .s-cost,
+body.night-mode .dressup-cost, body.night-mode .plan-focus-item .pf-go { color:#ffc46b; }
+body.night-mode .pinyin-unit-card.special { background:linear-gradient(150deg,#332a22,#2b3038); border-color:#4a4a5c; }
+body.night-mode .pinyin-lesson-symbol, body.night-mode .pinyin-lesson-sound { color:#8fc4ff; }
+body.night-mode .game-card .g-icon { color:#d8b992; }
+body.night-mode .game-card .g-stars .ui-icon path { fill:#ffe4a0; stroke:#b87824; }
+body.night-mode .lab-card .l-icon { background:#372e3f; }
+body.night-mode .lab-num { background:#3d3048; color:#e3d0ff; }
+body.night-mode .lab-card .l-tag { background:#352f3d; color:#d7c4ef; }
+body.night-mode .lab-card .l-done { background:#263a2c; color:#9fe0b2; }
+body.night-mode .lv-title b { color:#ffc46b; }
+body.night-mode .lv-bar, body.night-mode .mastery-bar, body.night-mode .coop-bar { background:#463b30; }
+body.night-mode .lv-week { background:#43351d; color:#ffe0a3; }
+body.night-mode .lv-week b { color:#ffd27a; }
+body.night-mode .board-row.board-first { background:linear-gradient(120deg,#3a3020 0%,#33291c 55%,#3d2f1a 100%); border-color:#6b5226; box-shadow:0 6px 18px rgba(0,0,0,.35); }
+body.night-mode .board-row.me { outline-color:#8a6a2c; }
+body.night-mode .board-row .rank { background:#3a3025; color:#d0c0a8; }
+body.night-mode .board-row .rank-1 { background:#5a4318; color:#ffe09a; }
+body.night-mode .board-row .rank-2 { background:#3c454c; color:#d6e1e8; }
+body.night-mode .board-row .rank-3 { background:#4a3429; color:#f0c3a6; }
+body.night-mode .review-tab.active, body.night-mode .review-action.primary { background:#b97e24; color:#23180c; }
+body.night-mode .review-action { background:#393027; color:#ede3d2; }
+body.night-mode .review-today p, body.night-mode .review-today ul { color:#c7b8a4; }
+body.night-mode .cal-nav, body.night-mode .cal-day { background:#332a22; color:#ede3d2; }
+body.night-mode .cal-day.blank { background:transparent; }
+body.night-mode .cal-day.today { outline-color:#f2b23c; }
+body.night-mode .plan-focus-item .pf-main small { color:#c7b8a4; }
+body.night-mode .plan-row-focus { color:#ffc46b; }
+body.night-mode .tbl tr.now td { background:#3a3025; }
+body.night-mode .tbl .ok { color:#7fe0a1; }
+body.night-mode .tbl .low { color:#ff9a8f; }
+body.night-mode .stat-box .lbl { color:#c7b8a4; }
+body.night-mode .mastery-subject h3, body.night-mode .mastery-skill-head b { color:#f2e6d4; }
+body.night-mode .mastery-skill { background:#332a22; border-left-color:#8d7a62; }
+body.night-mode .mastery-skill.level-2 { background:#293340; border-left-color:#6ca4d5; }
+body.night-mode .mastery-skill.level-3 { background:#293b30; border-left-color:#58a875; }
+body.night-mode .mastery-skill-head span { color:#ffd08a; }
+body.night-mode .mastery-skill small, body.night-mode .mastery-empty { color:#c7b8a4; }
+body.night-mode .wd-item b { color:#f2e6d4; }
+body.night-mode .wd-item small { color:#c7b8a4; }
+body.night-mode .badge-card .b-name { color:#f2e6d4; }
+body.night-mode .badge-modal h2, body.night-mode .level-modal h2,
+body.night-mode .shop-modal h2, body.night-mode .study-break-card h2 { color:#f3e7d4; }
+body.night-mode .badge-modal p, body.night-mode .level-modal p,
+body.night-mode .shop-modal .shop-detail-desc, body.night-mode .shop-modal .s-bal,
+body.night-mode .study-break-card p, body.night-mode .daily-limit-question { color:#c7b8a4; }
+body.night-mode .shop-modal .s-cost { color:#ffc46b; }
+body.night-mode .study-break-countdown { color:#8fd3a5; }
+body.night-mode .study-break-secondary { background:#393027; color:#ede3d2; }
+body.night-mode .daily-limit-status { color:#ff9a8f !important; }
+body.night-mode .round-summary-wrong { background:#3d2828; border-color:#6a4141; color:#ffc0b8; }
+body.night-mode .rs-stat b { color:#ffc46b; }
+body.night-mode .rs-stat small { color:#c7b8a4; }
+body.night-mode .picker-card .p-name { color:#f2e6d4; }
+body.night-mode .picker-card .p-stars { color:#ffc46b; }
+body.night-mode .profile-picker p { color:#c7b8a4; }
+body.night-mode .btn-cancel { background:#393027; color:#ede3d2; border-color:#534638; }
+body.night-mode .parent-drawer-summary { color:#f0e4d2; }
+body.night-mode .parent-drawer-summary small { background:#3a3025; color:#d9c7ad; }
+body.night-mode .parent-drawer[open] > .parent-drawer-summary { background:#332a22; border-bottom-color:#473c30; }
+body.night-mode .parent-drawer-summary::after { color:#c7b8a4; }
+body.night-mode .parent-coop-grid label { color:#c7b8a4; }
+body.night-mode .parent-shop-row { background:#332a22; border-color:#473c30; }
+body.night-mode .parent-shop-row small { color:#c7b8a4; }
+body.night-mode .parent-center-reset .reset-link { color:#ff9d8a; }
+body.night-mode .coop-card { background:linear-gradient(135deg,#332a22 0%,#34262c 100%); border-color:#5a4432; }
+body.night-mode .coop-card.reached { background:linear-gradient(135deg,#263a2e 0%,#332f1f 100%); border-color:#3f6a4f; }
+body.night-mode .coop-head b { color:#f5ead8; }
+body.night-mode .coop-reward { color:#d0bfa8; }
+body.night-mode .coop-badge { background:#3a3025; color:#ffd27a; }
+body.night-mode .coop-card.reached .coop-badge { background:#263a2c; color:#9fe0b2; }
+body.night-mode .coop-members span { background:rgba(255,255,255,.08); color:#e6d8c2; }
+body.night-mode .dressup-stage-card { background:linear-gradient(180deg,#332a30 0%,#2c251e 72%); }
+body.night-mode .virtual-character-frame { background:radial-gradient(circle at 50% 38%,#3c322a 0%,#33282c 58%,#2b2126 100%); }
+body.night-mode .dressup-tab { background:#393027; border-color:#534638; color:#d6c6b0; }
+body.night-mode .dressup-tab span { color:#b9a994; }
+body.night-mode .dressup-tab.active { background:#4a2b3a; border-color:#b86c91; color:#ffd3e4; }
+body.night-mode .dressup-tab.active span { color:#ffd3e4; }
+body.night-mode .dressup-card.equipped { background:#3d2a33; border-color:#b86c91; }
+body.night-mode .dressup-card.previewing { background:#332b3f; border-color:#8d74b8; }
+body.night-mode .dressup-thumb { background:linear-gradient(145deg,#3a2f2a,#33262b); }
+body.night-mode .dressup-badge.equipped { background:#4a2b3a; color:#ffd3e4; }
+body.night-mode .dressup-badge.previewing { background:#3b3150; color:#e3d0ff; }
+body.night-mode .dressup-badge.owned { background:#3a3025; color:#d9c7ad; }
+body.night-mode .dressup-theme.theme-princess { background:#4a2b3a; color:#ffd3e4; }
+body.night-mode .dressup-theme.theme-fairy { background:#3b3150; color:#e3d0ff; }
+body.night-mode .dressup-theme.theme-sweet { background:#4a3024; color:#ffd0b0; }
+body.night-mode .dressup-primary.ghost { background:#393027; color:#ede3d2; }
+body.night-mode .dressup-primary:disabled { background:#332c25; color:#b9ac99; }
+body.night-mode .dressup-preview-clear { background:#3b3150; color:#e3d0ff; }
+body.night-mode .dressup-action-bar { border-color:#5a4030; }
+body.night-mode .shop-balance { background:linear-gradient(150deg,#4a3a22,#3a2c1b); }
+body.night-mode .shop-balance .num { color:#ffd27a; }
+body.night-mode .shop-balance .lbl, body.night-mode .shop-balance .sub { color:#d8bf95; }
+body.night-mode .shop-card .s-cost { background:#43351d; color:#ffd27a; }
+body.night-mode .shop-card .s-short { background:#4a2f1f; color:#ffb58a; }
+body.night-mode .redeem-item { color:#d8c9b4; border-bottom-color:#44392e; }
+body.night-mode .redeem-item .r-cost { color:#ffc46b; }
+body.night-mode .english-stage-head small { color:#6fd0b8; }
+body.night-mode .english-stage-head h3, body.night-mode .english-micro-intro h2,
+body.night-mode .english-micro-panel.ready h2 { color:#d8f0e8; }
+body.night-mode .english-stage-head p, body.night-mode .english-micro-intro p,
+body.night-mode .english-micro-panel.ready p, body.night-mode .english-micro-actions > span { color:#a9c7c0; }
+body.night-mode .english-stage-icon, body.night-mode .english-letter-card { background:#2b403a; }
+body.night-mode .english-course-guide { background:linear-gradient(145deg,#24332e,#252f38); border-color:#3a534b; color:#d8f0e8; }
+body.night-mode .english-course-guide > p { color:#a9c7c0; }
+body.night-mode .english-routine span { background:rgba(255,255,255,.08); }
+body.night-mode .english-routine b { background:#1f7a66; }
+body.night-mode .english-routine small { color:#b8ccc5; }
+body.night-mode .wf-roadmap-bar { color:#a9c7c0; border-top-color:#44505e; }
+body.night-mode .wf-chip { background:#2b403a; color:#8fd8c5; }
+body.night-mode .english-game-card { background:#2e3a36; border-color:#3f5b52; }
+body.night-mode .english-game-card .g-icon { background:#2b403a; color:#7fe0c5; }
+body.night-mode .english-micro-steps span { background:#393027; color:#c7b8a4; }
+body.night-mode .english-micro-steps span.active { background:#1f7a66; color:#fff; }
+body.night-mode .english-micro-card { background:#2e3a36; border-color:#3f5b52; color:#ede3d2; }
+body.night-mode .english-micro-card.played { background:#2b4a40; border-color:#4f9c84; }
+body.night-mode .english-micro-card .em-main { color:#7fe0c5; }
+body.night-mode .english-micro-card small { color:#b8ccc5; }
+body.night-mode .english-micro-card .em-tip { color:#c7b8a4; }
+body.night-mode .english-guided-card { background:#2e3a36; }
+body.night-mode .english-guided-card p { color:#d8f0e8; }
+body.night-mode .eng-guided-option { background:#393027; border-color:#4a5f57; color:#ede3d2; }
+body.night-mode .eng-guided-option.correct { background:#2b4a3a; border-color:#5fb88d; color:#b7f0cd; }
+body.night-mode .english-guided-feedback { color:#8fd3a5; }
+body.night-mode .les-text { color:#f2e6d4; }
+body.night-mode .les-eq { color:#8fc4ff; }
+body.night-mode .les-op { color:#ffc46b; }
+body.night-mode .les-btn.wrong { background:#4a2828; color:#ffb0b0; }
+body.night-mode .difficulty-tier, body.night-mode #scr-game[data-subject] .difficulty-tier { background:#2b3a4a; color:#b8d8f5; }
+body.night-mode .question-progress-track { background:#463b30; }
+body.night-mode .question-hint-panel { background:#2b3038; border-color:#44505e; }
+body.night-mode .question-hint-panel strong { color:#b8d8f5; }
+body.night-mode .question-hint-panel p { color:#c7b8a4; }
+body.night-mode .mat-item, body.night-mode .lab-step { background:#332a22; color:#ede3d2; }
+body.night-mode .mat-item.done { color:#9b8e7e; }
+body.night-mode .safety { background:#3d2828; color:#ffb0b0; }
+body.night-mode .lab-inquiry-block { background:#30283a; border-color:#4a3d5c; }
+body.night-mode .lab-inquiry-block.done { background:#293b30; border-color:#3f6a4f; }
+body.night-mode .lab-inquiry-block h3 { color:#e3d0ff; }
+body.night-mode .lab-inquiry-block p { color:#d4c8e6; }
+body.night-mode .lab-inquiry-block small { color:#9fe0b2; }
+body.night-mode .lab-choice { background:#332a22; border-color:#4a3d5c; color:#e6d8f5; }
+body.night-mode .lab-choice.selected { background:#244434; border-color:#5fb88d; color:#b7f0cd; }
+body.night-mode .lab-choice.wrong { background:#4a2828; border-color:#a55a5a; color:#ffb0b0; }
+body.night-mode .lab-feedback { background:#43351d; color:#ffe0a3; }
+body.night-mode .lab-ready-note { color:#9fe0b2; }
+body.night-mode .lab-old-record { background:#2f3528; color:#c7b8a4; }
 
 /* 周报友好打印样式 */
 @media print {

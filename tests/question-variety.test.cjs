@@ -112,8 +112,10 @@ test('wrong answers cost one star and a new question clears the prior selection'
   assert.equal(previousOptions[0].classList.contains('wrong'), true);
   assert.equal(previousOptions[1].classList.contains('answer-reveal'), true);
   assert.match(feedback.at(-1).note, /扣除 1 颗星星.*正确答案：正确/);
-  previousOptions[1].onclick();
   assert.ok(previousOptions.every(option => option.disabled));
+  assert.equal(context.gameRoundAnswered, 1);
+  previousOptions[1].onclick();
+  assert.equal(lostStars(), 1, 'a wrong question is locked after the first answer');
 
   vm.runInContext('renderQuestion()', context);
   assert.equal(context.currentQ.prompt, '题目二');
