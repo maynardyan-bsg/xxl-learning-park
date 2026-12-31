@@ -46,6 +46,8 @@ const record = (subject, game, question, evidence) => run(
 );
 
 test('questions map to stable, subject-specific knowledge skills', () => {
+  assert.equal(run("masterySkillFor('math','calc10',{prompt:'4 + 5 = ?'})"), 'math_calc10_add');
+  assert.equal(run("masterySkillFor('math','calc10',{prompt:'9 − 4 = ?'})"), 'math_calc10_sub');
   assert.equal(run("masterySkillFor('math','add10',{prompt:'8 + 7 = ?'})"), 'math_carry_add');
   assert.equal(run("masterySkillFor('math','add20',{prompt:'9 + 5 = ?'})"), 'math_make_ten');
   assert.equal(run("masterySkillFor('math','add20',{prompt:'12 + 3 = ?'})"), 'math_add_plain');

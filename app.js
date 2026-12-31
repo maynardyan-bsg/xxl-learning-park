@@ -1274,7 +1274,7 @@ function gameIconName(gameId, subject){
   const icons = {
     'hanzi-shapes':'shapes', py:'chinese', sent:'word', antonym:'opposites', zhengti:'sound',
     measure:'shapes', tone:'sound',
-    'life-tools':'math', word:'word', add10:'math', add20:'math', sub20:'math',
+    'life-tools':'math', word:'word', calc10:'math', add10:'math', add20:'math', sub20:'math',
     compare:'compare', pattern:'pattern', space:'shapes', money:'number', mixed:'math', 'clock-adv':'clock', clock:'clock',
     'en-letters-am':'english', 'en-letters-nz':'english',
     'en-colors':'sound', 'en-animals':'sound', 'en-daily':'sound', 'en-family':'sound', 'en-nature':'sound', 'en-actions':'sound',
@@ -3862,6 +3862,82 @@ const GAMES = {
         options:shuffle([...values].map(v=>({label:String(v), ok:v===answer})))
       };
     }},
+    {id:'calc10', name:'10以内加减法', icon:'🔢', sub:'看图口算 · 加减基础', gen(){
+      const difficulty = currentDifficultyLevel('calc10');
+      const add = Math.random() < .5;
+      const e1Pool = ['🍎','🐥','⭐','🎈','🍋','🍓'];
+      const e2Pool = ['🔵','🍪','🌟','🧸','🌸','🦋'];
+      const opts = answer => {
+        const list = [];
+        for (let v = 0; v <= 10; v++) list.push({label:String(v), ok:v === answer});
+        return list;
+      };
+      if (add){
+        const pairs = [];
+        const minSum = difficulty === 1 ? 2 : (difficulty === 2 ? 6 : 2);
+        const maxSum = difficulty === 1 ? 6 : 10;
+        for (let first = 1; first <= maxSum - 1; first++){
+          for (let second = 1; second <= maxSum - first; second++){
+            if (first + second >= minSum && first + second <= maxSum) pairs.push([first, second]);
+          }
+        }
+        let a, b;
+        if (difficulty === 3 && Math.random() < .15){
+          const n = 1 + Math.floor(Math.random() * 10);
+          [a, b] = Math.random() < .5 ? [n, 0] : [0, n];
+        } else {
+          [a, b] = pairs[Math.floor(Math.random() * pairs.length)];
+        }
+        const sum = a + b;
+        const e1 = e1Pool[Math.floor(Math.random() * e1Pool.length)];
+        const e2 = e2Pool[Math.floor(Math.random() * e2Pool.length)];
+        const row1 = a > 0 ? e1.repeat(a) : '<span style="font-size:15px;color:#8a7860;">（0 个）</span>';
+        const row2 = b > 0 ? e2.repeat(b) : '<span style="font-size:15px;color:#8a7860;">（0 个）</span>';
+        const hintSteps = (a === 0 || b === 0)
+          ? ['一个数加上 0，大小不会变化。','直接看不是 0 的那个数就可以。']
+          : (sum === 10
+            ? ['先数一数第一组有 '+a+' 个，第二组有 '+b+' 个。','想一想 10 的分与合：'+a+' 和 '+b+' 正好凑成 10！']
+            : ['先看第一组有 '+a+' 个，第二组有 '+b+' 个。','从 '+Math.max(a,b)+' 开始，再往后数 '+Math.min(a,b)+' 个。']);
+        return {
+          prompt:a+' + '+b+' = ?',
+          display:'<div class="emoji-row">'+row1+'</div><div style="font-size:26px;font-weight:800;margin:4px 0;">+</div><div class="emoji-row">'+row2+'</div>',
+          hintSteps,
+          explanation:a+' + '+b+' = '+sum+(sum === 10 && a > 0 && b > 0 ? '（'+a+' 和 '+b+' 正好凑成 10）' : '')+'。',
+          options:opts(sum), keypad:true
+        };
+      }
+      const pairs = [];
+      const minA = difficulty === 1 ? 2 : (difficulty === 2 ? 6 : 2);
+      const maxA = difficulty === 1 ? 6 : 10;
+      for (let first = minA; first <= maxA; first++){
+        for (let second = 1; second < first; second++){
+          pairs.push([first, second]);
+        }
+      }
+      let a, b;
+      if (difficulty === 3 && Math.random() < .15){
+        a = 2 + Math.floor(Math.random() * 9);
+        b = Math.random() < .5 ? a : 0;
+      } else {
+        [a, b] = pairs[Math.floor(Math.random() * pairs.length)];
+      }
+      const diff = a - b;
+      const e = e1Pool[Math.floor(Math.random() * e1Pool.length)];
+      const hintSteps = b === 0
+        ? ['拿走 0 个，表示一个也没有少。','原来有 '+a+' 个，现在还是 '+a+' 个。']
+        : (a === b
+          ? ['原来有 '+a+' 个，全部拿走了。','全部拿走后，一个也不剩，就是 0。']
+          : (a === 10
+            ? ['原来正好有 10 个，拿走 '+b+' 个。','想一想 10 可以分成 '+b+' 和几？']
+            : ['原来一共有 '+a+' 个，拿走 '+b+' 个。','从 '+a+' 倒着数 '+b+' 次，或者想一想 '+b+' 加几等于 '+a+'。']));
+      return {
+        prompt:a+' − '+b+' = ?',
+        display:'<div class="emoji-row">'+e.repeat(a)+'</div><div style="font-size:14px;color:#a09070;margin-top:8px;">拿走 '+b+' 个，还剩几个？</div>',
+        hintSteps,
+        explanation:a+' − '+b+' = '+diff+'。',
+        options:opts(diff), keypad:true
+      };
+    }},
     {id:'add10', name:'一位数进位加法', icon:'➕', sub:'一位数进位 · 和超过10', gen(){
       const difficulty = currentDifficultyLevel('add10');
       const minSum = [11, 12, 13][difficulty-1];
@@ -4434,6 +4510,8 @@ const MASTERY_SKILLS = {
   ch_whole:{subject:'chinese', label:'整体认读', gameId:'zhengti'},
   ch_measure:{subject:'chinese', label:'量词搭配', gameId:'measure'},
   ch_tone:{subject:'chinese', label:'拼音四声调', gameId:'tone'},
+  math_calc10_add:{subject:'math', label:'10以内加法', gameId:'calc10'},
+  math_calc10_sub:{subject:'math', label:'10以内减法', gameId:'calc10'},
   math_carry_add:{subject:'math', label:'一位数进位加法', gameId:'add10'},
   math_make_ten:{subject:'math', label:'凑十进位加法', gameId:'add20'},
   math_add_plain:{subject:'math', label:'20以内不进位加法', gameId:'add20'},
@@ -4480,6 +4558,7 @@ function masterySkillFor(subject, gameId, question){
     if (gameId === 'tone') return 'ch_tone';
   }
   if (subject === 'math'){
+    if (gameId === 'calc10') return prompt.includes('+') ? 'math_calc10_add' : 'math_calc10_sub';
     if (gameId === 'add10') return 'math_carry_add';
     if (gameId === 'add20'){
       const m = prompt.match(/(\d+)\s*\+\s*(\d+)/);
@@ -4815,7 +4894,7 @@ function snapshotQuestion(q){
   };
 }
 function questionKey(sid, gid, q){
-  const display = ['add10','add20','sub20','mixed'].includes(gid) ? '' : q.display;
+  const display = ['calc10','add10','add20','sub20','mixed'].includes(gid) ? '' : q.display;
   return JSON.stringify([sid, gid, q.prompt, q.speech || '', q.autoSpeech || '', display]);
 }
 function recordWrong(sid, gid, question, answer){
@@ -5469,6 +5548,84 @@ async function pullGitHubBackup(){
     return false;
   } finally {
     setGitHubSyncBusy(false);
+  }
+}
+function setLocalBackupStatus(message, isError){
+  const el = $('#localBackupStatus');
+  if (!el) return;
+  el.textContent = message || '';
+  el.classList.toggle('error', !!isError);
+}
+function exportLocalBackupFile(){
+  try {
+    if (!window.GitHubSync) throw new Error('备份模块尚未加载，请刷新页面重试');
+    const profileIds = PROFILES.map(profile => profile.id);
+    const backup = window.GitHubSync.collectBackup(localStorage, profileIds);
+    const text = JSON.stringify(backup, null, 2);
+    const datePart = todayStr(new Date());
+    const filename = 'xxl-learning-backup-' + datePart + '.json';
+    const blob = new Blob([text], {type:'application/json;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setLocalBackupStatus('已导出：' + filename + '（共 ' + Object.keys(backup.profiles).length + ' 个孩子档案，约 ' + Math.max(1, Math.ceil(text.length / 1024)) + ' KB）');
+    toast('✅ 备份文件已导出');
+    return true;
+  } catch(error){
+    setLocalBackupStatus(error.message || '导出失败，请稍后重试', true);
+    sfx('wrong');
+    return false;
+  }
+}
+function triggerLocalBackupImport(){
+  const input = $('#localBackupFileInput');
+  if (input) input.click();
+}
+function readFileAsText(file){
+  if (file && typeof file.text === 'function') return file.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('读取备份文件失败，请重新选择'));
+    reader.readAsText(file, 'utf-8');
+  });
+}
+async function importLocalBackupFile(input){
+  const file = input && input.files && input.files[0];
+  if (!file) return false;
+  try {
+    if (!window.GitHubSync) throw new Error('备份模块尚未加载，请刷新页面重试');
+    const text = await readFileAsText(file);
+    const profileIds = PROFILES.map(profile => profile.id);
+    const backup = window.GitHubSync.parseBackupFileText(text, profileIds);
+    const savedTime = backup.createdAt ? new Date(backup.createdAt).toLocaleString('zh-CN') : '未知时间';
+    const names = Object.keys(backup.profiles).map(id => {
+      const profile = PROFILES.find(item => item.id === id);
+      return profile ? profile.name : id;
+    }).join('、');
+    if (!confirm('备份文件时间：' + savedTime + '\n包含档案：' + (names || '无') + '\n\n确认用这份备份覆盖当前浏览器的学习记录吗？')){
+      return false;
+    }
+    try {
+      const previous = window.GitHubSync.collectBackup(localStorage, profileIds);
+      localStorage.setItem('xxl4-before-file-restore', JSON.stringify(previous));
+    } catch(e){}
+    const applied = window.GitHubSync.applyBackup(localStorage, backup, profileIds);
+    setLocalBackupStatus('恢复成功：已导入 ' + applied.profiles + ' 个孩子档案，正在重新加载页面……');
+    toast('✅ 已恢复本地备份文件');
+    setTimeout(() => location.reload(), 800);
+    return true;
+  } catch(error){
+    setLocalBackupStatus(error.message || '导入失败，请检查文件是否正确', true);
+    sfx('wrong');
+    return false;
+  } finally {
+    if (input) input.value = '';
   }
 }
 function openMainTab(tab){
@@ -6177,6 +6334,7 @@ function renderQuestion(savedQuestion){
       if (questionLocked) return;
       if (event && event.detail > 0 && typeof btn.blur === 'function') btn.blur();
       const selectedOption = q.options[+btn.dataset.i];
+      if (q.clockTask && clockControl && clockControl.stopAnimation) clockControl.stopAnimation(true);
       const o = q.clockTask
         ? {
           ...selectedOption,
@@ -6206,6 +6364,7 @@ function renderQuestion(savedQuestion){
         btn.classList.add('correct');
         box.querySelectorAll('.opt').forEach(b => b.disabled = true);
         box.querySelectorAll('[data-clock-action]').forEach(b => b.disabled = true);
+        if (clockControl && clockControl.setDisabled) clockControl.setDisabled(true);
         if (reviewSession){
           showFeedback(true, '可以在复习本中标记是否掌握');
         } else {

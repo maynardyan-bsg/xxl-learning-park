@@ -219,8 +219,18 @@ window.GitHubSync = (() => {
     backup.backupCreatedAt = envelope.createdAt || backup.createdAt;
     return backup;
   }
+  function parseBackupFileText(text, profileIds){
+    let data;
+    try { data = JSON.parse(String(text || '')); }
+    catch(e){ throw new Error('备份文件不是有效的 JSON 格式，请选择导出的 .json 备份文件'); }
+    if (data && data.algorithm === 'AES-256-GCM' && data.cipher){
+      throw new Error('这是加密的 GitHub 云备份文件，请使用「GitHub 云备份」并输入口令恢复');
+    }
+    validateBackup(data, profileIds);
+    return data;
+  }
   return {
-    collectBackup, validateBackup, applyBackup,
+    collectBackup, validateBackup, applyBackup, parseBackupFileText,
     encryptBackup, decryptBackup,
     normalizeConfig, uploadBackup, downloadBackup
   };

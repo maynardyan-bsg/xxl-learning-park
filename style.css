@@ -41,15 +41,19 @@ html {
   width:100%; max-width:100%; overflow-x:hidden; -webkit-text-size-adjust:100%;
   touch-action:pan-x pan-y; overscroll-behavior-x:none;
 }
+*, *::before, *::after {
+  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+}
 body {
   font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   background:var(--color-page);
   width:100%; max-width:100%; min-height:100vh; min-height:100dvh; overflow-x:hidden; color: var(--color-ink);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  -webkit-touch-callout:none; text-size-adjust:100%;
+  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; text-size-adjust:100%;
 }
 button { min-height:44px; font-family:inherit; font-size:16px; touch-action:manipulation; -webkit-tap-highlight-color:rgba(0,0,0,.06); }
-input, select, textarea { font-size:16px; touch-action:manipulation; -webkit-user-select:text; user-select:text; }
+input, select, textarea { font-size:16px; touch-action:manipulation; -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; }
+[contenteditable="true"] { -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
   outline:3px solid #4f87b5; outline-offset:3px;
 }
@@ -902,6 +906,15 @@ footer b { color: #7a6a50; }
 .clock-task-display { max-width:520px; margin:10px auto 14px; padding:14px; border-radius:22px; background:linear-gradient(180deg,#fffdf5,#fff3dc); }
 .clock-practice { text-align:center; }
 .math-clock { display:block; width:min(280px, 78vw); height:auto; margin:0 auto 8px; filter:drop-shadow(0 6px 8px rgba(118,83,45,.12)); }
+.math-clock.interactive { touch-action:none; user-select:none; -webkit-user-select:none; }
+.clock-minute-arc { stroke:rgba(66,124,163,.24); stroke-width:11; stroke-linecap:round; }
+.clock-hour-arc { stroke:rgba(209,108,71,.46); stroke-width:11; stroke-linecap:round; }
+.clock-hour-origin { stroke:rgba(209,108,71,.45); stroke-width:4; stroke-dasharray:4 4; stroke-linecap:round; transition:opacity .15s; }
+.clock-minute-handle { cursor:grab; touch-action:none; }
+.clock-minute-knob { fill:#427ca3; stroke:#fff; stroke-width:2.5; filter:drop-shadow(0 2px 3px rgba(34,76,108,.28)); transition:transform .12s; }
+.clock-minute-knob-dot { fill:#fff; pointer-events:none; }
+.math-clock.dragging .clock-minute-handle, .clock-minute-handle:active { cursor:grabbing; }
+.math-clock.dragging .clock-minute-knob { fill:#2c6690; }
 .math-life-clock { margin:6px auto 14px; padding:14px 8px 4px; border-radius:20px; background:linear-gradient(180deg,#fffdf5,#fff3dc); }
 .math-life-clock .math-clock { margin-bottom:0; }
 .clock-number-option { cursor:pointer; outline:none; }
@@ -913,6 +926,32 @@ footer b { color: #7a6a50; }
 .clock-number-option:focus-visible circle { stroke:#2e7dd1; stroke-width:3; }
 .clock-practice-guidance { min-height:34px; margin:4px 0 6px; color:#715f4a; font-size:15px; font-weight:600; line-height:1.5; }
 .clock-practice-guidance b { color:#9d4f23; font-size:17px; }
+.clock-clockwise-panel {
+  max-width:420px; margin:8px auto 12px; padding:11px 13px 12px; border-radius:18px;
+  border:1.5px solid #e7d4b3; background:#fffaf0; box-shadow:0 2px 8px rgba(154,108,45,.07);
+}
+.clock-sweep-note {
+  margin-bottom:8px; padding:6px 10px; border-radius:12px;
+  background:#f6efe2; color:#6d5840; font-size:13px; font-weight:700; line-height:1.45;
+}
+.clock-sweep-note.active { background:#edf5fb; color:#2b5c80; }
+.clock-sweep-note.reverse { background:#fff2e8; color:#a35224; }
+.clock-slider-row { display:flex; align-items:center; gap:9px; margin:4px 0 10px; }
+.clock-slider-edge { flex:0 0 auto; font-size:12px; font-weight:700; color:#876f54; }
+.clock-minute-slider {
+  flex:1; min-width:0; height:32px; margin:0; accent-color:#427ca3; cursor:pointer;
+}
+.clock-clockwise-buttons { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.clock-cw-btn {
+  min-height:42px; padding:7px 8px; border:1.5px solid #c7dceb; border-radius:13px;
+  background:#f3f9fd; color:#2c5e82; font:inherit; font-size:13px; font-weight:800;
+  cursor:pointer; transition:transform .12s,background .15s,border-color .15s;
+}
+.clock-cw-btn:hover { background:#e6f3fb; border-color:#8cb9d9; }
+.clock-cw-btn:active { transform:scale(.97); }
+.clock-cw-btn.play { border-color:#e5b884; background:#fff3df; color:#9a511e; }
+.clock-cw-btn.play:hover { background:#ffe8c4; border-color:#d89a4d; }
+.clock-cw-btn.play.playing { border-color:#d16c47; background:#fde4d8; color:#9d3719; }
 .clock-picker-title { margin:2px 0 9px; color:#7c6b57; font-size:14px; font-weight:700; }
 .clock-practice-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; max-width:410px; margin:0 auto; }
 .clock-practice-actions .clock-time-option {
@@ -1604,6 +1643,16 @@ header {
 /* 家长中心折叠抽屉 */
 .parent-meta-row { display:grid; grid-template-columns:1fr; gap:10px; margin-top:14px; }
 .parent-meta-row .parent-center-time { margin-top:0; }
+.parent-local-backup { margin-bottom:14px; padding:16px 18px; }
+.parent-local-backup-head { display:flex; align-items:flex-start; gap:12px; margin-bottom:12px; }
+.parent-local-backup-head > span { font-size:28px; line-height:1.1; }
+.parent-local-backup-head b { display:block; font-size:16px; color:#5a432a; margin-bottom:3px; }
+.parent-local-backup-head p { margin:0; font-size:13px; color:#776858; line-height:1.5; }
+.parent-local-backup-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.parent-local-backup-actions .les-btn { flex:1 1 180px; }
+.parent-backup-status { margin:10px 0 0; font-size:13px; font-weight:700; color:#2b7a4b; min-height:0; }
+.parent-backup-status:empty { display:none; }
+.parent-backup-status.error { color:#c0392b; }
 .parent-drawers { display:grid; grid-template-columns:1fr; gap:12px; margin-top:14px; }
 .parent-drawer { margin-top:0; padding:0; overflow:hidden; }
 .parent-drawer-summary {
@@ -1682,7 +1731,17 @@ header {
 
   /* 家长中心双栏：两张状态卡并排 + 抽屉双栏 */
   .parent-meta-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-  .parent-drawers { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; }
+  .parent-local-backup { margin-bottom:14px; padding:16px 18px; }
+.parent-local-backup-head { display:flex; align-items:flex-start; gap:12px; margin-bottom:12px; }
+.parent-local-backup-head > span { font-size:28px; line-height:1.1; }
+.parent-local-backup-head b { display:block; font-size:16px; color:#5a432a; margin-bottom:3px; }
+.parent-local-backup-head p { margin:0; font-size:13px; color:#776858; line-height:1.5; }
+.parent-local-backup-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.parent-local-backup-actions .les-btn { flex:1 1 180px; }
+.parent-backup-status { margin:10px 0 0; font-size:13px; font-weight:700; color:#2b7a4b; min-height:0; }
+.parent-backup-status:empty { display:none; }
+.parent-backup-status.error { color:#c0392b; }
+.parent-drawers { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; }
   .parent-drawer-wide { grid-column:1/-1; }
 
   /* 学科关卡、绘本书架、科学实验 3 列展示 */
@@ -1847,6 +1906,20 @@ body.night-mode .hanzi-topic-card .topic-description, body.night-mode .pinyin-un
 body.night-mode .hanzi-class-progress, body.night-mode .pinyin-lesson-progress,
 body.night-mode .pinyin-lesson-summary, body.night-mode .pinyin-lesson-note,
 body.night-mode .pinyin-lesson-example, body.night-mode .hanzi-class-clue,
+body.night-mode .clock-task-display, body.night-mode .math-life-clock { background:linear-gradient(180deg,#332a22,#2b231c); }
+body.night-mode .clock-practice-guidance, body.night-mode .clock-picker-title, body.night-mode .clock-slider-edge { color:#c7b8a4; }
+body.night-mode .clock-practice-guidance b { color:#ffc46b; }
+body.night-mode .clock-clockwise-panel { background:#2e261f; border-color:#4c3f32; }
+body.night-mode .clock-sweep-note { background:#393027; color:#d8c9b4; }
+body.night-mode .clock-sweep-note.active { background:#243544; color:#a9d4f5; }
+body.night-mode .clock-sweep-note.reverse { background:#412d21; color:#ffc299; }
+body.night-mode .clock-cw-btn { background:#253442; border-color:#43607a; color:#b3daf7; }
+body.night-mode .clock-cw-btn.play { background:#42331f; border-color:#785b30; color:#ffd799; }
+body.night-mode .clock-cw-btn.play.playing { background:#4c2b23; border-color:#a85741; color:#ffc0ad; }
+body.night-mode .clock-practice-actions .clock-time-option { background:#342b23; border-color:#534536; color:#f0e4d2; }
+body.night-mode .clock-time-option small { color:#c7b8a4; }
+body.night-mode .clock-time-option.selected { background:#473822; border-color:#b88635; }
+body.night-mode .clock-practice-secondary button { background:#393027; border-color:#534638; color:#ede3d2; }
 body.night-mode .hanzi-class-similar, body.night-mode .hanzi-class-complete p { color:#c7b8a4; }
 body.night-mode .hanzi-class-words span { background:#3a3025; color:#f2e6d4; }
 body.night-mode .hanzi-class-words strong { color:#ff9a8f; }
@@ -1909,6 +1982,10 @@ body.night-mode .picker-card .p-name { color:#f2e6d4; }
 body.night-mode .picker-card .p-stars { color:#ffc46b; }
 body.night-mode .profile-picker p { color:#c7b8a4; }
 body.night-mode .btn-cancel { background:#393027; color:#ede3d2; border-color:#534638; }
+body.night-mode .parent-local-backup-head b { color:#f2e6d4; }
+body.night-mode .parent-local-backup-head p { color:#c7b8a4; }
+body.night-mode .parent-backup-status { color:#8fd3a5; }
+body.night-mode .parent-backup-status.error { color:#ff9a8f; }
 body.night-mode .parent-drawer-summary { color:#f0e4d2; }
 body.night-mode .parent-drawer-summary small { background:#3a3025; color:#d9c7ad; }
 body.night-mode .parent-drawer[open] > .parent-drawer-summary { background:#332a22; border-bottom-color:#473c30; }

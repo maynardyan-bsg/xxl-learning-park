@@ -139,3 +139,128 @@ test('clock is moved into the math game and removed math tools stay gone', () =>
   assert.match(worker, /'clock-practice\.js'/);
   assert.doesNotMatch(worker, /'math-tools\.js'/);
 });
+
+test('gradual clockwise minute controls show smooth hour-hand progression and clockwise trails', () => {
+  const html = ClockPractice.markup(180);
+  assert.match(html, /data-clock-slider/);
+  assert.match(html, /data-clock-minute-handle/);
+  assert.match(html, /data-clock-minute-arc/);
+  assert.match(html, /data-clock-hour-arc/);
+  assert.match(html, /data-clock-hour-origin/);
+  assert.match(html, /data-clock-action="step-5"/);
+  assert.match(html, /data-clock-action="step-15"/);
+  assert.match(html, /data-clock-action="play-clockwise"/);
+  assert.match(html, /class="clock-cw-guide"/);
+
+  const staticHtml = ClockPractice.markup(180, {controls:false, readout:false});
+  assert.doesNotMatch(staticHtml, /data-clock-slider|data-clock-minute-handle|data-clock-hour-arc|clock-cw-guide/);
+
+  assert.deepEqual(JSON.parse(JSON.stringify(model.formatTime(195))), {label:'3 点 15 分', digital:'3:15'});
+  assert.match(model.guidance(195), /长针顺时针指向 3，短针离开 3 正慢慢走向 4/);
+  assert.match(model.sweepSummary(180, 30), /半圈（30分钟）.*3 和 4 正中间/);
+  assert.match(model.sweepSummary(180, 60), /1 整圈.*从 3 走到 4/);
+  assert.match(model.sweepSummary(180, -10), /逆时针.*1→2→3/);
+  assert.equal(model.arcPath(120, 120, 48, 90, 0), '');
+  assert.match(model.arcPath(120, 120, 48, 90, 15), /^M .* A 48 48 0 0 1 /);
+  assert.match(model.arcPath(120, 120, 72, 0, 360), /A 72 72 0 1 1 .* A 72 72 0 1 1/);
+
+  function element(dataset = {}){
+    const classes = new Set();
+    return {
+      attributes:{}, dataset, innerHTML:'', textContent:'', value:'0', disabled:false, listeners:{},
+      classList:{
+        add(name){ classes.add(name); },
+        remove(name){ classes.delete(name); },
+        toggle(name, force){ if (force) classes.add(name); else classes.delete(name); },
+        contains:name => classes.has(name)
+      },
+      setAttribute(name, value){ this.attributes[name] = String(value); },
+      addEventListener(name, callback){ this.listeners[name] = callback; },
+      getBoundingClientRect(){ return {left:0, top:0, width:240, height:240}; }
+    };
+  }
+  const face = element();
+  const hour = element();
+  const minute = element();
+  const handle = element();
+  const minuteArc = element();
+  const hourArc = element();
+  const hourOrigin = element();
+  const guidance = element();
+  const sweepNote = element();
+  const slider = element();
+  const numbers = Array.from({length:12}, (_, index) => element({clockNumber:String(index+1)}));
+  const actions = ['step-5','step-15','play-clockwise','set-whole','set-half','undo','reset']
+    .map(name => element({clockAction:name}));
+  const container = {
+    dataset:{},
+    querySelector(selector){
+      return {
+        '[data-clock-face]':face, '[data-clock-hour]':hour, '[data-clock-minute]':minute,
+        '[data-clock-minute-handle]':handle, '[data-clock-minute-arc]':minuteArc,
+        '[data-clock-hour-arc]':hourArc, '[data-clock-hour-origin]':hourOrigin,
+        '[data-clock-guidance]':guidance, '[data-clock-sweep-note]':sweepNote,
+        '[data-clock-slider]':slider
+      }[selector] || null;
+    },
+    querySelectorAll(selector){
+      if (selector === '[data-clock-action]') return actions;
+      if (selector === '[data-clock-number]') return numbers;
+      return [];
+    }
+  };
+
+  const control = ClockPractice.bind(container, 180);
+  assert.equal(control.getLabel(), '3 点整');
+  assert.equal(hourOrigin.attributes.opacity, '0');
+  assert.equal(hourArc.attributes.d, '');
+
+  // Gradually slide minute hand clockwise: 0 -> 15 -> 30 -> 60
+  slider.listeners.pointerdown();
+  slider.value = '15';
+  slider.listeners.input();
+  assert.equal(control.getMinutes(), 195);
+  assert.equal(control.getLabel(), '3 点 15 分');
+  assert.equal(hour.attributes.transform, 'rotate(97.5 120 120)');
+  assert.equal(minute.attributes.transform, 'rotate(90 120 120)');
+  assert.equal(handle.attributes.transform, 'rotate(90 120 120)');
+  assert.equal(hourOrigin.attributes.opacity, '1');
+  assert.equal(hourOrigin.attributes.transform, 'rotate(90 120 120)');
+  assert.ok(hourArc.attributes.d.startsWith('M '));
+  assert.ok(minuteArc.attributes.d.startsWith('M '));
+  assert.equal(actions[3].attributes['aria-pressed'], 'false');
+  assert.equal(actions[4].attributes['aria-pressed'], 'false');
+
+  slider.value = '60';
+  slider.listeners.input();
+  slider.listeners.change();
+  assert.equal(control.getMinutes(), 240);
+  assert.equal(control.getLabel(), '4 点整');
+  assert.equal(hour.attributes.transform, 'rotate(120 120 120)');
+  assert.match(sweepNote.textContent, /1 整圈.*从 3 走到 4/);
+
+  // Undo reverts the entire slide in one step
+  actions[5].onclick();
+  assert.equal(control.getMinutes(), 180);
+  assert.equal(hourOrigin.attributes.opacity, '0');
+
+  // Step buttons advance clockwise smoothly
+  actions[0].onclick();
+  assert.equal(control.getMinutes(), 185);
+  assert.equal(hour.attributes.transform, 'rotate(92.5 120 120)');
+  actions[1].onclick();
+  assert.equal(control.getMinutes(), 200);
+  assert.equal(hour.attributes.transform, 'rotate(100 120 120)');
+
+  // Direct dragging on minute handle across 12 advances hour clockwise
+  control.setMinutes(235); // 3:55 (minute at 330 deg)
+  handle.listeners.pointerdown({pointerId:1, clientX:85, clientY:60, preventDefault(){}});
+  // Move clockwise to 12 o'clock (0 deg) then 1 o'clock (30 deg -> 4:05)
+  handle.listeners.pointermove({pointerId:1, clientX:120, clientY:40});
+  handle.listeners.pointermove({pointerId:1, clientX:160, clientY:50});
+  handle.listeners.pointerup({pointerId:1});
+  assert.equal(control.getMinutes(), 245);
+  assert.equal(control.getLabel(), '4 点 5 分');
+  assert.equal(control.getSweepDelta(), 10);
+  assert.equal(hour.attributes.transform, 'rotate(122.5 120 120)');
+});

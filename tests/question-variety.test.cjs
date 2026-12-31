@@ -268,6 +268,29 @@ test('expanded fixed question banks have valid, distinct answers and sufficient 
     applyQuestionDifficulty(GAMES.math.find(game => game.id === 'compare').gen(), 'compare')
       .options.map(option => option.label))`, context));
   assert.deepEqual(baseCompareOptions.sort(), ['<','=','>']);
+  const calc10Levels = [1,2,3].map(level => {
+    context.currentDifficultyLevel = () => level;
+    const questions = JSON.parse(vm.runInContext(`JSON.stringify(Array.from({length:300}, () =>
+      GAMES.math.find(game => game.id === 'calc10').gen()))`, context));
+    let addCount = 0, subCount = 0;
+    const allValid = questions.every(question => {
+      const m = question.prompt.match(/^(\d+) ([+−]) (\d+) = \?$/);
+      if (!m) return false;
+      const a = Number(m[1]), op = m[2], b = Number(m[3]);
+      const ans = op === '+' ? a + b : a - b;
+      if (op === '+') addCount++; else subCount++;
+      const maxOperand = level === 1 ? 6 : 10;
+      return a >= 0 && b >= 0 && a <= maxOperand && b <= maxOperand
+        && ans >= 0 && ans <= maxOperand
+        && question.keypad === true
+        && question.options.length === 11
+        && question.options.filter(option => option.ok).length === 1
+        && question.options.find(option => option.ok).label === String(ans)
+        && Array.isArray(question.hintSteps) && question.hintSteps.length >= 2;
+    });
+    return {allValid, addCount, subCount};
+  });
+  assert.ok(calc10Levels.every(level => level.allValid && level.addCount > 80 && level.subCount > 80));
   const additionLevels = [1,2,3].map(level => {
     context.currentDifficultyLevel = () => level;
     const questions = JSON.parse(vm.runInContext(`JSON.stringify(Array.from({length:300}, () =>

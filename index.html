@@ -12,6 +12,12 @@
   document.addEventListener('touchmove', function(event){
     if (event.touches && event.touches.length > 1) event.preventDefault();
   }, {passive:false});
+  document.addEventListener('selectstart', function(event){
+    var target = event.target;
+    if (!target || !target.closest || !target.closest('input, select, textarea, [contenteditable="true"]')){
+      event.preventDefault();
+    }
+  }, {passive:false});
 })();
 </script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -122,6 +128,21 @@
         </p>
       </div>
     </div>
+  </div>
+  <div class="card parent-panel-card parent-local-backup" id="parentLocalBackupCard">
+    <div class="parent-local-backup-head">
+      <span>📦</span>
+      <div>
+        <b>本地文件备份（免 Token）</b>
+        <p>导出两个孩子的学习记录为 JSON 文件，通过隔空投送 / iCloud / 微信发到 iPad 或电脑即可一键恢复。</p>
+      </div>
+    </div>
+    <div class="parent-local-backup-actions">
+      <button type="button" class="les-btn primary" id="localBackupExportBtn" onclick="exportLocalBackupFile()">⬇ 一键导出备份文件</button>
+      <button type="button" class="les-btn" id="localBackupImportBtn" onclick="triggerLocalBackupImport()">⬆ 导入备份文件恢复</button>
+      <input type="file" id="localBackupFileInput" accept=".json,application/json" hidden onchange="importLocalBackupFile(this)">
+    </div>
+    <p class="parent-backup-status" id="localBackupStatus" role="status" aria-live="polite"></p>
   </div>
   <div class="parent-drawers">
     <details class="card parent-panel-card parent-drawer" id="parentCustomHanziCard" open></details>

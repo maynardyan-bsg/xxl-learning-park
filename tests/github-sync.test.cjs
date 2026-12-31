@@ -151,3 +151,34 @@ test('GitHub backup screen and parent-center entry are wired into the app and of
   assert.match(worker, /CACHE = 'xxl-v\d+'/);
   assert.match(worker, /'audio-manifest\.js'/);
 });
+
+test('local JSON backup file export and import validate data and reject encrypted envelopes', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(html, /id="localBackupExportBtn"/);
+  assert.match(html, /id="localBackupImportBtn"/);
+  assert.match(html, /id="localBackupFileInput"/);
+  assert.match(app, /function exportLocalBackupFile\(\)/);
+  assert.match(app, /async function importLocalBackupFile\(input\)/);
+
+  const source = new MemoryStorage({
+    'xxl4-shuyao-stars':'{"calc10":8}',
+    'xxl4-shuyi-stars':'{"clock":5}',
+    'xxl4-active':'shuyao',
+    'xxl4-github-sync-config':'{"token":"secret"}'
+  });
+  const exported = sync.collectBackup(source, ['shuyao','shuyi']);
+  const parsed = sync.parseBackupFileText(JSON.stringify(exported), ['shuyao','shuyi']);
+  assert.equal(parsed.profiles.shuyao.stars, '{"calc10":8}');
+  assert.equal(parsed.profiles.shuyi.stars, '{"clock":5}');
+  const target = new MemoryStorage({'xxl4-shuyao-stars':'{"calc10":1}'});
+  sync.applyBackup(target, parsed, ['shuyao','shuyi']);
+  assert.equal(target.getItem('xxl4-shuyao-stars'), '{"calc10":8}');
+  assert.equal(target.getItem('xxl4-shuyi-stars'), '{"clock":5}');
+
+  assert.throws(() => sync.parseBackupFileText('not-json', ['shuyao']), /有效的 JSON/);
+  assert.throws(
+    () => sync.parseBackupFileText(JSON.stringify({algorithm:'AES-256-GCM', cipher:{iv:'a', data:'b'}}), ['shuyao']),
+    /加密的 GitHub 云备份文件/
+  );
+});

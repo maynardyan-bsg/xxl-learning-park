@@ -19,6 +19,13 @@ test('iPad viewport prevents accidental page zoom and avoids input focus zoom', 
   assert.match(css, /\.github-sync-form input \{[^}]*font-size:16px/);
 });
 
+test('iPad text selection is disabled globally while keeping form fields editable', () => {
+  assert.match(css, /-webkit-user-select:none;\s*user-select:none;\s*-webkit-touch-callout:none;/);
+  assert.match(css, /input, select, textarea \{[^}]*-webkit-user-select:text;\s*user-select:text;\s*-webkit-touch-callout:default;/);
+  assert.match(css, /\[contenteditable="true"\] \{[^}]*-webkit-user-select:text;\s*user-select:text;/);
+  assert.match(html, /addEventListener\('selectstart'/);
+});
+
 test('iPad mini and Pro layouts include tablet spacing, landscape, and coarse-touch rules', () => {
   assert.match(css, /@media \(min-width:600px\) and \(max-width:900px\)/);
   assert.match(css, /@media \(orientation:landscape\) and \(max-height:850px\) and \(pointer:coarse\)/);
