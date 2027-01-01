@@ -80,12 +80,19 @@ test('dress-up purchases immediately equip items and owned items can be worn aga
   assert.equal(initial, setupDressup().run('renderVirtualCharacter(getDressupState())'));
   const productArt = JSON.parse(app.run(`JSON.stringify(DRESSUP_ITEMS.map(item =>
     renderDressupItemIcon(item)))`));
-  assert.equal(productArt.length, 22);
-  assert.ok(productArt.every(svg => svg.startsWith('<svg class="dressup-item-art"')));
+  assert.equal(productArt.length, 36);
+  assert.ok(productArt.every(svg => svg.startsWith('<svg class="dressup-item-art"') && svg.includes('class="virtual-layer')));
   const costs = JSON.parse(app.run('JSON.stringify(DRESSUP_ITEMS.map(item => item.cost))'));
-  assert.deepEqual(costs, [50,80,60,70,100,90,120,180,150,200,110,90,140,35,40,45,50,15,20,25,0,0]);
+  assert.deepEqual(costs, [
+    50,80,60,70,100,90,120,180,150,200,110,90,140,35,40,45,50,15,20,25,0,0,
+    65,85,130,75,160,220,170,55,45,95,110,80,95,30
+  ]);
   const names = JSON.parse(app.run('JSON.stringify(DRESSUP_ITEMS.map(item => item.name))'));
   assert.ok(names.includes('公主长卷发') && names.includes('甜美双马尾') && names.includes('花苞丸子头'));
+  assert.ok(names.includes('软萌兔耳发箍') && names.includes('春日花环') && names.includes('童话长麻花辫')
+    && names.includes('草莓蛋糕裙') && names.includes('人鱼泡泡裙') && names.includes('彩虹蝴蝶翅')
+    && names.includes('软绵绵小兔玩偶') && names.includes('彩虹小晴伞') && names.includes('小猫咪斜挎包')
+    && names.includes('星光小短靴'));
   assert.ok(names.includes('爱心腮红贴') && names.includes('星星亮片贴')
     && names.includes('小彩虹贴纸') && names.includes('樱花贴纸'));
   assert.match(source, /const DRESSUP_CATEGORIES = \[[\s\S]*?\{id:'hairstyle', name:'发型'\}[\s\S]*?\{id:'sticker', name:'可爱贴纸'\}/);

@@ -20,8 +20,10 @@ function setup(questionGenerator, interactive = false){
   const box = interactive ? {
     _innerHTML:'',
     options:[],
+    appended:[],
     set innerHTML(value){
       this._innerHTML = value;
+      this.appended = [];
       this.options = Array.from(value.matchAll(/<button class="opt" data-i="(\d+)"/g), match => ({
         dataset:{i:match[1]}, classList:makeClassList(), disabled:false, onclick:null
       }));
@@ -30,9 +32,11 @@ function setup(questionGenerator, interactive = false){
     querySelectorAll(selector){ return selector === '.opt' ? this.options : []; },
     querySelector(selector){
       const match = selector.match(/data-i="(\d+)"/);
-      return match ? this.options.find(option => option.dataset.i === match[1]) || null : null;
+      if (match) return this.options.find(option => option.dataset.i === match[1]) || null;
+      if (selector === '.wrong-review-panel') return this.appended.find(node => node.className === 'wrong-review-panel') || null;
+      return null;
     },
-    appendChild(){}
+    appendChild(child){ this.appended.push(child); }
   } : {innerHTML:'', querySelectorAll:() => [], querySelector:() => null};
   const gameCard = {classList:makeClassList(), offsetWidth:0};
   const feedback = [];
@@ -55,7 +59,10 @@ function setup(questionGenerator, interactive = false){
     loseStar:() => { lostStars++; return true; }, showFeedback:(ok,note) => feedback.push({ok,note}),
     addStar(){}, dailyEvent(){},
     document:{createElement:() => ({
-      className:'', textContent:'', disabled:false, setAttribute(){}, append(){}, appendChild(){}
+      className:'', textContent:'', disabled:false, children:[],
+      setAttribute(){},
+      append(...nodes){ this.children.push(...nodes); },
+      appendChild(node){ this.children.push(node); }
     })},
     clearTimeout(){}, setTimeout(){ return 1; },
   });
@@ -114,10 +121,15 @@ test('wrong answers cost one star and a new question clears the prior selection'
   assert.match(feedback.at(-1).note, /扣除 1 颗星星.*正确答案：正确/);
   assert.ok(previousOptions.every(option => option.disabled));
   assert.equal(context.gameRoundAnswered, 1);
+  assert.equal(context.nextTimer, null, 'wrong answers stay on the current question without auto-advancing');
+  const reviewPanel = box.appended.find(node => node.className === 'wrong-review-panel');
+  assert.ok(reviewPanel, 'wrong answers render an inline explanation panel');
+  const nextBtn = reviewPanel.children.find(node => String(node.className || '').includes('wrong-review-next'));
+  assert.ok(nextBtn && /下一题/.test(nextBtn.textContent));
   previousOptions[1].onclick();
   assert.equal(lostStars(), 1, 'a wrong question is locked after the first answer');
 
-  vm.runInContext('renderQuestion()', context);
+  nextBtn.onclick();
   assert.equal(context.currentQ.prompt, '题目二');
   assert.match(box.innerHTML, /第 <b>2<\/b> \/ 10 题/);
   assert.equal(context.gameRoundAnswered, 1);

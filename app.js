@@ -1569,12 +1569,28 @@ const DRESSUP_ITEMS = [
   {id:'clover-sticker', slot:'templeSticker', name:'幸运四叶草贴', desc:'额角贴一枚清新的四叶草，带来满满好运', cost:20, category:'sticker', theme:'fairy'},
   {id:'pinwheel', slot:'hand', name:'彩虹小风车', desc:'风一吹就转呀转的七彩小风车', cost:25, category:'hand', theme:'sweet'},
   {id:'star-beret', slot:'head', name:'星光小贝雷帽', desc:'软萌小贝雷帽，连续打卡 3 天自动免费赠送', cost:0, unlockBadge:'streak3', unlockLabel:'连续打卡 3 天', category:'head', theme:'sweet'},
-  {id:'aurora-dress', slot:'dress', name:'七日星愿礼服', desc:'蓝紫星愿小礼服，连续打卡 7 天自动免费赠送', cost:0, unlockBadge:'streak7', unlockLabel:'连续打卡 7 天', category:'outfit', theme:'fairy'}
+  {id:'aurora-dress', slot:'dress', name:'七日星愿礼服', desc:'蓝紫星愿小礼服，连续打卡 7 天自动免费赠送', cost:0, unlockBadge:'streak7', unlockLabel:'连续打卡 7 天', category:'outfit', theme:'fairy'},
+  {id:'bunny-ears', slot:'head', name:'软萌兔耳发箍', desc:'高高翘起的奶油粉兔耳朵，配一朵蝴蝶结', cost:65, category:'head', theme:'sweet'},
+  {id:'flower-wreath', slot:'hair', name:'春日花环', desc:'缀满樱花与雏菊的清新小花环', cost:85, category:'head', theme:'fairy'},
+  {id:'braid-princess', slot:'hairstyle', name:'童话长麻花辫', desc:'垂落肩侧的温柔麻花辫，点缀珍珠小花', cost:130, category:'hairstyle', theme:'princess'},
+  {id:'bob-cat', slot:'hairstyle', name:'俏皮猫耳短发', desc:'头顶一对软萌小猫耳发髻的灵动短发', cost:75, category:'hairstyle', theme:'sweet'},
+  {id:'strawberry-dress', slot:'dress', name:'草莓蛋糕裙', desc:'奶油花边叠层裙摆，点缀甜甜的小草莓', cost:160, category:'outfit', theme:'sweet'},
+  {id:'mermaid-dress', slot:'dress', name:'人鱼泡泡裙', desc:'海蓝渐紫的贝壳鱼尾礼服，闪着珍珠泡泡', cost:220, category:'outfit', theme:'fairy'},
+  {id:'butterfly-wings', slot:'back', name:'彩虹蝴蝶翅', desc:'梦幻流光的大蝴蝶翅膀，像在花丛里飞舞', cost:170, category:'outfit', theme:'fairy'},
+  {id:'pearl-necklace', slot:'neck', name:'珍珠贝壳项链', desc:'圆润奶白小珍珠串起一枚粉色贝壳吊坠', cost:55, category:'face', theme:'princess'},
+  {id:'star-glasses', slot:'face', name:'星光圆框眼镜', desc:'精致淡金圆框眼镜，镜角闪着小星星', cost:45, category:'face', theme:'fairy'},
+  {id:'bunny-plush', slot:'hand', name:'软绵绵小兔玩偶', desc:'抱在怀里的奶白垂耳小兔，陪你一起学习', cost:95, category:'hand', theme:'sweet'},
+  {id:'rainbow-umbrella', slot:'hand', name:'彩虹小晴伞', desc:'撑在肩头的粉彩彩虹花边小晴伞', cost:110, category:'hand', theme:'fairy'},
+  {id:'cat-bag', slot:'bag', name:'小猫咪斜挎包', desc:'带尖尖猫耳和小胡须的奶白猫咪包包', cost:80, category:'shoesbag', theme:'sweet'},
+  {id:'star-boots', slot:'shoes', name:'星光小短靴', desc:'毛绒滚边的薰衣草紫小短靴，镶着金星扣', cost:95, category:'shoesbag', theme:'fairy'},
+  {id:'peach-blush', slot:'cheekSticker', name:'蜜桃小雀斑贴', desc:'脸颊贴上甜萌小水蜜桃，元气满满', cost:30, category:'sticker', theme:'sweet'}
 ];
 const DRESSUP_BASE_THEMES = {
   pink:{name:'粉粉樱花', swatch:'#f8a6c9', dress:'#ffd3e3', dressStroke:'#bd6d91', hem:'#fff8fb', shoe:'#eaa3ba', shadow:'#f0d7e4', bg:'radial-gradient(circle at 50% 38%,#fff 0%,#fff0f7 58%,#f8d9ea 100%)'},
   sky:{name:'蓝白晴空', swatch:'#8cc4f4', dress:'#cbe6ff', dressStroke:'#5b87b5', hem:'#ffffff', shoe:'#8ebce6', shadow:'#d4e5f5', bg:'radial-gradient(circle at 50% 38%,#fff 0%,#eef7ff 58%,#d4e9fb 100%)'},
-  mint:{name:'薄荷星糖', swatch:'#89d4b4', dress:'#d5f4e6', dressStroke:'#569b7f', hem:'#ffffff', shoe:'#8bc9ae', shadow:'#d4eee2', bg:'radial-gradient(circle at 50% 38%,#fff 0%,#eefbf5 58%,#d2f2e3 100%)'}
+  mint:{name:'薄荷星糖', swatch:'#89d4b4', dress:'#d5f4e6', dressStroke:'#569b7f', hem:'#ffffff', shoe:'#8bc9ae', shadow:'#d4eee2', bg:'radial-gradient(circle at 50% 38%,#fff 0%,#eefbf5 58%,#d2f2e3 100%)'},
+  lavender:{name:'香芋梦境', swatch:'#c2a4f4', dress:'#e7dbff', dressStroke:'#7b62ad', hem:'#fffcff', shoe:'#bba0ea', shadow:'#e2d6f5', bg:'radial-gradient(circle at 50% 38%,#fff 0%,#f5efff 58%,#e4d6fb 100%)'},
+  butter:{name:'奶油向日葵', swatch:'#f6cf6e', dress:'#fff0bd', dressStroke:'#b88a34', hem:'#fffdf6', shoe:'#ebc163', shadow:'#f1e4c4', bg:'radial-gradient(circle at 50% 38%,#fff 0%,#fff9e6 58%,#faebc2 100%)'}
 };
 const DRESSUP_THUMB_CROPS = {
   hairclip:'102 22 118 118',
@@ -1598,7 +1614,21 @@ const DRESSUP_THUMB_CROPS = {
   'clover-sticker':'54 78 122 122',
   'pinwheel':'153 140 112 112',
   'star-beret':'38 8 164 164',
-  'aurora-dress':'48 166 144 144'
+  'aurora-dress':'48 166 144 144',
+  'bunny-ears':'36 0 168 168',
+  'flower-wreath':'44 14 152 152',
+  'braid-princess':'26 42 204 204',
+  'bob-cat':'28 16 184 184',
+  'strawberry-dress':'48 166 144 144',
+  'mermaid-dress':'48 166 144 144',
+  'butterfly-wings':'20 144 200 200',
+  'pearl-necklace':'66 150 108 108',
+  'star-glasses':'62 72 116 116',
+  'bunny-plush':'148 148 112 112',
+  'rainbow-umbrella':'130 96 126 126',
+  'cat-bag':'0 186 116 116',
+  'star-boots':'62 246 116 116',
+  'peach-blush':'60 92 120 120'
 };
 let dressupSelectedId = null;
 let dressupCategory = 'head';
@@ -1670,7 +1700,21 @@ function renderCharacterBody(outfit){
       + '<path d="M192 240 L195 247 L202 250 L195 253 L192 260 L189 253 L182 250 L189 247 Z" fill="#fff4a9" stroke="#b07771" stroke-width="1.5"/>'
       + '<circle cx="57" cy="164" r="2.5" fill="#fff"/><circle cx="183" cy="164" r="2.5" fill="#fff"/>'
       + '</g>'
-    : '';
+    : eq.back === 'butterfly-wings'
+      ? '<g class="virtual-layer back butterfly-wings">'
+        + '<path d="M104 202 C78 158 38 134 18 154 C4 170 20 208 52 218 C72 224 90 218 104 214 Z" fill="#9ed8ff" fill-opacity=".92" stroke="#5b7fb8" stroke-width="3.5" stroke-linejoin="round"/>'
+        + '<path d="M136 202 C162 158 202 134 222 154 C236 170 220 208 188 218 C168 224 150 218 136 214 Z" fill="#9ed8ff" fill-opacity=".92" stroke="#5b7fb8" stroke-width="3.5" stroke-linejoin="round"/>'
+        + '<path d="M98 205 C76 178 48 160 32 170 C24 178 34 198 58 206 C74 210 88 209 98 205 Z" fill="#d9c6ff" fill-opacity=".85"/>'
+        + '<path d="M142 205 C164 178 192 160 208 170 C216 178 206 198 182 206 C166 210 152 209 142 205 Z" fill="#d9c6ff" fill-opacity=".85"/>'
+        + '<path d="M104 214 C78 218 32 232 26 262 C22 284 48 292 66 272 C84 252 94 228 104 214 Z" fill="#ffd2e4" fill-opacity=".92" stroke="#b0658f" stroke-width="3.5" stroke-linejoin="round"/>'
+        + '<path d="M136 214 C162 218 208 232 214 262 C218 284 192 292 174 272 C156 252 146 228 136 214 Z" fill="#ffd2e4" fill-opacity=".92" stroke="#b0658f" stroke-width="3.5" stroke-linejoin="round"/>'
+        + '<ellipse cx="46" cy="182" rx="11" ry="8" transform="rotate(-22 46 182)" fill="#fff4b8" stroke="#c89448" stroke-width="1.6"/>'
+        + '<ellipse cx="194" cy="182" rx="11" ry="8" transform="rotate(22 194 182)" fill="#fff4b8" stroke="#c89448" stroke-width="1.6"/>'
+        + '<circle cx="48" cy="256" r="7" fill="#fff6c7" opacity=".92"/><circle cx="192" cy="256" r="7" fill="#fff6c7" opacity=".92"/>'
+        + '<circle cx="34" cy="164" r="3.5" fill="#fff"/><circle cx="206" cy="164" r="3.5" fill="#fff"/>'
+        + '<circle cx="64" cy="238" r="3" fill="#fff"/><circle cx="176" cy="238" r="3" fill="#fff"/>'
+        + '</g>'
+      : '';
   const hairstyleBack = eq.hairstyle === 'long-curl'
     ? '<g class="virtual-layer hairstyle">'
       + '<path d="M64 88 C34 110 28 154 42 188 C49 207 72 208 83 191 C65 174 64 137 83 108 Z" fill="#76526a" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
@@ -1696,7 +1740,31 @@ function renderCharacterBody(outfit){
           + '<circle cx="76" cy="38" r="4" fill="#ff9fc4"/><circle cx="164" cy="38" r="4" fill="#ff9fc4"/>'
           + '<circle cx="91" cy="54" r="3" fill="#ffe28a"/><circle cx="149" cy="54" r="3" fill="#ffe28a"/>'
           + '</g>'
-        : '';
+        : eq.hairstyle === 'braid-princess'
+          ? '<g class="virtual-layer hairstyle braid-princess">'
+            + '<path d="M62 96 C40 122 38 164 56 186 C66 196 80 190 84 176 C70 162 68 130 82 108 Z" fill="#76526a" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+            + '<ellipse cx="178" cy="138" rx="17" ry="15" fill="#76526a" stroke="'+outline+'" stroke-width="4"/>'
+            + '<ellipse cx="186" cy="160" rx="15" ry="14" fill="#825b75" stroke="'+outline+'" stroke-width="4"/>'
+            + '<ellipse cx="182" cy="182" rx="14" ry="13" fill="#76526a" stroke="'+outline+'" stroke-width="4"/>'
+            + '<ellipse cx="188" cy="202" rx="12" ry="12" fill="#825b75" stroke="'+outline+'" stroke-width="4"/>'
+            + '<path d="M180 212 Q188 228 196 238 Q182 240 174 226 Z" fill="#76526a" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
+            + '<circle cx="182" cy="150" r="4" fill="#ffd9ec" stroke="'+outline+'" stroke-width="1.6"/>'
+            + '<circle cx="185" cy="172" r="4" fill="#fff0a6" stroke="'+outline+'" stroke-width="1.6"/>'
+            + '<circle cx="184" cy="193" r="3.8" fill="#b8e4ff" stroke="'+outline+'" stroke-width="1.6"/>'
+            + '<path d="M185 215 C172 208 168 216 176 221 C180 223 184 220 185 217 Z M185 215 C198 208 202 216 194 221 C190 223 186 220 185 217 Z" fill="#ff7db2" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
+            + '<circle cx="185" cy="217" r="4" fill="#ffe28a" stroke="'+outline+'" stroke-width="2"/>'
+            + '</g>'
+          : eq.hairstyle === 'bob-cat'
+            ? '<g class="virtual-layer hairstyle bob-cat">'
+              + '<path d="M62 72 L52 30 Q74 32 94 56 Z" fill="#76526a" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+              + '<path d="M178 72 L188 30 Q166 32 146 56 Z" fill="#76526a" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+              + '<path d="M66 64 L61 42 Q74 44 85 57 Z" fill="#ffb8d4"/>'
+              + '<path d="M174 64 L179 42 Q166 44 155 57 Z" fill="#ffb8d4"/>'
+              + '<path d="M52 106 C34 126 36 164 56 178 C66 184 74 176 74 166 Z" fill="#76526a" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+              + '<path d="M188 106 C206 126 204 164 184 178 C174 184 166 176 166 166 Z" fill="#76526a" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+              + '<circle cx="68" cy="52" r="3.5" fill="#ffe58a"/><circle cx="172" cy="52" r="3.5" fill="#ffe58a"/>'
+              + '</g>'
+            : '';
   const dress = eq.dress === 'dress'
     ? '<g class="virtual-layer dress">'
       + '<path d="M55 278 Q120 296 185 278 L198 295 Q161 313 120 307 Q79 313 42 295 Z" fill="#fff0f8" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
@@ -1735,8 +1803,39 @@ function renderCharacterBody(outfit){
         + '<path d="M150 274 L152 279 L157 281 L152 283 L150 288 L148 283 L143 281 L148 279 Z" fill="#fff5aa"/>'
         + '<path d="M88 276 L90 281 L95 283 L90 285 L88 290 L86 285 L81 283 L86 281 Z" fill="#fff5aa"/>'
         + '</g>'
-      : '<path class="virtual-base-dress" d="M82 196 Q120 184 158 196 L188 258 Q120 280 52 258 Z" fill="'+basePalette.dress+'" stroke="'+basePalette.dressStroke+'" stroke-width="4" stroke-linejoin="round"/>'
-        + '<path d="M62 252 Q120 270 178 252" fill="none" stroke="'+basePalette.hem+'" stroke-width="6" stroke-linecap="round"/>';
+      : eq.dress === 'strawberry-dress'
+        ? '<g class="virtual-layer dress strawberry-dress">'
+          + '<path d="M56 278 Q120 295 184 278 L195 294 Q160 310 120 305 Q80 310 45 294 Z" fill="#fff6eb" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+          + '<path d="M78 220 Q120 209 162 220 Q176 248 194 288 Q158 302 120 296 Q82 302 46 288 Q64 248 78 220 Z" fill="#ff90ac" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+          + '<path d="M74 248 Q86 260 98 249 Q110 262 120 250 Q130 262 142 249 Q154 260 166 248 L158 220 Q120 211 82 220 Z" fill="#fff6ea" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
+          + '<circle cx="58" cy="202" r="11" fill="#fff4e6" stroke="'+outline+'" stroke-width="4"/>'
+          + '<circle cx="182" cy="202" r="11" fill="#fff4e6" stroke="'+outline+'" stroke-width="4"/>'
+          + '<path d="M84 193 Q120 184 156 193 L154 222 Q120 234 86 222 Z" fill="#fff4e6" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+          + '<path d="M86 220 Q120 230 154 220 L155 229 Q120 240 85 229 Z" fill="#89d6b0" stroke="'+outline+'" stroke-width="3.2" stroke-linejoin="round"/>'
+          + '<path d="M120 227 C106 218 100 229 112 233 C116 234 119 231 120 228 Z M120 227 C134 218 140 229 128 233 C124 234 121 231 120 228 Z" fill="#ff5b7e" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
+          + '<circle cx="120" cy="229" r="4.5" fill="#ffe68c" stroke="'+outline+'" stroke-width="2"/>'
+          + '<path d="M78 274 C73 266 84 264 84 274 C84 281 78 284 78 274 Z" fill="#ff4d6d" stroke="'+outline+'" stroke-width="2"/>'
+          + '<path d="M120 278 C115 270 126 268 126 278 C126 285 120 288 120 278 Z" fill="#ff4d6d" stroke="'+outline+'" stroke-width="2"/>'
+          + '<path d="M160 274 C155 266 166 264 166 274 C166 281 160 284 160 274 Z" fill="#ff4d6d" stroke="'+outline+'" stroke-width="2"/>'
+          + '<circle cx="79" cy="267" r="3" fill="#63c78a"/><circle cx="121" cy="271" r="3" fill="#63c78a"/><circle cx="161" cy="267" r="3" fill="#63c78a"/>'
+          + '<circle cx="96" cy="266" r="2.8" fill="#fff"/><circle cx="144" cy="266" r="2.8" fill="#fff"/>'
+          + '</g>'
+        : eq.dress === 'mermaid-dress'
+          ? '<g class="virtual-layer dress mermaid-dress">'
+            + '<path d="M52 280 Q86 266 120 284 Q154 266 188 280 L198 298 Q160 314 120 304 Q80 314 42 298 Z" fill="#d8c8ff" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+            + '<path d="M82 218 Q120 208 158 218 Q172 248 190 288 Q156 300 120 295 Q84 300 50 288 Q68 248 82 218 Z" fill="#7fd8d4" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+            + '<path d="M100 222 Q94 262 104 295 Q120 298 136 295 Q146 262 140 222 Q120 234 100 222 Z" fill="#a8e8ea" stroke="'+outline+'" stroke-width="3" stroke-linejoin="round"/>'
+            + '<path d="M74 256 Q84 264 94 256 M96 264 Q108 272 120 264 M120 264 Q132 272 144 264 M146 256 Q156 264 166 256 M86 280 Q98 288 110 280 M130 280 Q142 288 154 280" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".82"/>'
+            + '<path d="M84 194 Q120 184 156 194 L154 222 Q120 234 86 222 Z" fill="#c7b5ff" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+            + '<path d="M92 204 Q106 192 120 204 Q134 192 148 204 Q134 218 120 212 Q106 218 92 204 Z" fill="#ffb8d9" stroke="'+outline+'" stroke-width="2.8" stroke-linejoin="round"/>'
+            + '<circle cx="120" cy="222" r="6" fill="#fff9ea" stroke="'+outline+'" stroke-width="2.5"/>'
+            + '<circle cx="105" cy="222" r="4" fill="#fff9ea" stroke="'+outline+'" stroke-width="2"/><circle cx="135" cy="222" r="4" fill="#fff9ea" stroke="'+outline+'" stroke-width="2"/>'
+            + '<circle cx="64" cy="272" r="5" fill="#fff" fill-opacity=".8" stroke="#6aa9c7" stroke-width="1.5"/>'
+            + '<circle cx="176" cy="270" r="5" fill="#fff" fill-opacity=".8" stroke="#6aa9c7" stroke-width="1.5"/>'
+            + '<circle cx="168" cy="252" r="3" fill="#fff" opacity=".9"/>'
+            + '</g>'
+          : '<path class="virtual-base-dress" d="M82 196 Q120 184 158 196 L188 258 Q120 280 52 258 Z" fill="'+basePalette.dress+'" stroke="'+basePalette.dressStroke+'" stroke-width="4" stroke-linejoin="round"/>'
+            + '<path d="M62 252 Q120 270 178 252" fill="none" stroke="'+basePalette.hem+'" stroke-width="6" stroke-linecap="round"/>';
   const hairclip = eq.hair === 'hairclip'
     ? '<g class="virtual-layer hairclip">'
       + '<path d="M166 68 C149 50 138 58 144 73 C148 84 159 78 166 72 Z" fill="#ff8fbd" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
@@ -1754,7 +1853,20 @@ function renderCharacterBody(outfit){
         + '<path d="M86 68 Q120 52 154 68" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="5 6" stroke-linecap="round"/>'
         + '<path d="M148 64 C138 54 134 62 141 69 C144 72 147 69 148 66 Z M148 64 C160 54 164 62 157 69 C153 72 150 69 148 66 Z" fill="#ff9cc2" stroke="'+outline+'" stroke-width="2.8" stroke-linejoin="round"/>'
         + '<circle cx="148" cy="66" r="4.5" fill="#ffe28a" stroke="'+outline+'" stroke-width="2.2"/>'
-        + '</g>' : '';
+        + '</g>'
+      : eq.hair === 'flower-wreath'
+        ? '<g class="virtual-layer hairclip flower-wreath">'
+          + '<path d="M64 88 Q120 46 176 88" fill="none" stroke="#6bb886" stroke-width="7" stroke-linecap="round"/>'
+          + '<ellipse cx="78" cy="76" rx="8" ry="4" transform="rotate(-30 78 76)" fill="#89d6a0" stroke="'+outline+'" stroke-width="2"/>'
+          + '<ellipse cx="162" cy="76" rx="8" ry="4" transform="rotate(30 162 76)" fill="#89d6a0" stroke="'+outline+'" stroke-width="2"/>'
+          + '<ellipse cx="106" cy="58" rx="8" ry="4" transform="rotate(-12 106 58)" fill="#89d6a0" stroke="'+outline+'" stroke-width="2"/>'
+          + '<ellipse cx="134" cy="58" rx="8" ry="4" transform="rotate(12 134 58)" fill="#89d6a0" stroke="'+outline+'" stroke-width="2"/>'
+          + '<circle cx="92" cy="66" r="9" fill="#ff9cc4" stroke="'+outline+'" stroke-width="2.5"/><circle cx="92" cy="66" r="3.5" fill="#ffe682"/>'
+          + '<circle cx="120" cy="56" r="10.5" fill="#fff29a" stroke="'+outline+'" stroke-width="2.5"/><circle cx="120" cy="56" r="4" fill="#ff8db8"/>'
+          + '<circle cx="148" cy="66" r="9" fill="#9cd2ff" stroke="'+outline+'" stroke-width="2.5"/><circle cx="148" cy="66" r="3.5" fill="#ffe682"/>'
+          + '<circle cx="72" cy="81" r="7" fill="#d9c2ff" stroke="'+outline+'" stroke-width="2.2"/><circle cx="72" cy="81" r="2.6" fill="#fff"/>'
+          + '<circle cx="168" cy="81" r="7" fill="#ffb8d4" stroke="'+outline+'" stroke-width="2.2"/><circle cx="168" cy="81" r="2.6" fill="#fff"/>'
+          + '</g>' : '';
   const crown = eq.head === 'crown'
     ? '<g class="virtual-layer crown">'
       + '<path d="M74 94 L70 60 L92 77 L105 42 L120 68 L135 42 L148 77 L170 60 L166 94 Q120 109 74 94 Z" fill="#ffc4dd" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
@@ -1772,7 +1884,18 @@ function renderCharacterBody(outfit){
         + '<path d="M122 37 L126 26" fill="none" stroke="'+outline+'" stroke-width="5" stroke-linecap="round"/>'
         + '<path d="M74 84 Q120 72 166 84" fill="none" stroke="#fff6db" stroke-width="4" stroke-linecap="round"/>'
         + '<path d="M146 54 L149.5 62 L158 63 L151.5 68.5 L153.5 77 L146 72.5 L138.5 77 L140.5 68.5 L134 63 L142.5 62 Z" fill="#fff4a6" stroke="'+outline+'" stroke-width="2.2" stroke-linejoin="round"/>'
-        + '</g>' : '';
+        + '</g>'
+      : eq.head === 'bunny-ears'
+        ? '<g class="virtual-layer crown bunny-ears">'
+          + '<path d="M68 84 Q120 46 172 84" fill="none" stroke="'+outline+'" stroke-width="10" stroke-linecap="round"/>'
+          + '<path d="M68 84 Q120 46 172 84" fill="none" stroke="#ffbad6" stroke-width="5.5" stroke-linecap="round"/>'
+          + '<path d="M96 66 C82 36 74 10 88 8 C102 6 112 34 110 62 Z" fill="#fffaf7" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+          + '<path d="M144 66 C158 36 166 10 152 8 C138 6 128 34 130 62 Z" fill="#fffaf7" stroke="'+outline+'" stroke-width="4" stroke-linejoin="round"/>'
+          + '<path d="M96 58 C88 38 84 20 90 19 C98 18 104 38 104 56 Z" fill="#ffaccb"/>'
+          + '<path d="M144 58 C152 38 156 20 150 19 C142 18 136 38 136 56 Z" fill="#ffaccb"/>'
+          + '<path d="M120 62 C108 53 103 61 111 66 C115 68 119 65 120 63 Z M120 62 C132 53 137 61 129 66 C125 68 121 65 120 63 Z" fill="#ffe07c" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
+          + '<circle cx="120" cy="63" r="4.5" fill="#ff7ab0" stroke="'+outline+'" stroke-width="2.2"/>'
+          + '</g>' : '';
   const shoes = eq.shoes === 'shoes'
     ? '<g class="virtual-layer shoes">'
       + '<ellipse cx="101" cy="302" rx="22" ry="12" fill="#f989b8" stroke="'+outline+'" stroke-width="4"/>'
@@ -1783,7 +1906,17 @@ function renderCharacterBody(outfit){
       + '<path d="M139 290 C129 280 122 285 127 292 C130 296 135 294 139 292 Z M139 290 C149 280 156 285 151 292 C148 296 143 294 139 292 Z" fill="#fff0f7" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
       + '<circle cx="101" cy="291" r="3.5" fill="#ffd56b" stroke="'+outline+'" stroke-width="2"/>'
       + '<circle cx="139" cy="291" r="3.5" fill="#ffd56b" stroke="'+outline+'" stroke-width="2"/>'
-      + '</g>' : '';
+      + '</g>'
+    : eq.shoes === 'star-boots'
+      ? '<g class="virtual-layer shoes star-boots">'
+        + '<path d="M88 278 H114 V296 Q118 310 99 312 Q78 312 81 298 Q83 288 88 286 Z" fill="#b79df2" stroke="'+outline+'" stroke-width="3.8" stroke-linejoin="round"/>'
+        + '<path d="M126 278 H152 V286 Q157 288 159 298 Q162 312 141 312 Q122 310 126 296 Z" fill="#b79df2" stroke="'+outline+'" stroke-width="3.8" stroke-linejoin="round"/>'
+        + '<rect x="85" y="274" width="32" height="10" rx="5" fill="#fff9f0" stroke="'+outline+'" stroke-width="3"/>'
+        + '<rect x="123" y="274" width="32" height="10" rx="5" fill="#fff9f0" stroke="'+outline+'" stroke-width="3"/>'
+        + '<path d="M82 308 Q100 314 118 308 M122 308 Q140 314 158 308" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>'
+        + '<path d="M101 289 L103 294 L108 295 L104 298 L105 303 L101 300 L97 303 L98 298 L94 295 L99 294 Z" fill="#ffe27a" stroke="'+outline+'" stroke-width="1.6"/>'
+        + '<path d="M139 289 L141 294 L146 295 L142 298 L143 303 L139 300 L135 303 L136 298 L132 295 L137 294 Z" fill="#ffe27a" stroke="'+outline+'" stroke-width="1.6"/>'
+        + '</g>' : '';
   const necklace = eq.neck === 'necklace'
     ? '<g class="virtual-layer necklace">'
       + '<path d="M100 191 Q120 211 140 191" fill="none" stroke="'+outline+'" stroke-width="6" stroke-linecap="round"/>'
@@ -1791,7 +1924,19 @@ function renderCharacterBody(outfit){
       + '<path d="M120 225 C111 218 103 210 110 204 C114 200 118 202 120 207 C122 202 126 200 130 204 C137 210 129 218 120 225 Z" fill="#ff5e9e" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
       + '<path d="M111 207 Q115 204 117 209" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>'
       + '<circle cx="104" cy="195" r="2.5" fill="#fff"/><circle cx="136" cy="195" r="2.5" fill="#fff"/>'
-      + '</g>' : '';
+      + '</g>'
+    : eq.neck === 'pearl-necklace'
+      ? '<g class="virtual-layer necklace pearl-necklace">'
+        + '<circle cx="99" cy="193" r="4.5" fill="#fffaf0" stroke="'+outline+'" stroke-width="2.2"/>'
+        + '<circle cx="106" cy="199" r="4.5" fill="#fffaf0" stroke="'+outline+'" stroke-width="2.2"/>'
+        + '<circle cx="113" cy="203" r="4.5" fill="#fffaf0" stroke="'+outline+'" stroke-width="2.2"/>'
+        + '<circle cx="127" cy="203" r="4.5" fill="#fffaf0" stroke="'+outline+'" stroke-width="2.2"/>'
+        + '<circle cx="134" cy="199" r="4.5" fill="#fffaf0" stroke="'+outline+'" stroke-width="2.2"/>'
+        + '<circle cx="141" cy="193" r="4.5" fill="#fffaf0" stroke="'+outline+'" stroke-width="2.2"/>'
+        + '<path d="M120 202 C110 202 108 216 120 220 C132 216 130 202 120 202 Z" fill="#ffb3d3" stroke="'+outline+'" stroke-width="2.8" stroke-linejoin="round"/>'
+        + '<path d="M120 205 V218 M115 207 L119 217 M125 207 L121 217" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>'
+        + '<circle cx="120" cy="222" r="3.5" fill="#fffaf0" stroke="'+outline+'" stroke-width="2"/>'
+        + '</g>' : '';
   const earrings = eq.ears === 'earrings'
     ? '<g class="virtual-layer earrings">'
       + '<path d="M56 146 L57 153 M184 146 L183 153" fill="none" stroke="#c94d86" stroke-width="3" stroke-linecap="round"/>'
@@ -1815,7 +1960,17 @@ function renderCharacterBody(outfit){
       + '<path d="M113 124 Q120 118 127 124" fill="none" stroke="#d7548b" stroke-width="5" stroke-linecap="round"/>'
       + '<path d="M85 123 Q90 117 98 116 M133 123 Q138 117 146 116" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'
       + '<path d="M78 118 C69 110 65 113 68 120 C71 125 75 122 78 119 Z M78 118 C85 108 89 112 86 119 C84 123 81 121 78 119 Z" fill="#ff7eae" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
-      + '</g>' : '';
+      + '</g>'
+    : eq.face === 'star-glasses'
+      ? '<g class="virtual-layer glasses star-glasses">'
+        + '<path d="M78 127 L64 122 M162 127 L176 122" fill="none" stroke="#d9a443" stroke-width="4" stroke-linecap="round"/>'
+        + '<circle cx="96" cy="128" r="18" fill="#e6f5ff" fill-opacity=".35" stroke="#dfb04f" stroke-width="4"/>'
+        + '<circle cx="144" cy="128" r="18" fill="#e6f5ff" fill-opacity=".35" stroke="#dfb04f" stroke-width="4"/>'
+        + '<path d="M114 127 Q120 122 126 127" fill="none" stroke="#dfb04f" stroke-width="4" stroke-linecap="round"/>'
+        + '<path d="M86 122 Q91 116 99 116 M134 122 Q139 116 147 116" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>'
+        + '<path d="M76 114 L78.5 119 L84 121 L78.5 123 L76 128 L73.5 123 L68 121 L73.5 119 Z" fill="#ffe77a" stroke="#b57d24" stroke-width="1.4"/>'
+        + '<path d="M164 114 L166.5 119 L172 121 L166.5 123 L164 128 L161.5 123 L156 121 L161.5 119 Z" fill="#ffe77a" stroke="#b57d24" stroke-width="1.4"/>'
+        + '</g>' : '';
   const bag = eq.bag === 'bag'
     ? '<g class="virtual-layer bag">'
       + '<path d="M60 250 Q70 224 84 202" fill="none" stroke="'+outline+'" stroke-width="9" stroke-linecap="round"/>'
@@ -1827,7 +1982,20 @@ function renderCharacterBody(outfit){
       + '<path d="M41 266 C31 257 25 262 29 268 C32 272 37 269 41 267 Z M41 266 C51 257 57 262 53 268 C50 272 45 269 41 267 Z" fill="#fff0f7" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
       + '<circle cx="41" cy="267" r="4.5" fill="#ffd56b" stroke="'+outline+'" stroke-width="2.5"/>'
       + '<circle cx="27" cy="279" r="3" fill="#fff" opacity=".85"/><circle cx="55" cy="279" r="3" fill="#fff" opacity=".85"/>'
-      + '</g>' : '';
+      + '</g>'
+    : eq.bag === 'cat-bag'
+      ? '<g class="virtual-layer bag cat-bag">'
+        + '<path d="M58 248 Q69 224 84 202" fill="none" stroke="'+outline+'" stroke-width="8" stroke-linecap="round"/>'
+        + '<path d="M58 248 Q69 224 84 202" fill="none" stroke="#ffbad6" stroke-width="3.8" stroke-linecap="round"/>'
+        + '<path d="M21 254 L17 232 L35 245 Z" fill="#fffaf5" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
+        + '<path d="M61 254 L65 232 L47 245 Z" fill="#fffaf5" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
+        + '<path d="M22 248 L21 238 L31 245 Z M60 248 L61 238 L51 245 Z" fill="#ffb3d1"/>'
+        + '<ellipse cx="41" cy="268" rx="26" ry="22" fill="#fffaf5" stroke="'+outline+'" stroke-width="4"/>'
+        + '<circle cx="32" cy="265" r="3" fill="#47343f"/><circle cx="50" cy="265" r="3" fill="#47343f"/>'
+        + '<circle cx="26" cy="272" r="4" fill="#ffa8c8" opacity=".75"/><circle cx="56" cy="272" r="4" fill="#ffa8c8" opacity=".75"/>'
+        + '<path d="M38 271 Q41 275 44 271" fill="none" stroke="#c9637e" stroke-width="2.4" stroke-linecap="round"/>'
+        + '<path d="M12 266 H20 M12 272 H20 M62 266 H70 M62 272 H70" fill="none" stroke="'+outline+'" stroke-width="2" stroke-linecap="round"/>'
+        + '</g>' : '';
   const wand = eq.hand === 'wand'
     ? '<g class="virtual-layer wand">'
       + '<path d="M190 243 L216 169" fill="none" stroke="'+outline+'" stroke-width="17" stroke-linecap="round"/>'
@@ -1851,13 +2019,47 @@ function renderCharacterBody(outfit){
         + '<path d="M214 170 L228 194 Q212 200 206 184 Z" fill="#85d4a8" stroke="'+outline+'" stroke-width="3" stroke-linejoin="round"/>'
         + '<path d="M214 170 L190 184 Q184 168 200 162 Z" fill="#87c3f4" stroke="'+outline+'" stroke-width="3" stroke-linejoin="round"/>'
         + '<circle cx="214" cy="170" r="6" fill="#fff" stroke="'+outline+'" stroke-width="2.8"/>'
-        + '</g>' : '';
+        + '</g>'
+      : eq.hand === 'bunny-plush'
+        ? '<g class="virtual-layer wand bunny-plush">'
+          + '<ellipse cx="198" cy="172" rx="7" ry="18" transform="rotate(-14 198 172)" fill="#fff8f5" stroke="'+outline+'" stroke-width="3.5"/>'
+          + '<ellipse cx="218" cy="172" rx="7" ry="18" transform="rotate(14 218 172)" fill="#fff8f5" stroke="'+outline+'" stroke-width="3.5"/>'
+          + '<ellipse cx="198" cy="174" rx="3.5" ry="11" transform="rotate(-14 198 174)" fill="#ffb4d0"/>'
+          + '<ellipse cx="218" cy="174" rx="3.5" ry="11" transform="rotate(14 218 174)" fill="#ffb4d0"/>'
+          + '<ellipse cx="208" cy="228" rx="18" ry="20" fill="#fff8f5" stroke="'+outline+'" stroke-width="3.8"/>'
+          + '<circle cx="208" cy="198" r="19" fill="#fff8f5" stroke="'+outline+'" stroke-width="3.8"/>'
+          + '<circle cx="201" cy="196" r="2.6" fill="#46333e"/><circle cx="215" cy="196" r="2.6" fill="#46333e"/>'
+          + '<circle cx="196" cy="202" r="3.4" fill="#ffa8c8" opacity=".75"/><circle cx="220" cy="202" r="3.4" fill="#ffa8c8" opacity=".75"/>'
+          + '<path d="M205 201 Q208 205 211 201" fill="none" stroke="#c8647e" stroke-width="2.2" stroke-linecap="round"/>'
+          + '<path d="M208 214 C199 208 195 215 202 218 C205 219 207 217 208 215 Z M208 214 C217 208 221 215 214 218 C211 219 209 217 208 215 Z" fill="#ff7db2" stroke="'+outline+'" stroke-width="2.2" stroke-linejoin="round"/>'
+          + '<circle cx="208" cy="215" r="3.2" fill="#ffe28a" stroke="'+outline+'" stroke-width="1.8"/>'
+          + '</g>'
+        : eq.hand === 'rainbow-umbrella'
+          ? '<g class="virtual-layer wand rainbow-umbrella">'
+            + '<path d="M192 246 L212 132" fill="none" stroke="'+outline+'" stroke-width="7.5" stroke-linecap="round"/>'
+            + '<path d="M192 246 L212 132" fill="none" stroke="#ffd878" stroke-width="3.5" stroke-linecap="round"/>'
+            + '<path d="M192 246 Q189 258 199 258" fill="none" stroke="'+outline+'" stroke-width="5.5" stroke-linecap="round"/>'
+            + '<path d="M164 148 Q192 104 236 122 Q248 134 248 156 Q228 148 206 150 Q184 148 164 148 Z" fill="#ff9cc2" stroke="'+outline+'" stroke-width="3.5" stroke-linejoin="round"/>'
+            + '<path d="M180 148 Q198 110 222 117 Q218 135 214 149 Z" fill="#ffe484" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
+            + '<path d="M214 149 Q222 118 234 123 Q236 138 234 152 Z" fill="#9ae2bc" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
+            + '<path d="M234 152 Q238 126 244 132 Q249 144 248 156 Z" fill="#9cd3ff" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/>'
+            + '<circle cx="215" cy="113" r="4.5" fill="#fff2a6" stroke="'+outline+'" stroke-width="2.4"/>'
+            + '</g>' : '';
   const stickers = (eq.cheekSticker === 'heart-blush'
     ? '<g class="virtual-layer cheekSticker">'
       + '<path d="M80 163 C74 158 72 154 75 151 C78 148 80 151 80 153 C80 151 82 148 85 151 C88 154 86 158 80 163 Z" fill="#ff5f9d" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>'
       + '<path d="M160 163 C154 158 152 154 155 151 C158 148 160 151 160 153 C160 151 162 148 165 151 C168 154 166 158 160 163 Z" fill="#ff5f9d" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>'
       + '<circle cx="77" cy="152" r="1.5" fill="#fff"/><circle cx="157" cy="152" r="1.5" fill="#fff"/>'
-      + '</g>' : '')
+      + '</g>'
+    : eq.cheekSticker === 'peach-blush'
+      ? '<g class="virtual-layer cheekSticker peach-blush">'
+        + '<circle cx="80" cy="157" r="6" fill="#ff9e8e" stroke="#fff" stroke-width="2"/>'
+        + '<circle cx="160" cy="157" r="6" fill="#ff9e8e" stroke="#fff" stroke-width="2"/>'
+        + '<path d="M80 151 Q84 146 88 150 Q84 153 80 151 Z" fill="#77cf94"/>'
+        + '<path d="M160 151 Q164 146 168 150 Q164 153 160 151 Z" fill="#77cf94"/>'
+        + '<circle cx="71" cy="152" r="1.5" fill="#d97b62"/><circle cx="89" cy="153" r="1.5" fill="#d97b62"/>'
+        + '<circle cx="151" cy="153" r="1.5" fill="#d97b62"/><circle cx="169" cy="152" r="1.5" fill="#d97b62"/>'
+        + '</g>' : '')
     + (eq.eyeSticker === 'star-sparkles'
       ? '<g class="virtual-layer eyeSticker">'
         + '<path d="M65 117 L68.5 125.5 L77 129 L68.5 132.5 L65 141 L61.5 132.5 L53 129 L61.5 125.5 Z" fill="#ffe17c" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>'
@@ -6156,6 +6358,36 @@ function showQuestionHints(box, question, gameId){
   panel.append(title, text, button);
   box.appendChild(panel);
 }
+function showWrongReviewPanel(box, question, gameId, onContinue, isRoundEnd){
+  if (box.querySelector('.wrong-review-panel')) return;
+  const panel = document.createElement('section');
+  panel.className = 'wrong-review-panel';
+  panel.setAttribute('aria-live', 'polite');
+  const title = document.createElement('strong');
+  title.textContent = '💡 看看错在哪儿';
+  const list = document.createElement('ol');
+  list.className = 'wrong-review-steps';
+  const steps = getQuestionHintSteps(question, gameId);
+  steps.forEach((stepText, idx) => {
+    const li = document.createElement('li');
+    if (idx === steps.length - 1) li.className = 'wrong-review-answer';
+    li.textContent = stepText;
+    list.appendChild(li);
+  });
+  const next = document.createElement('button');
+  next.type = 'button';
+  next.className = 'les-btn primary wrong-review-next';
+  next.textContent = isRoundEnd ? '我看懂了，看本轮成绩 🎉' : '我看懂了，下一题 →';
+  next.onclick = () => {
+    next.disabled = true;
+    onContinue();
+  };
+  panel.append(title, list, next);
+  box.appendChild(panel);
+  if (typeof panel.scrollIntoView === 'function'){
+    panel.scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+}
 function renderQuestion(savedQuestion){
   if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
   if (typeof stopSpeech === 'function') stopSpeech();
@@ -6454,27 +6686,29 @@ function renderQuestion(savedQuestion){
             difficultyNote,
             starLost ? '扣除 1 颗星星' : null,
             '还没拨对：你拨到的是 '+(clockControl ? clockControl.getLabel() : '' ),
-            '正确答案是 '+correctLabel+'，下一题继续加油'
+            '正确答案是 '+correctLabel
           ].filter(Boolean).join(' · ')
           : [
             difficultyNote,
             starLost ? '答错了，扣除 1 颗星星' : null,
             correctLabel ? '正确答案：'+correctLabel : null
           ].filter(Boolean).join(' · ');
-        showFeedback(false, wrongNote, q.clockTask ? 0 : undefined);
-        showQuestionHints(box, q, CUR.game);
+        showFeedback(false, wrongNote, 0);
         const card = $('#gameCard');
         card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
         if (oneShot){
           box.querySelectorAll('.opt').forEach(b => b.disabled = true);
           box.querySelectorAll('[data-clock-action]').forEach(b => b.disabled = true);
+          if (clockControl && clockControl.setDisabled) clockControl.setDisabled(true);
           if (nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
-          nextTimer = setTimeout(() => {
-            nextTimer = null;
+          const isRoundEnd = gameRoundAnswered >= GAME_ROUND_QUESTION_COUNT && typeof showRoundSummary === 'function';
+          showWrongReviewPanel(box, q, CUR.game, () => {
             if (renderId !== questionRenderId || currentQ !== q) return;
-            if (gameRoundAnswered >= GAME_ROUND_QUESTION_COUNT && typeof showRoundSummary === 'function') showRoundSummary();
+            if (isRoundEnd) showRoundSummary();
             else renderQuestion();
-          }, q.clockTask ? 2200 : 1900);
+          }, isRoundEnd);
+        } else {
+          showQuestionHints(box, q, CUR.game);
         }
       }
     };

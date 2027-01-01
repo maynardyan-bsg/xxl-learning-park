@@ -75,7 +75,8 @@ test('new questions clear focus and touch hover cannot make the next button look
 
 test('clock submit and answer feedback use distinct, prominent visual states', () => {
   assert.match(app, /' clock-submit-opt' : ''/);
-  assert.match(app, /showFeedback\(false, wrongNote, q\.clockTask \? 0 : undefined\)/);
+  assert.match(app, /showFeedback\(false, wrongNote, 0\)/);
+  assert.match(app, /showWrongReviewPanel\(box, q, CUR\.game/);
   assert.match(app, /const hideAfter = duration === undefined \? \(ok \? 1200 : 1600\) : duration/);
   assert.match(css, /\.opt\.clock-submit-opt \{[^}]*background:#e9f8ee; color:#17633a/);
   assert.match(css, /\.opt\.clock-submit-opt\.correct::after \{[^}]*✓ 已拨对/);

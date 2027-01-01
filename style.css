@@ -372,6 +372,17 @@ header {
 .question-hint-panel p { min-height: 24px; margin: 7px 0 10px; color: #5c6e7c; font-size: 14px; line-height: 1.6; }
 .question-hint-button { border: 0; border-radius: 999px; padding: 9px 16px; background: #dceffa; color: #365d79; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
 .question-hint-button:disabled { opacity: .65; cursor: default; }
+.wrong-review-panel {
+  margin:14px auto 0; padding:16px 18px; max-width:560px;
+  border:2px solid #f0cfa6; border-radius:20px; background:#fffaf0;
+  text-align:left; box-shadow:0 4px 14px rgba(178,120,42,.1);
+  animation:popIn .24s ease-out both;
+}
+.wrong-review-panel strong { display:block; color:#9a5219; font-size:16px; margin-bottom:8px; }
+.wrong-review-steps { margin:0 0 14px 20px; padding:0; color:#5e4c3a; font-size:15px; line-height:1.65; }
+.wrong-review-steps li { margin-bottom:5px; }
+.wrong-review-steps li.wrong-review-answer { color:#1f6f42; font-weight:800; }
+.wrong-review-next { display:block; width:100%; min-height:48px; font-size:17px; }
 .speak-btn {
   border: none; background: #e8f4ff; border-radius: 999px; width: 46px; height: 46px;
   font-size: 22px; cursor: pointer; flex: none; transition: transform .15s;
@@ -2069,6 +2080,10 @@ body.night-mode .question-progress-track { background:#463b30; }
 body.night-mode .question-hint-panel { background:#2b3038; border-color:#44505e; }
 body.night-mode .question-hint-panel strong { color:#b8d8f5; }
 body.night-mode .question-hint-panel p { color:#c7b8a4; }
+body.night-mode .wrong-review-panel { background:#352c22; border-color:#695035; box-shadow:0 4px 14px rgba(0,0,0,.3); }
+body.night-mode .wrong-review-panel strong { color:#ffd285; }
+body.night-mode .wrong-review-steps { color:#e4d6c2; }
+body.night-mode .wrong-review-steps li.wrong-review-answer { color:#8fe3ad; }
 body.night-mode .mat-item, body.night-mode .lab-step { background:#332a22; color:#ede3d2; }
 body.night-mode .mat-item.done { color:#9b8e7e; }
 body.night-mode .safety { background:#3d2828; color:#ffb0b0; }
